@@ -9,6 +9,7 @@ enum WorshipRoute: Hashable {
     case names
     case listen
     case radio
+    case video(VideoTemplate?)
     case calendar
     case fasting
     case zakat
@@ -164,6 +165,8 @@ struct WorshipHubView: View {
                     ListenHubView(appState: appState, audioStore: appState.audioStore, onOpenPlayer: onOpenListenPlayer)
                 case .radio:
                     QuranRadioView(appState: appState, radioStore: appState.radioStore, onOpenPlayer: onOpenRadioPlayer)
+                case .video(let template):
+                    QuranVideoView(appState: appState, quranStore: appState.quranStore, initialTemplate: template)
                 case .calendar:
                     IslamicCalendarView(appState: appState)
                 case .fasting:
@@ -342,6 +345,11 @@ struct WorshipHubView: View {
             radioFeaturedCard
                 .padding(.horizontal, 16)
 
+            QuranVideoExploreCard { template in
+                path.append(WorshipRoute.video(template))
+            }
+            .padding(.horizontal, 16)
+
             let toolGrid: [GridItem] = isLargeText
                 ? [GridItem(.flexible())]
                 : [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
@@ -376,95 +384,101 @@ struct WorshipHubView: View {
         let activeTrack = audio.currentListeningTrack
         let isPlaying = audio.hasActiveListening && audio.listeningIsPlaying
 
-        return Button {
-            if appState.settings.isHapticEnabled {
-                UISelectionFeedbackGenerator().selectionChanged()
-            }
-            path.append(WorshipRoute.listen)
-        } label: {
-            HStack(spacing: 12) {
-                if let track = activeTrack {
-                    ReciterAvatarView(
-                        reciterId: track.sourceId,
-                        name: track.artist,
-                        photoAsset: track.artworkAsset,
-                        size: 54
-                    )
-                    .overlay {
-                        if isPlaying {
-                            Circle()
-                                .fill(Color.black.opacity(0.38))
-                                .overlay(SirajEqualizerBars(isPlaying: true, color: .white))
+        return HStack(spacing: 12) {
+            Button {
+                if appState.settings.isHapticEnabled {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                }
+                path.append(WorshipRoute.listen)
+            } label: {
+                HStack(spacing: 12) {
+                    if let track = activeTrack {
+                        ReciterAvatarView(
+                            reciterId: track.sourceId,
+                            name: track.artist,
+                            photoAsset: track.artworkAsset,
+                            size: 54
+                        )
+                        .overlay {
+                            if isPlaying {
+                                Circle()
+                                    .fill(Color.black.opacity(0.38))
+                                    .overlay(SirajEqualizerBars(isPlaying: true, color: .white))
+                            }
+                        }
+                    } else {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(soft)
+                                .frame(width: 54, height: 54)
+                            Image("ic_quick_listen")
+                                .renderingMode(.template)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 26, height: 26)
+                                .foregroundStyle(theme.primary)
                         }
                     }
-                } else {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(soft)
-                            .frame(width: 54, height: 54)
-                        Image("ic_quick_listen")
-                            .renderingMode(.template)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 26, height: 26)
-                            .foregroundStyle(theme.primary)
-                    }
-                }
 
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(theme.primary)
-                            .frame(width: 6, height: 6)
-                        Text(theme.t(isPlaying ? "listen_now_playing" : "listen_card_badge"))
-                            .font(theme.scaledFont(size: 11, weight: .bold))
-                            .foregroundStyle(theme.primary)
-                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(theme.primary)
+                                .frame(width: 6, height: 6)
+                            Text(theme.t(isPlaying ? "listen_now_playing" : "listen_card_badge"))
+                                .font(theme.scaledFont(size: 11, weight: .bold))
+                                .foregroundStyle(theme.primary)
+                        }
 
-                    HStack(spacing: 6) {
-                        Text(activeTrack?.artist ?? theme.t("listen_card_title"))
-                            .font(theme.scaledFont(size: 15, weight: .black))
-                            .foregroundStyle(theme.onSurface)
+                        HStack(spacing: 6) {
+                            Text(activeTrack?.artist ?? theme.t("listen_card_title"))
+                                .font(theme.scaledFont(size: 15, weight: .black))
+                                .foregroundStyle(theme.onSurface)
+                                .lineLimit(1)
+
+                            Text(theme.t("listen_card_all"))
+                                .font(theme.scaledFont(size: 10, weight: .bold))
+                                .foregroundStyle(theme.primary)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(RoundedRectangle(cornerRadius: 8).fill(theme.primary.opacity(0.12)))
+                        }
+
+                        Text(activeTrack?.title ?? theme.t("listen_card_subtitle"))
+                            .font(theme.scaledFont(size: 12))
+                            .foregroundStyle(theme.outline)
                             .lineLimit(1)
-
-                        Text(theme.t("listen_card_all"))
-                            .font(theme.scaledFont(size: 10, weight: .bold))
-                            .foregroundStyle(theme.primary)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(RoundedRectangle(cornerRadius: 8).fill(theme.primary.opacity(0.12)))
                     }
-
-                    Text(activeTrack?.title ?? theme.t("listen_card_subtitle"))
-                        .font(theme.scaledFont(size: 12))
-                        .foregroundStyle(theme.outline)
-                        .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                Button {
-                    if activeTrack != nil {
-                        audio.toggleListeningPlayPause()
-                    } else {
-                        path.append(WorshipRoute.listen)
-                    }
-                } label: {
-                    ZStack {
-                        Circle()
-                            .fill(isPlaying ? theme.primary : soft)
-                            .frame(width: 42, height: 42)
-                        Image(systemName: activeTrack == nil ? "headphones" : (isPlaying ? "pause.fill" : "play.fill"))
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(isPlaying ? theme.onPrimary : theme.primary)
-                    }
-                }
-                .buttonStyle(.plain)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .sirajCardSurface(cornerRadius: 22, isElevated: isPlaying)
+            .buttonStyle(.plain)
+
+            Button {
+                if appState.settings.isHapticEnabled {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                }
+                if activeTrack != nil {
+                    audio.toggleListeningPlayPause()
+                } else {
+                    path.append(WorshipRoute.listen)
+                }
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(isPlaying ? theme.primary : soft)
+                        .frame(width: 42, height: 42)
+                    Image(systemName: activeTrack == nil ? "headphones" : (isPlaying ? "pause.fill" : "play.fill"))
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(isPlaying ? theme.onPrimary : theme.primary)
+                }
+            }
+            .buttonStyle(ScalePressButtonStyle(scale: 0.92))
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .sirajCardSurface(cornerRadius: 22, isElevated: isPlaying)
     }
 
     private var radioFeaturedCard: some View {
@@ -474,103 +488,109 @@ struct WorshipHubView: View {
         let isPlaying = radio.isPlaying
         let isBusy = radio.isBuffering || radio.isReconnecting
 
-        return Button {
-            if appState.settings.isHapticEnabled {
-                UISelectionFeedbackGenerator().selectionChanged()
-            }
-            path.append(WorshipRoute.radio)
-        } label: {
-            HStack(spacing: 12) {
-                if let active {
-                    QuranRadioArtwork(station: active, size: 54, cornerRadius: 16, showEqualizer: isPlaying)
-                } else {
-                    Image("radio_quran")
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 54, height: 54)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.2), lineWidth: 0.5)
-                        )
+        return HStack(spacing: 12) {
+            Button {
+                if appState.settings.isHapticEnabled {
+                    UISelectionFeedbackGenerator().selectionChanged()
                 }
-
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(isPlaying ? Color(argbHex: 0xFF22C55E) : theme.primary)
-                            .frame(width: 6, height: 6)
-                        Text(theme.t(isPlaying ? "radio_live_now" : "radio_live_badge"))
-                            .font(theme.scaledFont(size: 11, weight: .semibold))
-                            .foregroundStyle(theme.primary)
-                        if !isLargeText {
-                            Text("•")
-                                .font(theme.scaledFont(size: 11))
-                                .foregroundStyle(theme.outlineVariant)
-                            Text(theme.t("radio_now_on_air"))
-                                .font(theme.scaledFont(size: 11))
-                                .foregroundStyle(theme.outline)
-                                .lineLimit(1)
-                        }
-                    }
-
-                    HStack(spacing: 6) {
-                        Text(active?.localizedName(language: theme.language) ?? theme.t("radio_live_title"))
-                            .font(theme.scaledFont(size: 15, weight: .black))
-                            .foregroundStyle(theme.onSurface)
-                            .lineLimit(1)
-
-                        HStack(spacing: 2) {
-                            Text(theme.t("radio_more_stations_chip"))
-                                .font(theme.scaledFont(size: 10, weight: .bold))
-                            Image(systemName: theme.isRTL ? "chevron.left" : "chevron.right")
-                                .font(.system(size: 9, weight: .bold))
-                        }
-                        .foregroundStyle(theme.primary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(RoundedRectangle(cornerRadius: 8).fill(theme.primary.opacity(0.12)))
-                    }
-
-                    Text(
-                        active != nil
-                            ? (radio.nowPlaying ?? active!.localizedDescription(language: theme.language))
-                            : theme.t("radio_tap_to_browse_channels")
-                    )
-                    .font(theme.scaledFont(size: 12))
-                    .foregroundStyle(theme.outline)
-                    .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                Button {
+                path.append(WorshipRoute.radio)
+            } label: {
+                HStack(spacing: 12) {
                     if let active {
-                        radio.togglePlayPause(active)
-                    } else if let last = radio.lastStation ?? QuranRadioStation.stations.first {
-                        radio.playStation(last)
+                        QuranRadioArtwork(station: active, size: 54, cornerRadius: 16, showEqualizer: isPlaying)
+                    } else {
+                        Image("radio_quran")
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 54, height: 54)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.2), lineWidth: 0.5)
+                            )
                     }
-                } label: {
-                    ZStack {
-                        Circle()
-                            .fill(isPlaying ? theme.primary : soft)
-                            .frame(width: 42, height: 42)
-                        if isBusy {
-                            ProgressView()
-                                .tint(isPlaying ? theme.onPrimary : theme.primary)
-                        } else {
-                            Image(systemName: active == nil ? "radio" : (isPlaying ? "pause.fill" : "play.fill"))
-                                .font(.system(size: 17, weight: .semibold))
-                                .foregroundStyle(isPlaying ? theme.onPrimary : theme.primary)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(isPlaying ? Color(argbHex: 0xFF22C55E) : theme.primary)
+                                .frame(width: 6, height: 6)
+                            Text(theme.t(isPlaying ? "radio_live_now" : "radio_live_badge"))
+                                .font(theme.scaledFont(size: 11, weight: .semibold))
+                                .foregroundStyle(theme.primary)
+                            if !isLargeText {
+                                Text("•")
+                                    .font(theme.scaledFont(size: 11))
+                                    .foregroundStyle(theme.outlineVariant)
+                                Text(theme.t("radio_now_on_air"))
+                                    .font(theme.scaledFont(size: 11))
+                                    .foregroundStyle(theme.outline)
+                                    .lineLimit(1)
+                            }
                         }
+
+                        HStack(spacing: 6) {
+                            Text(active?.localizedName(language: theme.language) ?? theme.t("radio_live_title"))
+                                .font(theme.scaledFont(size: 15, weight: .black))
+                                .foregroundStyle(theme.onSurface)
+                                .lineLimit(1)
+
+                            HStack(spacing: 2) {
+                                Text(theme.t("radio_more_stations_chip"))
+                                    .font(theme.scaledFont(size: 10, weight: .bold))
+                                Image(systemName: theme.isRTL ? "chevron.left" : "chevron.right")
+                                    .font(.system(size: 9, weight: .bold))
+                            }
+                            .foregroundStyle(theme.primary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(RoundedRectangle(cornerRadius: 8).fill(theme.primary.opacity(0.12)))
+                        }
+
+                        Text(
+                            active != nil
+                                ? (radio.nowPlaying ?? active!.localizedDescription(language: theme.language))
+                                : theme.t("radio_tap_to_browse_channels")
+                        )
+                        .font(theme.scaledFont(size: 12))
+                        .foregroundStyle(theme.outline)
+                        .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                if appState.settings.isHapticEnabled {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                }
+                if let active {
+                    radio.togglePlayPause(active)
+                } else if let last = radio.lastStation ?? QuranRadioStation.stations.first {
+                    radio.playStation(last)
+                }
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(isPlaying ? theme.primary : soft)
+                        .frame(width: 42, height: 42)
+                    if isBusy {
+                        ProgressView()
+                            .tint(isPlaying ? theme.onPrimary : theme.primary)
+                    } else {
+                        Image(systemName: active == nil ? "radio" : (isPlaying ? "pause.fill" : "play.fill"))
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(isPlaying ? theme.onPrimary : theme.primary)
                     }
                 }
-                .buttonStyle(.plain)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .sirajCardSurface(cornerRadius: 22, isElevated: isPlaying)
+            .buttonStyle(ScalePressButtonStyle(scale: 0.92))
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .sirajCardSurface(cornerRadius: 22, isElevated: isPlaying)
     }
 
     private func toolCard(icon: String, titleKey: String, descKey: String, action: @escaping () -> Void) -> some View {

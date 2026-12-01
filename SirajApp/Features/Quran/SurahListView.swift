@@ -13,7 +13,7 @@ enum QuranIndexRoute: Hashable {
     case settings
     case listen
     case khatma
-    case video(surah: Int, ayah: Int)
+    case video(surah: Int, ayah: Int, template: VideoTemplate?)
 }
 
 private enum SearchFilterTab: CaseIterable {
@@ -92,12 +92,13 @@ struct SurahListView: View {
                         khatmaStore: appState.khatmaStore,
                         onOpenReader: onOpenReader
                     )
-                case .video(let surah, let ayah):
+                case .video(let surah, let ayah, let template):
                     QuranVideoView(
                         appState: appState,
                         quranStore: quranStore,
                         initialSurah: surah,
-                        initialAyah: ayah
+                        initialAyah: ayah,
+                        initialTemplate: template
                     )
                 }
             }
@@ -112,7 +113,7 @@ struct SurahListView: View {
         switch route {
         case "listen": path.append(QuranIndexRoute.listen)
         case "khatma": path.append(QuranIndexRoute.khatma)
-        case "video": path.append(QuranIndexRoute.video(surah: 1, ayah: 1))
+        case "video": path.append(QuranIndexRoute.video(surah: 1, ayah: 1, template: nil))
         default: break
         }
     }
@@ -178,7 +179,7 @@ struct SurahListView: View {
                         .buttonStyle(.plain)
 
                         Button {
-                            path.append(QuranIndexRoute.video(surah: quranStore.readingPosition?.surahNumber ?? 1, ayah: quranStore.readingPosition?.ayahNumber ?? 1))
+                            path.append(QuranIndexRoute.video(surah: quranStore.readingPosition?.surahNumber ?? 1, ayah: quranStore.readingPosition?.ayahNumber ?? 1, template: nil))
                         } label: {
                             HStack(spacing: 10) {
                                 ZStack {

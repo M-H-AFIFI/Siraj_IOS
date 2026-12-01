@@ -59,6 +59,45 @@ final class QuranTests: XCTestCase {
         XCTAssertEqual(AutoScrollPace.scrollFraction(AutoScrollPace.progressAt(0.35)), 0.35, accuracy: 0.0001)
     }
 
+    func testQuranVideoClipsTemplatesAndMultiSpanPlanner() {
+        XCTAssertEqual(VideoClip.allCases.count, 21)
+        for clip in VideoClip.allCases {
+            XCTAssertGreaterThan(clip.bytes, 0)
+            XCTAssertTrue(clip.previewImageAsset.hasPrefix("quran_video_bg_"))
+            XCTAssertTrue(clip.labelKey.hasPrefix("quran_video_clip_"))
+        }
+
+        XCTAssertEqual(VideoTemplate.allCases.count, 7)
+        XCTAssertEqual(VideoTemplate.quickPicks(forCalendarWeekday: 6), [.kahfOpening, .salawat, .ayatAlKursi])
+        XCTAssertEqual(VideoTemplate.quickPicks(forCalendarWeekday: 2), [.ayatAlKursi, .baqarahEnd, .threeQuls])
+
+        let opening = Ayah(number: 1, surahNumber: 1, numberInSurah: 1, textUthmani: "بِسْمِ اللَّهِ", juz: 1, page: 1, hizb: 1, rub: 1, sajda: false)
+        let ayahs112 = [Ayah(number: 6222, surahNumber: 112, numberInSurah: 1, textUthmani: "قُلْ هُوَ اللَّهُ أَحَدٌ", juz: 30, page: 604, hizb: 60, rub: 240, sajda: false)]
+        let ayahs113 = [Ayah(number: 6226, surahNumber: 113, numberInSurah: 1, textUthmani: "قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ", juz: 30, page: 604, hizb: 60, rub: 240, sajda: false)]
+        let parts = QuranVideoPlanner.recitationParts(
+            spans: [VideoSpan(surah: 112, from: 1, to: 1), VideoSpan(surah: 113, from: 1, to: 1)],
+            ayahsOf: { $0 == 112 ? ayahs112 : ayahs113 },
+            opening: opening
+        )
+        XCTAssertEqual(parts.count, 4) // basmala + ayah for each surah
+        XCTAssertEqual(parts[0].part, 0)
+        XCTAssertEqual(parts[1].part, 0)
+        XCTAssertEqual(parts[2].part, 1)
+        XCTAssertEqual(parts[3].part, 1)
+
+        let labels = VideoLabels(
+            surahTitle: "Al-Ikhlas",
+            rangeLabel: "1-4",
+            reciterLine: "Reciter",
+            madeWith: "Siraj",
+            underIsRtl: false,
+            laterParts: [VideoHeading(surahTitle: "Al-Falaq", rangeLabel: "1-5")]
+        )
+        XCTAssertEqual(labels.heading(forPart: 0).surahTitle, "Al-Ikhlas")
+        XCTAssertEqual(labels.heading(forPart: 1).surahTitle, "Al-Falaq")
+        XCTAssertEqual(labels.heading(forPart: 5).surahTitle, "Al-Ikhlas")
+    }
+
     func testTajweedColoursAndCPALFontPatch() {
         let ink: UInt32 = 0xFF3E2723
         for isDark in [false, true] {

@@ -26,6 +26,7 @@ final class AppState {
     var activeReader: ReaderDestination?
     var showListenPlayer = false
     var showRadioPlayer = false
+    var showWhatsNew = false
     var requestedRoute: String?
     var requestedQuranRoute: String?
     var requestedWorshipRoute: WorshipRoute?
@@ -160,6 +161,7 @@ final class AppState {
 
     func completeOnboarding() {
         onboardingComplete = true
+        settings.lastSeenWhatsNewVersion = WhatsNewSheetView.currentReleaseVersionCode
         if !isUITesting {
             store.saveOnboardingComplete(true)
             store.saveSettings(settings)
@@ -167,6 +169,31 @@ final class AppState {
         refreshPrayers()
         WidgetCenter.shared.reloadAllTimelines()
         onSettingsChangedForAlerts?(settings, activePlace)
+    }
+
+    func markWhatsNewSeen() {
+        guard settings.lastSeenWhatsNewVersion < WhatsNewSheetView.currentReleaseVersionCode else { return }
+        updateSettings { $0.lastSeenWhatsNewVersion = WhatsNewSheetView.currentReleaseVersionCode }
+    }
+
+    func handleWhatsNewAction(_ action: WhatsNewAction) {
+        switch action {
+        case .openQuranSettings:
+            selectedTab = .settings
+            requestedRoute = "quran_settings"
+        case .openAdhanSettings:
+            selectedTab = .settings
+            requestedRoute = "reminders"
+        case .openQuranVideo:
+            selectedTab = .azkar
+            requestedWorshipRoute = .video(nil)
+        case .openListening:
+            selectedTab = .quran
+            requestedQuranRoute = "listen"
+        case .openAppearance:
+            selectedTab = .settings
+            requestedRoute = "appearance"
+        }
     }
 
     func refreshPrayers() {

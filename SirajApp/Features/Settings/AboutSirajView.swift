@@ -3,6 +3,7 @@ import SirajCore
 
 struct AboutSirajView: View {
     @Environment(\.sirajTheme) private var theme
+    var onShowWhatsNew: (() -> Void)? = nil
 
     private var versionString: String {
         let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
@@ -34,6 +35,23 @@ struct AboutSirajView: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 5)
                         .background(Capsule().fill(theme.surfaceVariant))
+
+                    if let onShowWhatsNew {
+                        Button(action: onShowWhatsNew) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "sparkles")
+                                    .font(.system(size: 12.5, weight: .bold))
+                                Text(theme.t("whatsnew_title"))
+                                    .font(theme.scaledFont(size: 13, weight: .bold))
+                            }
+                            .foregroundStyle(theme.primary)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Capsule().fill(theme.primary.opacity(0.12)))
+                        }
+                        .buttonStyle(ScalePressButtonStyle(scale: 0.96))
+                        .padding(.top, 2)
+                    }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(22)

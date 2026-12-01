@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import SirajCore
 
 struct SirajSwitch: View {
@@ -17,14 +18,21 @@ struct SirajSegmentedPills<Option: Identifiable & Hashable>: View {
     let options: [Option]
     @Binding var selection: Option
     let label: (Option) -> String
+    @Namespace private var thumbNamespace
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             ForEach(options) { option in
                 let active = option == selection
                 Button {
+                    guard option != selection else { return }
+                    if theme.settings.isHapticEnabled {
+                        UISelectionFeedbackGenerator().selectionChanged()
+                    }
                     if theme.motionEnabled {
-                        withAnimation(.easeInOut(duration: 0.2)) { selection = option }
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.80)) {
+                            selection = option
+                        }
                     } else {
                         selection = option
                     }
@@ -37,15 +45,22 @@ struct SirajSegmentedPills<Option: Identifiable & Hashable>: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 9)
                         .padding(.horizontal, 8)
-                        .background(
-                            Capsule().fill(active ? theme.primary : theme.surfaceVariant.opacity(0.6))
-                        )
+                        .background {
+                            if active {
+                                Capsule()
+                                    .fill(theme.primary)
+                                    .shadow(color: theme.primary.opacity(0.28), radius: 5, y: 2)
+                                    .matchedGeometryEffect(id: "sirajSegThumb", in: thumbNamespace)
+                            }
+                        }
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(4)
         .background(Capsule().fill(theme.surfaceContainerLow))
+        .overlay(Capsule().strokeBorder(theme.outlineVariant.opacity(0.35), lineWidth: 0.66))
     }
 }
 
@@ -128,7 +143,7 @@ struct SirajSettingsRow: View {
             .padding(.vertical, 14)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ScalePressButtonStyle(scale: 0.985))
     }
 }
 

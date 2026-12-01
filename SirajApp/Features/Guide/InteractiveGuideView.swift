@@ -90,7 +90,8 @@ enum GuideTopic: String, CaseIterable, Identifiable, Hashable {
         case .mushaf:
             return [
                 GuideStepSpec(id: "m1", titleKey: "guide_mushaf_1_title", bodyKey: "guide_mushaf_1_body", symbol: "books.vertical.fill", accent: nil),
-                GuideStepSpec(id: "m2", titleKey: "guide_mushaf_2_title", bodyKey: "guide_mushaf_2_body", symbol: "text.alignright", accent: nil)
+                GuideStepSpec(id: "m2", titleKey: "guide_mushaf_2_title", bodyKey: "guide_mushaf_2_body", symbol: "text.alignright", accent: nil),
+                GuideStepSpec(id: "m3", titleKey: "guide_mushaf_3_title", bodyKey: "guide_mushaf_3_body", symbol: "play.circle.fill", accent: nil)
             ]
         case .search:
             return [
@@ -158,7 +159,8 @@ enum GuideTopic: String, CaseIterable, Identifiable, Hashable {
             return [
                 GuideStepSpec(id: "p1", titleKey: "guide_prayer_1_title", bodyKey: "guide_prayer_1_body", symbol: "clock.fill", accent: "ic_nav_prayer"),
                 GuideStepSpec(id: "p2", titleKey: "guide_prayer_2_title", bodyKey: "guide_prayer_2_body", symbol: "location.fill", accent: nil),
-                GuideStepSpec(id: "p3", titleKey: "guide_prayer_3_title", bodyKey: "guide_prayer_3_body", symbol: "bell.badge.fill", accent: nil)
+                GuideStepSpec(id: "p3", titleKey: "guide_prayer_3_title", bodyKey: "guide_prayer_3_body", symbol: "bell.badge.fill", accent: nil),
+                GuideStepSpec(id: "p4", titleKey: "guide_prayer_4_title", bodyKey: "guide_prayer_4_body", symbol: "sun.horizon.fill", accent: nil)
             ]
         case .qibla:
             return [

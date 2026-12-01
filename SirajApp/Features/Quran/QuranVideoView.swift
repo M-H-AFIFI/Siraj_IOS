@@ -4,6 +4,7 @@ import Photos
 import PhotosUI
 import SirajCore
 import SwiftUI
+import UIKit
 
 struct QuranVideoView: View {
     @Environment(\.sirajTheme) private var theme
@@ -11,16 +12,18 @@ struct QuranVideoView: View {
     let quranStore: QuranStore
     var initialSurah: Int = 1
     var initialAyah: Int = 1
+    var initialTemplate: VideoTemplate? = nil
 
     @State private var selectedSurah: Int = 1
     @State private var fromAyah: Int = 1
     @State private var toAyah: Int = 3
+    @State private var selectedTemplate: VideoTemplate? = nil
     @State private var reciterId: String = Reciter.defaultReciter.id
     @State private var background: QuranVideoBackground = .scene(.pattern)
     @State private var shape: VideoShape = .story
     @State private var quality: VideoQuality = .hd
     @State private var design = VideoDesign()
-    @State private var surahAyahs: [Ayah] = []
+    @State private var surahAyahsBySurah: [Int: [Ayah]] = [:]
     @State private var openingAyah: Ayah?
     @State private var underTexts: [Int: String] = [:]
     @State private var status: QuranVideoStatus = .idle
@@ -49,12 +52,17 @@ struct QuranVideoView: View {
         max(1, currentSurah?.numberOfAyahs ?? 7)
     }
 
+    private var activeSpans: [VideoSpan] {
+        if let selectedTemplate {
+            return selectedTemplate.spans
+        }
+        return [VideoSpan(surah: selectedSurah, from: fromAyah, to: toAyah)]
+    }
+
     private var previewParts: [VersePart] {
         QuranVideoPlanner.recitationParts(
-            surah: selectedSurah,
-            from: fromAyah,
-            to: toAyah,
-            ayahs: surahAyahs,
+            spans: activeSpans,
+            ayahsOf: { surahAyahsBySurah[$0] ?? [] },
             opening: openingAyah
         )
     }
@@ -68,7 +76,8 @@ struct QuranVideoView: View {
                 endUs: Int64(idx + 1) * perPart,
                 text: part.text,
                 number: part.number,
-                under: part.number > 0 ? underTexts[part.global] : nil
+                under: part.number > 0 ? underTexts[part.global] : nil,
+                part: part.part
             )
         }
         return VideoScript(
@@ -117,9 +126,16 @@ struct QuranVideoView: View {
         .navigationTitle(theme.t("quran_video_title"))
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            selectedSurah = max(1, min(114, initialSurah))
-            fromAyah = max(1, initialAyah)
-            toAyah = min(maxAyah, fromAyah + 2)
+            if let tpl = initialTemplate, let first = tpl.spans.first {
+                selectedTemplate = tpl
+                selectedSurah = first.surah
+                fromAyah = first.from
+                toAyah = first.to
+            } else {
+                selectedSurah = max(1, min(114, initialSurah))
+                fromAyah = max(1, initialAyah)
+                toAyah = min(maxAyah, fromAyah + 2)
+            }
             let saved = appState.settings.selectedReciterId
             reciterId = ReciterAudioURLs.hasAyahAudio(saved) ? saved : Reciter.defaultReciter.id
             openingAyah = await quranStore.ayah(surah: 1, ayah: 1, edition: .madinah)
@@ -129,9 +145,16 @@ struct QuranVideoView: View {
             stopVoicePreview()
         }
         .onChange(of: selectedSurah) { _, _ in
-            fromAyah = 1
-            toAyah = min(maxAyah, 3)
             Task { await reloadVerses() }
+        }
+        .onChange(of: selectedTemplate) { _, _ in
+            Task { await reloadVerses() }
+        }
+        .onChange(of: fromAyah) { _, _ in
+            Task { await reloadUnderTexts() }
+        }
+        .onChange(of: toAyah) { _, _ in
+            Task { await reloadUnderTexts() }
         }
         .onChange(of: design.under) { _, _ in
             Task { await reloadUnderTexts() }
@@ -293,61 +316,171 @@ struct QuranVideoView: View {
 
     private var formSections: some View {
         VStack(spacing: 20) {
+            // 0. Quick-pick templates
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 6) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(theme.primary)
+                    Text(theme.t("quran_video_quick_picks"))
+                        .font(theme.scaledFont(size: 12, weight: .black))
+                        .foregroundStyle(theme.primary)
+                        .textCase(.uppercase)
+                        .tracking(0.8)
+                }
+                .padding(.horizontal, 6)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(VideoTemplate.allCases) { tpl in
+                            let active = selectedTemplate == tpl
+                            Button {
+                                if appState.settings.isHapticEnabled {
+                                    UISelectionFeedbackGenerator().selectionChanged()
+                                }
+                                let apply = {
+                                    selectedTemplate = tpl
+                                    if let first = tpl.spans.first {
+                                        selectedSurah = first.surah
+                                        fromAyah = first.from
+                                        toAyah = first.to
+                                    }
+                                }
+                                if theme.motionEnabled {
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) { apply() }
+                                } else {
+                                    apply()
+                                }
+                            } label: {
+                                Text(theme.t(tpl.labelKey))
+                                    .font(theme.scaledFont(size: 13, weight: active ? .bold : .semibold))
+                                    .foregroundStyle(active ? theme.onPrimary : theme.onSurface)
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 9)
+                                    .background(
+                                        Capsule().fill(active ? theme.primary : (theme.isGlass ? theme.surface.opacity(0.45) : theme.surface))
+                                    )
+                                    .overlay(
+                                        Capsule().strokeBorder(
+                                            active ? theme.primary : theme.outlineVariant.opacity(0.45),
+                                            lineWidth: active ? 1 : 0.75
+                                        )
+                                    )
+                            }
+                            .buttonStyle(ScalePressButtonStyle(scale: 0.95))
+                        }
+                    }
+                    .padding(.horizontal, 2)
+                }
+            }
+
             // 1. Verses & Recitation
             SirajSettingsSection(title: theme.t("quran_video_section_verses"), icon: "book.fill") {
-                SirajSettingsRow(
-                    icon: "text.book.closed.fill",
-                    title: theme.t("quran_video_surah"),
-                    value: currentSurah.map { SurahNames.forLanguage($0, language: theme.language) } ?? ""
-                ) {
-                    showSurahPicker = true
-                }
-                Divider().padding(.leading, 16)
+                if let tpl = selectedTemplate, tpl.spans.count > 1 {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "text.book.closed.fill")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(theme.primary)
+                            Text(theme.t(tpl.labelKey))
+                                .font(theme.scaledFont(size: 15, weight: .bold))
+                                .foregroundStyle(theme.onSurface)
+                            Spacer()
+                        }
+                        Text(theme.t("quran_video_parts_note"))
+                            .font(theme.scaledFont(size: 12.5))
+                            .foregroundStyle(theme.onSurfaceVariant)
 
-                HStack {
-                    Text(theme.t("quran_video_from"))
-                        .font(theme.scaledFont(size: 14.5, weight: .semibold))
-                    Spacer()
-                    Stepper(
-                        theme.digits(String(fromAyah)),
-                        value: Binding(
-                            get: { fromAyah },
-                            set: { v in
-                                fromAyah = max(1, min(maxAyah, v))
-                                if toAyah < fromAyah { toAyah = fromAyah }
-                                if toAyah - fromAyah + 1 > QuranVideoPlanner.maxVerses {
-                                    toAyah = min(maxAyah, fromAyah + QuranVideoPlanner.maxVerses - 1)
+                        let summaryNames = tpl.spans.compactMap { span -> String? in
+                            guard let surah = quranStore.surahs.first(where: { $0.number == span.surah }) else { return nil }
+                            let title = SurahNames.forLanguage(surah, language: theme.language)
+                            let range = span.from == span.to
+                                ? theme.digits(String(span.from))
+                                : "\(theme.digits(String(span.from)))-\(theme.digits(String(span.to)))"
+                            return "\(title) (\(range))"
+                        }.joined(separator: " · ")
+
+                        if !summaryNames.isEmpty {
+                            Text(summaryNames)
+                                .font(theme.scaledFont(size: 12, weight: .semibold))
+                                .foregroundStyle(theme.primary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        Button {
+                            selectedTemplate = nil
+                        } label: {
+                            Text(theme.t("quran_video_parts_edit"))
+                                .font(theme.scaledFont(size: 13, weight: .bold))
+                                .foregroundStyle(theme.primary)
+                                .padding(.top, 2)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
+
+                    Divider().padding(.leading, 16)
+                } else {
+                    SirajSettingsRow(
+                        icon: "text.book.closed.fill",
+                        title: theme.t("quran_video_surah"),
+                        value: currentSurah.map { SurahNames.forLanguage($0, language: theme.language) } ?? ""
+                    ) {
+                        showSurahPicker = true
+                    }
+                    Divider().padding(.leading, 16)
+
+                    HStack {
+                        Text(theme.t("quran_video_from"))
+                            .font(theme.scaledFont(size: 14.5, weight: .semibold))
+                        Spacer()
+                        Stepper(
+                            theme.digits(String(fromAyah)),
+                            value: Binding(
+                                get: { fromAyah },
+                                set: { v in
+                                    selectedTemplate = nil
+                                    fromAyah = max(1, min(maxAyah, v))
+                                    if toAyah < fromAyah { toAyah = fromAyah }
+                                    if toAyah - fromAyah + 1 > QuranVideoPlanner.maxVerses {
+                                        toAyah = min(maxAyah, fromAyah + QuranVideoPlanner.maxVerses - 1)
+                                    }
                                 }
-                            }
-                        ),
-                        in: 1...maxAyah
-                    )
-                    .fixedSize()
+                            ),
+                            in: 1...maxAyah
+                        )
+                        .fixedSize()
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+
+                    Divider().padding(.leading, 16)
+
+                    let maxTo = min(maxAyah, fromAyah + QuranVideoPlanner.maxVerses - 1)
+                    HStack {
+                        Text(theme.t("quran_video_to"))
+                            .font(theme.scaledFont(size: 14.5, weight: .semibold))
+                        Spacer()
+                        Stepper(
+                            theme.digits(String(toAyah)),
+                            value: Binding(
+                                get: { toAyah },
+                                set: { v in
+                                    selectedTemplate = nil
+                                    toAyah = max(fromAyah, min(maxTo, v))
+                                }
+                            ),
+                            in: fromAyah...maxTo
+                        )
+                        .fixedSize()
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+
+                    Divider().padding(.leading, 16)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-
-                Divider().padding(.leading, 16)
-
-                let maxTo = min(maxAyah, fromAyah + QuranVideoPlanner.maxVerses - 1)
-                HStack {
-                    Text(theme.t("quran_video_to"))
-                        .font(theme.scaledFont(size: 14.5, weight: .semibold))
-                    Spacer()
-                    Stepper(
-                        theme.digits(String(toAyah)),
-                        value: Binding(
-                            get: { toAyah },
-                            set: { v in toAyah = max(fromAyah, min(maxTo, v)) }
-                        ),
-                        in: fromAyah...maxTo
-                    )
-                    .fixedSize()
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-
-                Divider().padding(.leading, 16)
 
                 SirajSettingsRow(
                     icon: "mic.fill",
@@ -524,6 +657,7 @@ struct QuranVideoView: View {
             VStack(spacing: 6) {
                 thumb()
                     .frame(width: 68, height: 84)
+                    .clipped()
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -543,7 +677,10 @@ struct QuranVideoView: View {
         NavigationStack {
             List(quranStore.surahs) { surah in
                 Button {
+                    selectedTemplate = nil
                     selectedSurah = surah.number
+                    fromAyah = 1
+                    toAyah = min(max(1, surah.numberOfAyahs), 3)
                     showSurahPicker = false
                 } label: {
                     HStack {
@@ -569,19 +706,38 @@ struct QuranVideoView: View {
 
     // MARK: - Actions
 
+    private func heading(for span: VideoSpan) -> VideoHeading {
+        let surah = quranStore.surahs.first { $0.number == span.surah }
+        let title = surah.map { ListenTitles.surah($0, language: theme.language) } ?? ""
+        let rangeText = span.from == span.to
+            ? theme.t("quran_video_ayah_n", theme.digits(String(span.from)))
+            : theme.t("quran_video_label_range", theme.digits(String(span.from)), theme.digits(String(span.to)))
+        return VideoHeading(surahTitle: title, rangeLabel: rangeText)
+    }
+
     private func buildLabels() -> VideoLabels {
-        let title = currentSurah.map { ListenTitles.surah($0, language: theme.language) } ?? ""
-        let rangeText = fromAyah == toAyah
-            ? theme.t("quran_video_ayah_n", theme.digits(String(fromAyah)))
-            : theme.t("quran_video_label_range", theme.digits(String(fromAyah)), theme.digits(String(toAyah)))
+        let headings = activeSpans.map(heading(for:))
+        let primary = headings.first ?? VideoHeading(surahTitle: "", rangeLabel: "")
         let reciterLine = theme.t("quran_video_label_reciter", currentReciter.shortDisplayName(language: theme.language))
         let madeWith = theme.t("quran_video_label_made_with", theme.t("app_name"))
         let underRtl = design.under == .tafsir || theme.isRTL
-        return VideoLabels(surahTitle: title, rangeLabel: rangeText, reciterLine: reciterLine, madeWith: madeWith, underIsRtl: underRtl)
+        return VideoLabels(
+            surahTitle: primary.surahTitle,
+            rangeLabel: primary.rangeLabel,
+            reciterLine: reciterLine,
+            madeWith: madeWith,
+            underIsRtl: underRtl,
+            laterParts: Array(headings.dropFirst())
+        )
     }
 
     private func reloadVerses() async {
-        surahAyahs = await quranStore.ayahsForSurah(selectedSurah, edition: .madinah)
+        let neededSurahs = Set(activeSpans.map(\.surah))
+        var loaded = surahAyahsBySurah
+        for surahNum in neededSurahs where loaded[surahNum] == nil {
+            loaded[surahNum] = await quranStore.ayahsForSurah(surahNum, edition: .madinah)
+        }
+        surahAyahsBySurah = loaded
         await reloadUnderTexts()
     }
 
@@ -592,9 +748,12 @@ struct QuranVideoView: View {
         }
         let editionId = design.under == .tafsir ? TafsirBook.builtInId : appState.settings.selectedTafsirEdition
         var map: [Int: String] = [:]
-        for a in surahAyahs where a.numberInSurah >= fromAyah && a.numberInSurah <= toAyah {
-            if let text = await quranStore.tafsirText(globalAyah: a.number, edition: editionId) {
-                map[a.number] = text
+        for span in activeSpans {
+            let ayahs = surahAyahsBySurah[span.surah] ?? []
+            for a in ayahs where a.numberInSurah >= span.from && a.numberInSurah <= span.to {
+                if let text = await quranStore.tafsirText(globalAyah: a.number, edition: editionId) {
+                    map[a.number] = text
+                }
             }
         }
         underTexts = map
@@ -605,7 +764,9 @@ struct QuranVideoView: View {
             stopVoicePreview()
             return
         }
-        guard let url = URL(string: ReciterAudioURLs.ayahAudioURL(reciterId: reciterId, surah: selectedSurah, ayah: fromAyah)) else { return }
+        let firstSurah = activeSpans.first?.surah ?? selectedSurah
+        let firstAyah = activeSpans.first?.from ?? fromAyah
+        guard let url = URL(string: ReciterAudioURLs.ayahAudioURL(reciterId: reciterId, surah: firstSurah, ayah: firstAyah)) else { return }
         let p = AVPlayer(url: url)
         previewPlayer = p
         isPreviewingVoice = true

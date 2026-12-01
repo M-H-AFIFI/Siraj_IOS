@@ -158,7 +158,7 @@ struct FloatingTabBar: View {
                         startPoint: .top,
                         endPoint: .bottom
                     ),
-                    lineWidth: 1.0
+                    lineWidth: 0.75
                 )
             }
             .shadow(color: Color.black.opacity(theme.isDark ? 0.44 : 0.14), radius: 14, x: 0, y: 6)

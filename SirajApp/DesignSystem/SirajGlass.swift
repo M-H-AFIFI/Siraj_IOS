@@ -102,7 +102,7 @@ struct SirajCardSurfaceModifier: ViewModifier {
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         ),
-                        lineWidth: 1.0
+                        lineWidth: 0.85
                     )
                 }
                 .shadow(color: spec.dropShadow, radius: isElevated ? 16 : 10, x: 0, y: isElevated ? 8 : 4)
@@ -114,13 +114,13 @@ struct SirajCardSurfaceModifier: ViewModifier {
                         .overlay(shape.fill(theme.surface.opacity(fillAlpha)))
                 }
                 .overlay {
-                    shape.strokeBorder(theme.outlineVariant.opacity(0.55), lineWidth: 1)
+                    shape.strokeBorder(theme.outlineVariant.opacity(0.45), lineWidth: 0.66)
                 }
         } else {
             content
                 .background(shape.fill(isElevated ? theme.surfaceContainerHigh : theme.surface))
                 .overlay {
-                    shape.strokeBorder(theme.outlineVariant.opacity(theme.isDark ? 0.45 : 0.55), lineWidth: 1)
+                    shape.strokeBorder(theme.outlineVariant.opacity(theme.isDark ? 0.38 : 0.48), lineWidth: 0.66)
                 }
                 .shadow(
                     color: Color.black.opacity(theme.isDark ? 0.24 : 0.05),

@@ -78,16 +78,18 @@ final class QuranVideoRenderer {
         }
 
         // 2. Header (Surah name + gold ornament rule + verse range)
+        let active = activeVerse(at: timeUs)
+        let heading = script.labels.heading(forPart: active?.part ?? 0)
         let titleTop = h * (shape == .wide ? 0.08 : 0.11)
         let titleSize = max(18, short * (shape == .wide ? 0.044 : 0.052))
         let smallSize = max(13, short * (shape == .wide ? 0.025 : 0.029))
         let accent = UIColor(red: 0.922, green: 0.831, blue: 0.620, alpha: 1.0)
 
         var bandTop = titleTop + short * 0.05
-        if script.design.showSurahName && !script.labels.surahTitle.isEmpty {
+        if script.design.showSurahName && !heading.surahTitle.isEmpty {
             let titleFont = UIFont(name: "Amiri-Regular", size: titleSize) ?? UIFont.systemFont(ofSize: titleSize, weight: .bold)
             let titleH = drawCenteredText(
-                script.labels.surahTitle,
+                heading.surahTitle,
                 font: titleFont,
                 color: UIColor.white.withAlphaComponent(0.96),
                 y: titleTop,
@@ -116,10 +118,10 @@ final class QuranVideoRenderer {
             ctx.restoreGState()
 
             var rangeBottom = ruleY + titleSize * 0.3
-            if !script.labels.rangeLabel.isEmpty {
+            if !heading.rangeLabel.isEmpty {
                 let rangeFont = UIFont.systemFont(ofSize: smallSize, weight: .medium)
                 let rh = drawCenteredText(
-                    script.labels.rangeLabel,
+                    heading.rangeLabel,
                     font: rangeFont,
                     color: UIColor.white.withAlphaComponent(0.72),
                     y: rangeBottom,
@@ -164,7 +166,7 @@ final class QuranVideoRenderer {
         }
 
         // 4. Active Verse + optional under-text
-        if let active = activeVerse(at: timeUs) {
+        if let active {
             let sinceStart = Double(timeUs - active.startUs) / 1_000_000.0
             let untilEnd = Double(active.endUs - timeUs) / 1_000_000.0
             let isFirst = active.startUs == script.verses.first?.startUs
@@ -451,7 +453,8 @@ enum QuranVideoExportPipeline {
                 endUs: cursorUs + durUs,
                 text: part.text,
                 number: part.number,
-                under: part.number > 0 ? underTexts[part.global] : nil
+                under: part.number > 0 ? underTexts[part.global] : nil,
+                part: part.part
             ))
             cursorUs += durUs
         }

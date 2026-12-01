@@ -124,6 +124,14 @@ struct SettingsHubView: View {
                         }
                         Divider().padding(.leading, 16)
                         SirajSettingsRow(
+                            icon: "sparkles",
+                            title: theme.t("whatsnew_title"),
+                            value: "v\(theme.digits(versionString))"
+                        ) {
+                            appState.showWhatsNew = true
+                        }
+                        Divider().padding(.leading, 16)
+                        SirajSettingsRow(
                             icon: "info.circle.fill",
                             title: theme.t("settings_about_siraj"),
                             value: "v\(versionString)"
@@ -192,7 +200,7 @@ struct SettingsHubView: View {
                         activeGuideSession = GuideSheetSession(topic: topic, isTour: isTour)
                     }
                 case .about:
-                    AboutSirajView()
+                    AboutSirajView(onShowWhatsNew: { appState.showWhatsNew = true })
                 }
             }
             .fullScreenCover(item: $activeGuideSession) { session in

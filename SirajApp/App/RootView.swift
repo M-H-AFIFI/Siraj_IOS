@@ -176,5 +176,19 @@ struct RootView: View {
                 radioStore: appState.radioStore
             )
         }
+        .sheet(isPresented: $appState.showWhatsNew) {
+            WhatsNewSheetView(
+                onAction: { appState.handleWhatsNewAction($0) },
+                onDismissComplete: { appState.markWhatsNewSeen() }
+            )
+        }
+        .task {
+            if appState.onboardingComplete
+                && !appState.isUITesting
+                && appState.settings.lastSeenWhatsNewVersion > 0
+                && appState.settings.lastSeenWhatsNewVersion < WhatsNewSheetView.currentReleaseVersionCode {
+                appState.showWhatsNew = true
+            }
+        }
     }
 }
