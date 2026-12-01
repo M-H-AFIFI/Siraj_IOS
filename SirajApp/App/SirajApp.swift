@@ -41,6 +41,34 @@ struct SirajApp: App {
                 guard !hasWiredServices else { return }
                 hasWiredServices = true
                 wireServices()
+                guard !appState.isUITesting else { return }
+                if appState.onboardingComplete {
+                    _ = await scheduler.requestAuthorizationIfNeeded()
+                    scheduler.scheduleReschedule(
+                        settings: appState.settings,
+                        place: appState.activePlace,
+                        localizer: appState.localizer,
+                        audioEngine: audioEngine
+                    )
+                } else {
+                    await scheduler.refreshStatus()
+                }
+            }
+            .task(id: foregroundWatcherKey) {
+                guard scenePhase == .active, appState.onboardingComplete, !appState.isUITesting else { return }
+                await runForegroundPrayerWatcher()
+            }
+            .onChange(of: appState.onboardingComplete) { _, complete in
+                guard complete, !appState.isUITesting else { return }
+                Task {
+                    _ = await scheduler.requestAuthorizationIfNeeded()
+                    scheduler.scheduleReschedule(
+                        settings: appState.settings,
+                        place: appState.activePlace,
+                        localizer: appState.localizer,
+                        audioEngine: audioEngine
+                    )
+                }
             }
             .onChange(of: scenePhase) { oldPhase, newPhase in
                 guard newPhase == .active, oldPhase != .active, hasWiredServices, !appState.isUITesting else { return }
@@ -56,17 +84,80 @@ struct SirajApp: App {
         }
     }
 
+    private var foregroundWatcherKey: String {
+        let nextTime = Int64(appState.prayerDay.next?.time.timeIntervalSince1970 ?? 0)
+        return "\(scenePhase == .active)-\(appState.onboardingComplete)-\(nextTime)-\(appState.settings.azanReminderType)"
+    }
+
+    private func runForegroundPrayerWatcher() async {
+        while !Task.isCancelled && scenePhase == .active {
+            appState.refreshPrayers()
+            guard let next = appState.prayerDay.next else {
+                try? await Task.sleep(for: .seconds(60))
+                continue
+            }
+            let waitSec = next.time.timeIntervalSinceNow
+            if waitSec > 0.5 {
+                let capped = min(waitSec, 3600)
+                try? await Task.sleep(for: .seconds(capped))
+                if Task.isCancelled || scenePhase != .active { break }
+                if next.time.timeIntervalSinceNow > 0.5 {
+                    continue
+                }
+            }
+
+            let arrivedPrayer = next.type
+            let arrivedTime = next.time
+            appState.refreshPrayers()
+            liveActivity.sync(appState: appState)
+
+            if arrivedPrayer != .sunrise,
+               appState.settings.alertScheduleConfig.isAlertEnabled(for: arrivedPrayer),
+               scheduler.claimDelivery(for: arrivedPrayer, referenceDate: arrivedTime) {
+                let isFullAzan = appState.settings.azanReminderType.lowercased() == "azan"
+                let bilalApplies = FajrWakeUp.questionsFor(
+                    prayer: arrivedPrayer,
+                    wakeUpOn: appState.settings.fajrWakeUpEnabled && isFullAzan,
+                    questionCount: appState.settings.fajrWakeQuestions,
+                    awakeForMillis: appState.settings.fajrAwakeForMillis,
+                    nowMillis: Int64(arrivedTime.timeIntervalSince1970 * 1000)
+                ) > 0
+
+                if isFullAzan && (appState.settings.isAdhanScreenEnabled || bilalApplies) {
+                    appState.isAdhanAlertTest = false
+                    appState.isBilalPreview = false
+                    appState.activeAdhanAlert = arrivedPrayer
+                } else if isFullAzan {
+                    appState.audioStore.pauseForAdhan()
+                    appState.radioStore.pauseForOtherAudio()
+                    audioEngine.playFullAdhan(for: arrivedPrayer, settings: appState.settings)
+                }
+            }
+
+            try? await Task.sleep(for: .seconds(2))
+        }
+    }
+
     private func wireServices() {
+        audioEngine.ensureBundledNotificationSoundsInstalled()
         scheduler.onOpenPrayerAlert = { prayer in
             appState.isAdhanAlertTest = false
+            appState.isBilalPreview = false
             appState.activeAdhanAlert = prayer
         }
         scheduler.onDismissAlert = {
             audioEngine.stop()
             appState.activeAdhanAlert = nil
         }
-        scheduler.shouldOpenAdhanScreen = {
-            appState.settings.isAdhanScreenEnabled && appState.settings.azanReminderType.lowercased() == "azan"
+        scheduler.onMarkFajrAwake = { fajrMs in
+            appState.updateSettings { $0.fajrAwakeForMillis = fajrMs }
+        }
+        scheduler.shouldOpenAdhanScreen = { prayer in
+            let isAzan = appState.settings.azanReminderType.lowercased() == "azan"
+            if prayer == .fajr && appState.settings.fajrWakeUpEnabled && isAzan {
+                return true
+            }
+            return appState.settings.isAdhanScreenEnabled && isAzan
         }
         scheduler.backgroundRefreshHandler = {
             appState.refreshPrayers()

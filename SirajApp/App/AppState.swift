@@ -22,6 +22,7 @@ final class AppState {
     var pinnedSkyTime: Date?
     var activeAdhanAlert: PrayerType?
     var isAdhanAlertTest = false
+    var isBilalPreview = false
     var activeReader: ReaderDestination?
     var showListenPlayer = false
     var showRadioPlayer = false
@@ -145,6 +146,8 @@ final class AppState {
             || old.azanSound != copy.azanSound
             || old.fajrAdhanEnabled != copy.fajrAdhanEnabled
             || old.fajrAdhanVoice != copy.fajrAdhanVoice
+            || old.fajrWakeUpEnabled != copy.fajrWakeUpEnabled
+            || old.fajrAwakeForMillis != copy.fajrAwakeForMillis
             || old.language != copy.language
             || old.hourFormat != copy.hourFormat
             || old.numeralSystem != copy.numeralSystem

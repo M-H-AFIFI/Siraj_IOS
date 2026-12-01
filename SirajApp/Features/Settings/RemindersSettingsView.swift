@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 import SirajCore
 
 private enum AlertModeOption: String, CaseIterable, Identifiable {
@@ -18,6 +19,7 @@ private struct SuggestedItem: Identifiable {
 
 struct RemindersSettingsView: View {
     @Environment(\.sirajTheme) private var theme
+    @Environment(\.scenePhase) private var scenePhase
     let appState: AppState
     let audioEngine: AdhanAudioEngine
     let scheduler: AdhanNotificationScheduler
@@ -30,8 +32,8 @@ struct RemindersSettingsView: View {
     @State private var newReminderMinute = 0
     @State private var showVoicePicker = false
     @State private var showFajrPicker = false
-    @State private var notificationsDenied = false
     @State private var draftVolume: Double = 0.85
+    @State private var testNotificationSent = false
 
     private let suggestedItems: [SuggestedItem] = [
         SuggestedItem(id: "duha", icon: "sun.max.fill", titleKey: "reminders_duha_title", descKey: "reminders_duha_desc"),
@@ -57,8 +59,10 @@ struct RemindersSettingsView: View {
 
         ScrollView {
             VStack(spacing: 20) {
-                if notificationsDenied {
+                if scheduler.authStatus == .denied || scheduler.authStatus == .notDetermined {
                     notificationPermissionBanner
+                } else if let nextDate = scheduler.nextScheduledPrayerDate {
+                    scheduledStatusCard(nextDate: nextDate)
                 }
 
                 SirajSettingsSection(title: theme.t("reminders_alert_type_section")) {
@@ -160,25 +164,66 @@ struct RemindersSettingsView: View {
 
                         Divider().padding(.leading, 16)
 
-                        Button {
-                            appState.isAdhanAlertTest = true
-                            appState.activeAdhanAlert = appState.prayerDay.next?.type ?? .fajr
-                        } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: "play.fill")
-                                Text(theme.t("reminders_test_notification_title"))
-                                    .font(theme.scaledFont(size: 14.5, weight: .bold))
+                        HStack(spacing: 10) {
+                            Button {
+                                appState.isBilalPreview = false
+                                appState.isAdhanAlertTest = true
+                                appState.activeAdhanAlert = appState.prayerDay.next?.type ?? .fajr
+                            } label: {
+                                HStack(spacing: 7) {
+                                    Image(systemName: "play.fill")
+                                    Text(theme.t("reminders_test_notification_title"))
+                                        .font(theme.scaledFont(size: 13.5, weight: .bold))
+                                        .lineLimit(1)
+                                }
+                                .foregroundStyle(theme.onPrimary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(Capsule().fill(theme.primary))
                             }
-                            .foregroundStyle(theme.onPrimary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .background(Capsule().fill(theme.primary))
-                            .padding(.horizontal, 16)
-                            .padding(.bottom, 14)
+                            .buttonStyle(ScalePressButtonStyle(scale: 0.97))
+                            .accessibilityIdentifier("test_adhan_button")
+
+                            Button {
+                                Task {
+                                    let nextPrayer = appState.prayerDay.next?.type ?? .fajr
+                                    let scheduled = await scheduler.scheduleTestPrayerNotification(
+                                        prayer: nextPrayer == .sunrise ? .fajr : nextPrayer,
+                                        delaySeconds: 5,
+                                        settings: appState.settings,
+                                        localizer: appState.localizer,
+                                        audioEngine: audioEngine
+                                    )
+                                    if scheduled {
+                                        if appState.settings.isHapticEnabled {
+                                            UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                        }
+                                        testNotificationSent = true
+                                        try? await Task.sleep(for: .seconds(5.5))
+                                        testNotificationSent = false
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: testNotificationSent ? "checkmark.circle.fill" : "bell.badge.fill")
+                                    Text(testNotificationSent ? theme.digits("5s") : theme.digits("5s"))
+                                        .font(theme.scaledFont(size: 13.5, weight: .bold).monospacedDigit())
+                                }
+                                .foregroundStyle(theme.primary)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 12)
+                                .background(Capsule().fill(theme.primary.opacity(0.13)))
+                            }
+                            .buttonStyle(ScalePressButtonStyle(scale: 0.96))
+                            .accessibilityLabel(theme.t("ios_open_adhan"))
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("test_adhan_button")
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 14)
                     }
+                }
+
+                if appState.settings.azanReminderType.lowercased() == "azan" {
+                    bilalFajrWakeSection
                 }
 
                 SirajSettingsSection(title: theme.t("prayer_reminders_header")) {
@@ -186,7 +231,21 @@ struct RemindersSettingsView: View {
                         let key = prayer.lowercaseKey
                         let isOn = Binding<Bool>(
                             get: { appState.settings.prayerReminders[key] ?? (prayer != .sunrise) },
-                            set: { val in appState.updateSettings { $0.prayerReminders[key] = val } }
+                            set: { val in
+                                appState.updateSettings { $0.prayerReminders[key] = val }
+                                if val && scheduler.authStatus == .notDetermined {
+                                    Task {
+                                        if await scheduler.requestAuthorization() {
+                                            scheduler.scheduleReschedule(
+                                                settings: appState.settings,
+                                                place: appState.activePlace,
+                                                localizer: appState.localizer,
+                                                audioEngine: audioEngine
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         )
                         HStack(spacing: 12) {
                             Image(prayer.iconAssetName)
@@ -406,8 +465,21 @@ struct RemindersSettingsView: View {
         }
         .task {
             draftVolume = appState.settings.adhanVolume
-            let status = await scheduler.authorizationStatus()
-            notificationsDenied = (status == .denied)
+            await scheduler.refreshStatus()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task {
+                await scheduler.refreshStatus()
+                if scheduler.authStatus == .authorized {
+                    scheduler.scheduleReschedule(
+                        settings: appState.settings,
+                        place: appState.activePlace,
+                        localizer: appState.localizer,
+                        audioEngine: audioEngine
+                    )
+                }
+            }
         }
         .onDisappear {
             if !audioEngine.isPlayingFullAdhan {
@@ -460,17 +532,152 @@ struct RemindersSettingsView: View {
         .padding(.vertical, 12)
     }
 
+    private var bilalFajrWakeSection: some View {
+        let enabled = appState.settings.fajrWakeUpEnabled
+        let selectedCount = FajrWakeUp.normalizeQuestions(appState.settings.fajrWakeQuestions)
+
+        return SirajSettingsSection(title: theme.t("fajr_wake_title"), icon: "sun.horizon.fill") {
+            VStack(alignment: .leading, spacing: 0) {
+                SirajSettingsToggleRow(
+                    icon: "alarm.waves.left.and.right.fill",
+                    title: theme.t("fajr_wake_title"),
+                    subtitle: theme.t(enabled ? "fajr_wake_body" : "fajr_wake_off"),
+                    isOn: Binding(
+                        get: { appState.settings.fajrWakeUpEnabled },
+                        set: { val in
+                            appState.updateSettings { $0.fajrWakeUpEnabled = val }
+                            if val && scheduler.authStatus == .notDetermined {
+                                Task {
+                                    if await scheduler.requestAuthorization() {
+                                        scheduler.scheduleReschedule(
+                                            settings: appState.settings,
+                                            place: appState.activePlace,
+                                            localizer: appState.localizer,
+                                            audioEngine: audioEngine
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    )
+                )
+
+                if enabled {
+                    Divider().padding(.leading, 16)
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(theme.t("fajr_wake_count"))
+                            .font(theme.scaledFont(size: 13.5, weight: .bold))
+                            .foregroundStyle(theme.onSurface)
+
+                        HStack(spacing: 8) {
+                            ForEach(FajrWakeUp.questionOptions, id: \.self) { count in
+                                let active = selectedCount == count
+                                Button {
+                                    if appState.settings.isHapticEnabled {
+                                        UISelectionFeedbackGenerator().selectionChanged()
+                                    }
+                                    appState.updateSettings { $0.fajrWakeQuestions = count }
+                                } label: {
+                                    Text(theme.digits(String(count)))
+                                        .font(theme.scaledFont(size: 14, weight: active ? .bold : .semibold))
+                                        .foregroundStyle(active ? theme.onPrimary : theme.onSurface)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 9)
+                                        .background(Capsule().fill(active ? theme.primary : theme.surfaceVariant))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+
+                        Text(theme.t("fajr_wake_note", theme.digits("30")))
+                            .font(theme.scaledFont(size: 12))
+                            .foregroundStyle(theme.onSurfaceVariant)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Button {
+                            appState.isAdhanAlertTest = false
+                            appState.isBilalPreview = true
+                            appState.activeAdhanAlert = .fajr
+                        } label: {
+                            HStack(spacing: 7) {
+                                Image(systemName: "checkmark.shield.fill")
+                                Text(theme.t("fajr_wake_answer_action"))
+                                    .font(theme.scaledFont(size: 13.5, weight: .bold))
+                            }
+                            .foregroundStyle(theme.primary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(Capsule().fill(theme.primary.opacity(0.12)))
+                        }
+                        .buttonStyle(ScalePressButtonStyle(scale: 0.97))
+                    }
+                    .padding(16)
+                }
+            }
+        }
+    }
+
+    private func scheduledStatusCard(nextDate: Date) -> some View {
+        let clock = TimeFormatter.formatTime(
+            nextDate,
+            timeZone: appState.activePlace.timeZone,
+            hourFormat: appState.settings.hourFormat,
+            numeralSystem: appState.settings.numeralSystem,
+            lang: theme.language
+        )
+        return HStack(spacing: 12) {
+            ZStack {
+                Circle()
+                    .fill(theme.primary.opacity(0.14))
+                    .frame(width: 36, height: 36)
+                Image(systemName: "bell.badge.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(theme.primary)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(theme.t("onboarding_alerts_master"))
+                    .font(theme.scaledFont(size: 13.5, weight: .bold))
+                    .foregroundStyle(theme.onSurface)
+                Text("\(theme.t("ios_lockscreen_widget_title")) · \(clock)")
+                    .font(theme.scaledFont(size: 12))
+                    .foregroundStyle(theme.primary)
+            }
+            Spacer()
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(theme.primary)
+        }
+        .padding(14)
+        .sirajCardSurface(cornerRadius: 18)
+    }
+
     private var notificationPermissionBanner: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "bell.slash.fill")
-                .foregroundStyle(.orange)
-            Text(theme.t("onboarding_alerts_blocked"))
+        let isDenied = scheduler.authStatus == .denied
+        return HStack(spacing: 12) {
+            Image(systemName: isDenied ? "bell.slash.fill" : "bell.badge.fill")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(isDenied ? .orange : theme.primary)
+            Text(theme.t(isDenied ? "onboarding_alerts_blocked" : "onboarding_alerts_master_off"))
                 .font(theme.scaledFont(size: 13))
                 .foregroundStyle(theme.onSurface)
             Spacer()
-            Button(theme.t("onboarding_alerts_open_settings")) {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    UIApplication.shared.open(url)
+            Button(theme.t(isDenied ? "onboarding_alerts_open_settings" : "onboarding_alerts_master")) {
+                if isDenied {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                } else {
+                    Task {
+                        let granted = await scheduler.requestAuthorization()
+                        if granted {
+                            scheduler.scheduleReschedule(
+                                settings: appState.settings,
+                                place: appState.activePlace,
+                                localizer: appState.localizer,
+                                audioEngine: audioEngine
+                            )
+                        }
+                    }
                 }
             }
             .font(theme.scaledFont(size: 13, weight: .bold))

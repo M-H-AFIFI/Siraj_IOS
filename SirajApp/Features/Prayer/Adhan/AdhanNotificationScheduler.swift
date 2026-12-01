@@ -1,15 +1,19 @@
 import BackgroundTasks
 import Foundation
+import Observation
 import UserNotifications
 import SirajCore
 
 @MainActor
+@Observable
 final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
     static let shared = AdhanNotificationScheduler()
 
     static let categoryId = "SIRAJ_ADHAN"
+    static let preFajrCategoryId = "SIRAJ_PRE_FAJR_WAKE"
     static let openActionId = "SIRAJ_OPEN_ADHAN"
     static let dismissActionId = "SIRAJ_DISMISS_ADHAN"
+    static let markAwakeActionId = "SIRAJ_MARK_FAJR_AWAKE"
 
     // Read the compiled Info.plist identifier first so sideload bundle-ID rewriting stays in sync.
     static var refreshTaskIdentifier: String {
@@ -21,6 +25,11 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
         return "\(bundleId).refresh-prayers"
     }
 
+    var authStatus: UNAuthorizationStatus = .notDetermined
+    var scheduledPrayerCount: Int = 0
+    var nextScheduledPrayerDate: Date?
+
+    @ObservationIgnored
     var onOpenPrayerAlert: ((PrayerType) -> Void)? {
         didSet {
             if let pending = pendingOpenedPrayer, let handler = onOpenPrayerAlert {
@@ -29,13 +38,16 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
             }
         }
     }
-    var onDismissAlert: (() -> Void)?
-    var shouldOpenAdhanScreen: (() -> Bool)?
-    var backgroundRefreshHandler: (@MainActor () async -> Void)?
+    @ObservationIgnored var onDismissAlert: (() -> Void)?
+    @ObservationIgnored var onMarkFajrAwake: ((Int64) -> Void)?
+    @ObservationIgnored var shouldOpenAdhanScreen: ((PrayerType) -> Bool)?
+    @ObservationIgnored var backgroundRefreshHandler: (@MainActor () async -> Void)?
 
-    private var hasRegisteredBGTask = false
-    private var pendingOpenedPrayer: PrayerType?
-    private var rescheduleTask: Task<Void, Never>?
+    @ObservationIgnored private var hasRegisteredBGTask = false
+    @ObservationIgnored private var pendingOpenedPrayer: PrayerType?
+    @ObservationIgnored private var isRescheduling = false
+    @ObservationIgnored private var pendingRescheduleArgs: (SettingsSnapshot, Place, Date, SirajLocalizer, AdhanAudioEngine)?
+    @ObservationIgnored private var lastDeliveredPrayerKey: String?
 
     func registerAtLaunch() {
         UNUserNotificationCenter.current().delegate = self
@@ -77,27 +89,75 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
             title: localizer.string("ios_dismiss_adhan", lang: language),
             options: [.destructive]
         )
-        let category = UNNotificationCategory(
+        let adhanCategory = UNNotificationCategory(
             identifier: Self.categoryId,
             actions: [openAction, dismissAction],
             intentIdentifiers: [],
             options: []
         )
-        center.setNotificationCategories([category])
+
+        let awakeAction = UNNotificationAction(
+            identifier: Self.markAwakeActionId,
+            title: localizer.string("fajr_wake_awake_action", lang: language),
+            options: []
+        )
+        let preFajrCategory = UNNotificationCategory(
+            identifier: Self.preFajrCategoryId,
+            actions: [awakeAction],
+            intentIdentifiers: [],
+            options: []
+        )
+
+        center.setNotificationCategories([adhanCategory, preFajrCategory])
     }
 
     func requestAuthorization() async -> Bool {
         let center = UNUserNotificationCenter.current()
         do {
-            return try await center.requestAuthorization(options: [.alert, .sound, .badge])
+            let granted = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+            await refreshStatus()
+            return granted
         } catch {
+            await refreshStatus()
             return false
         }
     }
 
+    @discardableResult
+    func requestAuthorizationIfNeeded() async -> Bool {
+        let status = await authorizationStatus()
+        if status == .notDetermined {
+            return await requestAuthorization()
+        }
+        return status == .authorized || status == .provisional || status == .ephemeral
+    }
+
     func authorizationStatus() async -> UNAuthorizationStatus {
         let settings = await UNUserNotificationCenter.current().notificationSettings()
+        authStatus = settings.authorizationStatus
         return settings.authorizationStatus
+    }
+
+    func refreshStatus() async {
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        authStatus = settings.authorizationStatus
+        let pending = await center.pendingNotificationRequests()
+        let prayerRequests = pending.filter { $0.identifier.hasPrefix("siraj.") && $0.identifier.contains("|prayer|") }
+        scheduledPrayerCount = prayerRequests.count
+        nextScheduledPrayerDate = prayerRequests
+            .compactMap { ($0.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() }
+            .min()
+    }
+
+    func claimDelivery(for prayer: PrayerType, referenceDate: Date = Date()) -> Bool {
+        let minuteBucket = Int64(referenceDate.timeIntervalSince1970 / 60)
+        let key = "\(prayer.rawValue)|\(minuteBucket)"
+        if lastDeliveredPrayerKey == key {
+            return false
+        }
+        lastDeliveredPrayerKey = key
+        return true
     }
 
     func scheduleReschedule(
@@ -107,15 +167,22 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
         localizer: SirajLocalizer,
         audioEngine: AdhanAudioEngine
     ) {
-        rescheduleTask?.cancel()
-        rescheduleTask = Task { @MainActor in
-            await performReschedule(
-                settings: settings,
-                place: place,
-                now: now,
-                localizer: localizer,
-                audioEngine: audioEngine
-            )
+        // Serialize reschedules instead of cancelling mid-loop so pending alerts are never wiped without replacement.
+        pendingRescheduleArgs = (settings, place, now, localizer, audioEngine)
+        guard !isRescheduling else { return }
+        isRescheduling = true
+        Task { @MainActor in
+            while let args = self.pendingRescheduleArgs {
+                self.pendingRescheduleArgs = nil
+                await self.performReschedule(
+                    settings: args.0,
+                    place: args.1,
+                    now: args.2,
+                    localizer: args.3,
+                    audioEngine: args.4
+                )
+            }
+            self.isRescheduling = false
         }
     }
 
@@ -129,6 +196,46 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
         await performReschedule(settings: settings, place: place, now: Date(), localizer: localizer, audioEngine: audio)
     }
 
+    func scheduleTestPrayerNotification(
+        prayer: PrayerType,
+        delaySeconds: TimeInterval = 5,
+        settings: SettingsSnapshot,
+        localizer: SirajLocalizer,
+        audioEngine: AdhanAudioEngine
+    ) async -> Bool {
+        let granted = await requestAuthorizationIfNeeded()
+        guard granted else { return false }
+
+        audioEngine.ensureBundledNotificationSoundsInstalled()
+        configure(localizer: localizer, language: settings.language)
+
+        let center = UNUserNotificationCenter.current()
+        let notifSettings = await center.notificationSettings()
+        let allowTimeSensitive = notifSettings.timeSensitiveSetting == .enabled
+        let lang = settings.language
+        let content = UNMutableNotificationContent()
+        if allowTimeSensitive {
+            content.interruptionLevel = .timeSensitive
+        }
+        content.title = localizer.string(prayer.stringKey, lang: lang)
+        content.body = localizer.string("azan_time_now", lang: lang)
+        content.categoryIdentifier = Self.categoryId
+        content.userInfo = ["prayer": prayer.rawValue, "isTest": true]
+
+        if settings.azanReminderType.lowercased() == "silent" {
+            content.sound = nil
+        } else if settings.azanReminderType.lowercased() == "azan" {
+            let soundFile = audioEngine.resolvedNotificationSound(for: prayer, settings: settings)
+            content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: soundFile))
+        } else {
+            content.sound = .default
+        }
+
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, delaySeconds), repeats: false)
+        let request = UNNotificationRequest(identifier: "siraj.test.\(UUID().uuidString)", content: content, trigger: trigger)
+        return await addNotificationSafely(request, to: center)
+    }
+
     private func performReschedule(
         settings: SettingsSnapshot,
         place: Place,
@@ -136,16 +243,27 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
         localizer: SirajLocalizer,
         audioEngine: AdhanAudioEngine
     ) async {
+        audioEngine.ensureBundledNotificationSoundsInstalled()
         configure(localizer: localizer, language: settings.language)
 
         let center = UNUserNotificationCenter.current()
-        let pending = await center.pendingNotificationRequests()
-        guard !Task.isCancelled else { return }
+        let notifSettings = await center.notificationSettings()
+        authStatus = notifSettings.authorizationStatus
 
-        let staleIds = pending.map(\.identifier).filter { $0.hasPrefix("siraj.") }
-        if !staleIds.isEmpty {
-            center.removePendingNotificationRequests(withIdentifiers: staleIds)
+        let existing = await center.pendingNotificationRequests()
+        let existingSirajIds = Set(existing.map(\.identifier).filter { $0.hasPrefix("siraj.") && !$0.hasPrefix("siraj.test.") })
+
+        guard notifSettings.authorizationStatus == .authorized
+                || notifSettings.authorizationStatus == .provisional
+                || notifSettings.authorizationStatus == .ephemeral else {
+            scheduledPrayerCount = 0
+            nextScheduledPrayerDate = nil
+            return
         }
+
+        // Only attach .timeSensitive when iOS reports the entitlement/setting is enabled;
+        // sideloaded builds without the entitlement reject .timeSensitive requests outright.
+        let allowTimeSensitive = notifSettings.timeSensitiveSetting == .enabled
 
         let alerts = AlertPlanner.plan(settings: settings, place: place, now: now) { prayer in
             audioEngine.resolvedNotificationSound(for: prayer, settings: settings)
@@ -154,17 +272,23 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
         let lang = settings.language
         let sep = localizer.isRTL(lang) ? "، " : " · "
         let isSilent = settings.azanReminderType.lowercased() == "silent"
+        let isFullAzan = settings.azanReminderType.lowercased() == "azan"
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = place.timeZone
 
+        var scheduledIds = Set<String>()
+        var prayerDates: [Date] = []
+
         for alert in alerts {
-            guard !Task.isCancelled else { return }
             guard alert.fireDate > now else { continue }
+            let reqId = "siraj.\(alert.id)"
             let content = UNMutableNotificationContent()
 
             switch alert.kind {
             case .prayer:
-                content.interruptionLevel = .timeSensitive
+                if allowTimeSensitive {
+                    content.interruptionLevel = .timeSensitive
+                }
                 let prayer = alert.prayer ?? .fajr
                 let prayerName = localizer.string(prayer.stringKey, lang: lang)
                 let clock = TimeFormatter.formatTime(
@@ -177,7 +301,10 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
                 content.title = prayerName
                 content.body = "\(localizer.string("azan_time_now", lang: lang))\(sep)\(clock)"
                 content.categoryIdentifier = Self.categoryId
-                content.userInfo = ["prayer": prayer.rawValue]
+                content.userInfo = [
+                    "prayer": prayer.rawValue,
+                    "prayerTimeMs": Int64(alert.fireDate.timeIntervalSince1970 * 1000)
+                ]
                 if isSilent {
                     content.sound = nil
                 } else if let soundFile = alert.soundFileName {
@@ -189,8 +316,13 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
             case .prePrayer:
                 let prayer = alert.prayer ?? .fajr
                 let prayerName = localizer.string(prayer.stringKey, lang: lang)
+                let leadMins = FajrWakeUp.noticeMinutes(
+                    prayer: prayer,
+                    reminderMinutes: settings.prePrayerReminderMinutes,
+                    wakeUpOn: settings.fajrWakeUpEnabled && isFullAzan
+                )
                 let mins = DigitFormatter.localizeDigits(
-                    String(settings.prePrayerReminderMinutes),
+                    String(max(1, leadMins)),
                     numeralSystem: settings.numeralSystem,
                     lang: lang
                 )
@@ -201,9 +333,17 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
                     numeralSystem: settings.numeralSystem,
                     lang: lang
                 )
-                content.title = localizer.plural("pre_prayer_notification_title", count: settings.prePrayerReminderMinutes, lang: lang, prayerName, mins)
+                content.title = localizer.plural("pre_prayer_notification_title", count: max(1, leadMins), lang: lang, prayerName, mins)
                 content.body = localizer.format("pre_prayer_notification_body", lang: lang, clock)
-                content.sound = isSilent ? nil : .default
+                let isFajrBilalNotice = prayer == .fajr && settings.fajrWakeUpEnabled && isFullAzan
+                if isFajrBilalNotice {
+                    content.categoryIdentifier = Self.preFajrCategoryId
+                    let fajrMs = Int64((alert.prayerTime ?? alert.fireDate).timeIntervalSince1970 * 1000)
+                    content.userInfo = ["prayer": prayer.rawValue, "prayerTimeMs": fajrMs]
+                    content.sound = settings.prePrayerReminderMinutes == 0 ? nil : (isSilent ? nil : .default)
+                } else {
+                    content.sound = isSilent ? nil : .default
+                }
 
             case .suggested(let remId):
                 content.title = localizer.string(Self.suggestedTitleKey(for: remId), lang: lang)
@@ -216,13 +356,53 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
                 content.sound = .default
             }
 
-            let comps = cal.dateComponents([.year, .month, .day, .hour, .minute, .second], from: alert.fireDate)
+            // Include .calendar and .timeZone so iOS fires at the exact instant even if place.timeZone != device timeZone.
+            let comps = cal.dateComponents([.calendar, .timeZone, .year, .month, .day, .hour, .minute, .second], from: alert.fireDate)
             let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
-            let request = UNNotificationRequest(identifier: "siraj.\(alert.id)", content: content, trigger: trigger)
-            try? await center.add(request)
+            let request = UNNotificationRequest(identifier: reqId, content: content, trigger: trigger)
+            if await addNotificationSafely(request, to: center) {
+                scheduledIds.insert(reqId)
+                if alert.kind == .prayer {
+                    prayerDates.append(alert.fireDate)
+                }
+            }
         }
 
+        // Remove only stale IDs AFTER new requests are registered so pending alerts are never lost on interruption.
+        let toRemove = Array(existingSirajIds.subtracting(scheduledIds))
+        if !toRemove.isEmpty {
+            center.removePendingNotificationRequests(withIdentifiers: toRemove)
+        }
+
+        scheduledPrayerCount = prayerDates.count
+        nextScheduledPrayerDate = prayerDates.min()
         scheduleBackgroundRefresh()
+    }
+
+    private func addNotificationSafely(_ request: UNNotificationRequest, to center: UNUserNotificationCenter) async -> Bool {
+        do {
+            try await center.add(request)
+            return true
+        } catch {
+            guard let copy = request.content.mutableCopy() as? UNMutableNotificationContent else {
+                return false
+            }
+            if copy.interruptionLevel == .timeSensitive {
+                copy.interruptionLevel = .active
+                let activeReq = UNNotificationRequest(identifier: request.identifier, content: copy, trigger: request.trigger)
+                if (try? await center.add(activeReq)) != nil {
+                    return true
+                }
+            }
+            if copy.sound != nil && copy.sound != .default {
+                copy.sound = .default
+                let defaultSoundReq = UNNotificationRequest(identifier: request.identifier, content: copy, trigger: request.trigger)
+                if (try? await center.add(defaultSoundReq)) != nil {
+                    return true
+                }
+            }
+            return false
+        }
     }
 
     func scheduleBackgroundRefresh() {
@@ -239,15 +419,49 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
         }
     }
 
+    private func resolvedShouldOpen(for prayer: PrayerType, isTest: Bool, explicitOpenAction: Bool) -> Bool {
+        if explicitOpenAction || isTest { return true }
+        if let handler = shouldOpenAdhanScreen {
+            return handler(prayer)
+        }
+        // Cold launch before wireServices() runs: read persisted settings directly instead of dropping the alert.
+        let appGroup = Bundle.main.object(forInfoDictionaryKey: "SirajAppGroupID") as? String
+        let saved = UserDataStore(appGroupId: appGroup).loadSettings()
+        let isAzan = saved.azanReminderType.lowercased() == "azan"
+        if prayer == .fajr && saved.fajrWakeUpEnabled && isAzan { return true }
+        return saved.isAdhanScreenEnabled && isAzan
+    }
+
+    private func persistFajrAwake(_ millis: Int64) {
+        if let handler = onMarkFajrAwake {
+            handler(millis)
+        } else {
+            let appGroup = Bundle.main.object(forInfoDictionaryKey: "SirajAppGroupID") as? String
+            let store = UserDataStore(appGroupId: appGroup)
+            var saved = store.loadSettings()
+            saved.fajrAwakeForMillis = millis
+            store.saveSettings(saved)
+        }
+    }
+
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        let rawPrayer = notification.request.content.userInfo["prayer"] as? String
+        let info = notification.request.content.userInfo
+        let rawPrayer = info["prayer"] as? String
+        let isTest = info["isTest"] as? Bool ?? false
         if let rawPrayer, let prayer = PrayerType(rawValue: rawPrayer), prayer != .sunrise {
-            let openScreen = await MainActor.run { self.shouldOpenAdhanScreen?() ?? false }
+            let openScreen = await MainActor.run {
+                self.resolvedShouldOpen(for: prayer, isTest: isTest, explicitOpenAction: false)
+            }
             if openScreen {
-                await MainActor.run { self.deliverOpen(prayer) }
+                let claimed = await MainActor.run {
+                    isTest || self.claimDelivery(for: prayer)
+                }
+                if claimed {
+                    await MainActor.run { self.deliverOpen(prayer) }
+                }
                 return [.banner, .list]
             }
         }
@@ -262,9 +476,21 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
             await MainActor.run { self.onDismissAlert?() }
             return
         }
-        if let rawPrayer = response.notification.request.content.userInfo["prayer"] as? String,
+        let info = response.notification.request.content.userInfo
+        if response.actionIdentifier == Self.markAwakeActionId {
+            let fajrMs = (info["prayerTimeMs"] as? Int64)
+                ?? (info["prayerTimeMs"] as? NSNumber)?.int64Value
+                ?? Int64(Date().timeIntervalSince1970 * 1000)
+            await MainActor.run { self.persistFajrAwake(fajrMs) }
+            return
+        }
+        if let rawPrayer = info["prayer"] as? String,
            let prayer = PrayerType(rawValue: rawPrayer), prayer != .sunrise {
-            let openScreen = await MainActor.run { self.shouldOpenAdhanScreen?() ?? false }
+            let isTest = info["isTest"] as? Bool ?? false
+            let explicitOpen = response.actionIdentifier == Self.openActionId || response.actionIdentifier == UNNotificationDefaultActionIdentifier
+            let openScreen = await MainActor.run {
+                self.resolvedShouldOpen(for: prayer, isTest: isTest, explicitOpenAction: explicitOpen)
+            }
             if openScreen {
                 await MainActor.run { self.deliverOpen(prayer) }
             }

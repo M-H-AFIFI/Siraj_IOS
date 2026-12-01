@@ -16,6 +16,12 @@ final class AdhanAudioEngine: NSObject, AVAudioPlayerDelegate {
 
     private var player: AVAudioPlayer?
     private var previewToken: UUID?
+    private var repeatTask: Task<Void, Never>?
+    private var repeatURL: URL?
+    private var repeatVoiceId: String?
+    private var repeatDeadline: Date?
+    private var repeatVolume: Double = 0.85
+    private var hasSyncedBundledSounds = false
 
     private enum ExportError: Error {
         case converterUnavailable
@@ -54,7 +60,29 @@ final class AdhanAudioEngine: NSObject, AVAudioPlayerDelegate {
         localAudioURL(for: voice) != nil
     }
 
+    func ensureBundledNotificationSoundsInstalled() {
+        guard !hasSyncedBundledSounds else { return }
+        hasSyncedBundledSounds = true
+        let fm = FileManager.default
+        let destDir = librarySoundsDir
+        // Copy any .caf clips bundled inside Sounds/ into Library/Sounds so UNNotificationSound always finds them.
+        var sources: [URL] = []
+        if let rootUrls = Bundle.main.urls(forResourcesWithExtension: "caf", subdirectory: nil) {
+            sources.append(contentsOf: rootUrls)
+        }
+        if let subUrls = Bundle.main.urls(forResourcesWithExtension: "caf", subdirectory: "Sounds") {
+            sources.append(contentsOf: subUrls)
+        }
+        for src in sources {
+            let dst = destDir.appendingPathComponent(src.lastPathComponent)
+            if !fm.fileExists(atPath: dst.path) {
+                try? fm.copyItem(at: src, to: dst)
+            }
+        }
+    }
+
     func availableNotificationSounds() -> Set<String> {
+        ensureBundledNotificationSoundsInstalled()
         var names = Set<String>()
         if let bundleUrls = Bundle.main.urls(forResourcesWithExtension: "caf", subdirectory: nil) {
             for u in bundleUrls { names.insert(u.lastPathComponent) }
@@ -99,8 +127,9 @@ final class AdhanAudioEngine: NSObject, AVAudioPlayerDelegate {
         }
     }
 
-    func playFullAdhan(for prayer: PrayerType, settings: SettingsSnapshot) {
+    func playFullAdhan(for prayer: PrayerType, settings: SettingsSnapshot, repeatForBilal: Bool = false) {
         adhanFinished = false
+        cancelRepeatLoop()
         let voice: AdhanVoice
         if prayer == .fajr && settings.fajrAdhanEnabled {
             voice = AdhanVoiceResolver.fajrVoice(for: settings.azanSound, preferredFajrId: settings.fajrAdhanVoice)
@@ -112,22 +141,38 @@ final class AdhanAudioEngine: NSObject, AVAudioPlayerDelegate {
             adhanFinished = true
             return
         }
+        if repeatForBilal {
+            repeatURL = url
+            repeatVoiceId = voice.id
+            repeatVolume = settings.adhanVolume
+            repeatDeadline = Date().addingTimeInterval(TimeInterval(FajrWakeUp.maxRingingMs) / 1000.0)
+        }
         startPlayback(url: url, voiceId: voice.id, isFullAdhan: true, volume: settings.adhanVolume)
     }
 
     func setVolume(_ newVolume: Double) {
         let clamped = min(1.0, max(0.1, newVolume))
         volume = clamped
+        repeatVolume = clamped
         player?.volume = Float(clamped)
     }
 
     func stop() {
         previewToken = nil
+        cancelRepeatLoop()
         player?.stop()
         player = nil
         playingVoiceId = nil
         isPlayingFullAdhan = false
         deactivateAudioSession()
+    }
+
+    private func cancelRepeatLoop() {
+        repeatTask?.cancel()
+        repeatTask = nil
+        repeatURL = nil
+        repeatVoiceId = nil
+        repeatDeadline = nil
     }
 
     func downloadVoice(_ voice: AdhanVoice) async {
@@ -202,6 +247,23 @@ final class AdhanAudioEngine: NSObject, AVAudioPlayerDelegate {
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         Task { @MainActor in
             let wasFull = self.isPlayingFullAdhan
+            if wasFull,
+               let url = self.repeatURL,
+               let voiceId = self.repeatVoiceId,
+               let deadline = self.repeatDeadline,
+               Date() < deadline {
+                self.player = nil
+                self.repeatTask?.cancel()
+                self.repeatTask = Task { [weak self] in
+                    try? await Task.sleep(for: .milliseconds(Int(FajrWakeUp.repeatGapMs)))
+                    guard let self, !Task.isCancelled, self.repeatURL != nil, let dl = self.repeatDeadline, Date() < dl else {
+                        return
+                    }
+                    self.startPlayback(url: url, voiceId: voiceId, isFullAdhan: true, volume: self.repeatVolume)
+                }
+                return
+            }
+            self.cancelRepeatLoop()
             self.player = nil
             self.playingVoiceId = nil
             self.isPlayingFullAdhan = false

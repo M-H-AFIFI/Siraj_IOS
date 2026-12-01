@@ -84,6 +84,7 @@ public struct AlertScheduleConfig: Sendable, Equatable {
     public var prayerReminders: [String: Bool]
     public var prePrayerMinutes: Int
     public var alertMode: String // "azan", "notification", "silent"
+    public var fajrWakeUpEnabled: Bool
     public var suggestedReminders: [String: Bool]
     public var suggestedTimes: [String: String]
     public var customReminders: [CustomReminder]
@@ -93,6 +94,7 @@ public struct AlertScheduleConfig: Sendable, Equatable {
         prayerReminders: [String: Bool] = ["fajr": true, "sunrise": false, "dhuhr": true, "asr": true, "maghrib": true, "isha": true],
         prePrayerMinutes: Int = 0,
         alertMode: String = "azan",
+        fajrWakeUpEnabled: Bool = false,
         suggestedReminders: [String: Bool] = [:],
         suggestedTimes: [String: String] = [:],
         customReminders: [CustomReminder] = []
@@ -101,6 +103,7 @@ public struct AlertScheduleConfig: Sendable, Equatable {
         self.prayerReminders = prayerReminders
         self.prePrayerMinutes = prePrayerMinutes
         self.alertMode = alertMode
+        self.fajrWakeUpEnabled = fajrWakeUpEnabled
         self.suggestedReminders = suggestedReminders
         self.suggestedTimes = suggestedTimes
         self.customReminders = customReminders
@@ -160,8 +163,13 @@ public enum AlertPlanner {
                 }
 
                 // Sunrise has no adhan, so no pre-prayer reminder either.
-                if lead > 0 && entry.type != .sunrise {
-                    let preTime = entry.time.addingTimeInterval(TimeInterval(-lead * 60))
+                let prayerLead = FajrWakeUp.noticeMinutes(
+                    prayer: entry.type,
+                    reminderMinutes: lead,
+                    wakeUpOn: config.fajrWakeUpEnabled && useAdhanClip
+                )
+                if prayerLead > 0 && entry.type != .sunrise {
+                    let preTime = entry.time.addingTimeInterval(TimeInterval(-prayerLead * 60))
                     let preKey = "\(entry.type.rawValue)|pre|\(epochSec)"
                     if preTime >= cutoff && preTime < entry.time, seen.insert(preKey).inserted {
                         alerts.append(PlannedAlert(

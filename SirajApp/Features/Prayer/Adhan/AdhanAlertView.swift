@@ -10,6 +10,22 @@ struct AdhanAlertView: View {
 
     @State private var sliderVolume: Double = 0.85
 
+    private var wakeQuestionCount: Int {
+        if appState.isBilalPreview {
+            return FajrWakeUp.normalizeQuestions(appState.settings.fajrWakeQuestions)
+        }
+        if appState.isAdhanAlertTest {
+            return 0
+        }
+        return FajrWakeUp.questionsFor(
+            prayer: prayer,
+            wakeUpOn: appState.settings.fajrWakeUpEnabled && appState.settings.azanReminderType.lowercased() == "azan",
+            questionCount: appState.settings.fajrWakeQuestions,
+            awakeForMillis: appState.settings.fajrAwakeForMillis,
+            nowMillis: Int64(Date().timeIntervalSince1970 * 1000)
+        )
+    }
+
     var body: some View {
         let spec = AdhanSkySpec.atmosphere(for: prayer)
         let matchSky = appState.settings.isAdhanScreenMatchPrayer
@@ -34,6 +50,7 @@ struct AdhanAlertView: View {
             return AdhanVoiceResolver.findVoice(appState.settings.azanSound)
         }()
         let captionShadowAlpha: Double = (matchSky && spec.isDaytime) ? 0.28 : 0.0
+        let bilalQuestions = wakeQuestionCount
 
         ZStack {
             AdhanAtmosphericBackdrop(
@@ -43,110 +60,132 @@ struct AdhanAlertView: View {
             )
             .ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                Text(datesLine)
-                    .font(theme.scaledFont(size: 14, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.68))
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 20)
-                    .padding(.horizontal, 28)
-
-                Spacer(minLength: 20)
-
-                AdhanCelestialCenterpiece(
-                    spec: spec,
+            if bilalQuestions > 0 {
+                FajrWakeUpView(
+                    questionCount: bilalQuestions,
+                    prayerName: theme.t(prayer.stringKey),
+                    time: prayerClock,
+                    dates: datesLine,
+                    skySpec: spec,
                     matchPrayerSky: matchSky,
-                    sounding: !finished,
-                    animate: animate
+                    onAnswered: {
+                        audioEngine.stop()
+                    },
+                    onCloseDone: {
+                        audioEngine.stop()
+                        onDismiss()
+                    }
                 )
-                .frame(width: 224, height: 224)
-
-                Spacer().frame(height: 24)
-
-                VStack(spacing: 6) {
-                    Text(theme.t(finished ? "adhan_screen_finished" : "adhan_screen_now"))
-                        .font(theme.scaledFont(size: 16, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.84))
-                        .shadow(color: Color.black.opacity(captionShadowAlpha), radius: 6, x: 0, y: 1.5)
-
-                    Text(finished ? theme.t("adhan_screen_finished_body") : theme.t(prayer.stringKey))
-                        .font(.system(size: finished ? 28 : 48, weight: .bold))
-                        .foregroundStyle(.white)
+            } else {
+                VStack(spacing: 0) {
+                    Text(datesLine)
+                        .font(theme.scaledFont(size: 14, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.68))
                         .multilineTextAlignment(.center)
-                        .shadow(color: Color.black.opacity(0.36), radius: 10, x: 0, y: 2)
+                        .padding(.top, 20)
+                        .padding(.horizontal, 28)
 
-                    if !finished {
-                        Text(prayerClock)
-                            .font(theme.scaledFont(size: 24, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.86))
+                    Spacer(minLength: 20)
+
+                    AdhanCelestialCenterpiece(
+                        spec: spec,
+                        matchPrayerSky: matchSky,
+                        sounding: !finished,
+                        animate: animate
+                    )
+                    .frame(width: 224, height: 224)
+
+                    Spacer().frame(height: 24)
+
+                    VStack(spacing: 6) {
+                        Text(theme.t(finished ? "adhan_screen_finished" : "adhan_screen_now"))
+                            .font(theme.scaledFont(size: 16, weight: .medium))
+                            .foregroundStyle(Color.white.opacity(0.84))
                             .shadow(color: Color.black.opacity(captionShadowAlpha), radius: 6, x: 0, y: 1.5)
 
-                        Text(activeVoice.localizedTitle(language: theme.language))
-                            .font(theme.scaledFont(size: 13, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.66))
-                            .padding(.top, 2)
-                    }
-                }
-                .padding(.horizontal, 28)
-                .animation(theme.motionEnabled ? .easeInOut(duration: 0.35) : nil, value: finished)
+                        Text(finished ? theme.t("adhan_screen_finished_body") : theme.t(prayer.stringKey))
+                            .font(.system(size: finished ? 28 : 48, weight: .bold))
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .shadow(color: Color.black.opacity(0.36), radius: 10, x: 0, y: 2)
 
-                Spacer(minLength: 28)
-
-                if !finished {
-                    HStack(spacing: 12) {
-                        Image(systemName: "speaker.fill")
-                            .font(.system(size: 13))
-                            .foregroundStyle(Color.white.opacity(0.66))
-                        Slider(value: $sliderVolume, in: 0.1...1.0) { editing in
-                            if !editing {
-                                appState.updateSettings { $0.adhanVolume = sliderVolume }
-                            }
-                        }
-                        .tint(Color(argb: spec.skyTheme.orbCore))
-                        .onChange(of: sliderVolume) { _, val in
-                            audioEngine.setVolume(val)
-                        }
-                        Image(systemName: "speaker.wave.3.fill")
-                            .font(.system(size: 13))
-                            .foregroundStyle(Color.white.opacity(0.66))
-                    }
-                    .frame(maxWidth: 290)
-                    .padding(.bottom, 18)
-                }
-
-                Button {
-                    audioEngine.stop()
-                    onDismiss()
-                } label: {
-                    HStack(spacing: 10) {
                         if !finished {
-                            Image(systemName: "bell.slash.fill")
-                                .font(.system(size: 19, weight: .semibold))
+                            Text(prayerClock)
+                                .font(theme.scaledFont(size: 24, weight: .medium))
+                                .foregroundStyle(Color.white.opacity(0.86))
+                                .shadow(color: Color.black.opacity(captionShadowAlpha), radius: 6, x: 0, y: 1.5)
+
+                            Text(activeVoice.localizedTitle(language: theme.language))
+                                .font(theme.scaledFont(size: 13, weight: .medium))
+                                .foregroundStyle(Color.white.opacity(0.66))
+                                .padding(.top, 2)
                         }
-                        Text(theme.t(finished ? "adhan_screen_close" : "adhan_screen_stop"))
-                            .font(theme.scaledFont(size: 16.5, weight: .semibold))
                     }
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: 290)
-                    .frame(height: 56)
-                    .background(Capsule().fill(Color.white.opacity(finished ? 0.10 : 0.15)))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(finished ? 0.18 : 0.24), lineWidth: 1))
+                    .padding(.horizontal, 28)
+                    .animation(theme.motionEnabled ? .easeInOut(duration: 0.35) : nil, value: finished)
+
+                    Spacer(minLength: 28)
+
+                    if !finished {
+                        HStack(spacing: 12) {
+                            Image(systemName: "speaker.fill")
+                                .font(.system(size: 13))
+                                .foregroundStyle(Color.white.opacity(0.66))
+                            Slider(value: $sliderVolume, in: 0.1...1.0) { editing in
+                                if !editing {
+                                    appState.updateSettings { $0.adhanVolume = sliderVolume }
+                                }
+                            }
+                            .tint(Color(argb: spec.skyTheme.orbCore))
+                            .onChange(of: sliderVolume) { _, val in
+                                audioEngine.setVolume(val)
+                            }
+                            Image(systemName: "speaker.wave.3.fill")
+                                .font(.system(size: 13))
+                                .foregroundStyle(Color.white.opacity(0.66))
+                        }
+                        .frame(maxWidth: 290)
+                        .padding(.bottom, 18)
+                    }
+
+                    Button {
+                        audioEngine.stop()
+                        onDismiss()
+                    } label: {
+                        HStack(spacing: 10) {
+                            if !finished {
+                                Image(systemName: "bell.slash.fill")
+                                    .font(.system(size: 19, weight: .semibold))
+                            }
+                            Text(theme.t(finished ? "adhan_screen_close" : "adhan_screen_stop"))
+                                .font(theme.scaledFont(size: 16.5, weight: .semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: 290)
+                        .frame(height: 56)
+                        .background(Capsule().fill(Color.white.opacity(finished ? 0.10 : 0.15)))
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(finished ? 0.18 : 0.24), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("adhan_alert_stop")
+                    .padding(.horizontal, 28)
+                    .padding(.bottom, 24)
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("adhan_alert_stop")
-                .padding(.horizontal, 28)
-                .padding(.bottom, 24)
             }
         }
+        .interactiveDismissDisabled(bilalQuestions > 0)
         .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
             sliderVolume = appState.settings.adhanVolume
-            let shouldPlay = appState.isAdhanAlertTest || appState.settings.azanReminderType.lowercased() == "azan"
+            let shouldPlay = appState.isAdhanAlertTest || appState.isBilalPreview || appState.settings.azanReminderType.lowercased() == "azan"
             if !appState.isUITesting && shouldPlay {
-                audioEngine.playFullAdhan(for: prayer, settings: appState.settings)
+                audioEngine.playFullAdhan(for: prayer, settings: appState.settings, repeatForBilal: bilalQuestions > 0)
             }
         }
         .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
             appState.isAdhanAlertTest = false
+            appState.isBilalPreview = false
             audioEngine.stop()
         }
     }
@@ -356,7 +395,7 @@ private struct AdhanAtmosphericBackdrop: View {
     }
 }
 
-private struct AdhanCelestialCenterpiece: View {
+struct AdhanCelestialCenterpiece: View {
     let spec: AdhanSkyAtmosphere
     let matchPrayerSky: Bool
     let sounding: Bool

@@ -111,6 +111,10 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
     public var isAdhanScreenMatchPrayer: Bool
     public var adhanVolume: Double
     public var liveActivityEnabled: Bool
+    public var fajrWakeUpEnabled: Bool
+    public var fajrWakeQuestions: Int
+    public var fajrAwakeForMillis: Int64
+    public var lastSeenWhatsNewVersion: Int
 
     // Reading & daily preferences
     public var isShowTranslation: Bool
@@ -192,6 +196,10 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
         isAdhanScreenMatchPrayer: Bool = true,
         adhanVolume: Double = 0.85,
         liveActivityEnabled: Bool = true,
+        fajrWakeUpEnabled: Bool = false,
+        fajrWakeQuestions: Int = FajrWakeUp.defaultQuestions,
+        fajrAwakeForMillis: Int64 = 0,
+        lastSeenWhatsNewVersion: Int = 0,
         isShowTranslation: Bool = true,
         isShowTransliteration: Bool = true,
         isShowVirtues: Bool = true,
@@ -262,6 +270,10 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
         self.isAdhanScreenMatchPrayer = isAdhanScreenMatchPrayer
         self.adhanVolume = min(1.0, max(0.1, adhanVolume))
         self.liveActivityEnabled = liveActivityEnabled
+        self.fajrWakeUpEnabled = fajrWakeUpEnabled
+        self.fajrWakeQuestions = FajrWakeUp.normalizeQuestions(fajrWakeQuestions)
+        self.fajrAwakeForMillis = fajrAwakeForMillis
+        self.lastSeenWhatsNewVersion = lastSeenWhatsNewVersion
         self.isShowTranslation = isShowTranslation
         self.isShowTransliteration = isShowTransliteration
         self.isShowVirtues = isShowVirtues
@@ -339,6 +351,10 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
             isAdhanScreenMatchPrayer: try c.decodeIfPresent(Bool.self, forKey: .isAdhanScreenMatchPrayer) ?? def.isAdhanScreenMatchPrayer,
             adhanVolume: try c.decodeIfPresent(Double.self, forKey: .adhanVolume) ?? def.adhanVolume,
             liveActivityEnabled: try c.decodeIfPresent(Bool.self, forKey: .liveActivityEnabled) ?? def.liveActivityEnabled,
+            fajrWakeUpEnabled: try c.decodeIfPresent(Bool.self, forKey: .fajrWakeUpEnabled) ?? def.fajrWakeUpEnabled,
+            fajrWakeQuestions: try c.decodeIfPresent(Int.self, forKey: .fajrWakeQuestions) ?? def.fajrWakeQuestions,
+            fajrAwakeForMillis: try c.decodeIfPresent(Int64.self, forKey: .fajrAwakeForMillis) ?? def.fajrAwakeForMillis,
+            lastSeenWhatsNewVersion: try c.decodeIfPresent(Int.self, forKey: .lastSeenWhatsNewVersion) ?? def.lastSeenWhatsNewVersion,
             isShowTranslation: try c.decodeIfPresent(Bool.self, forKey: .isShowTranslation) ?? def.isShowTranslation,
             isShowTransliteration: try c.decodeIfPresent(Bool.self, forKey: .isShowTransliteration) ?? def.isShowTransliteration,
             isShowVirtues: try c.decodeIfPresent(Bool.self, forKey: .isShowVirtues) ?? def.isShowVirtues,
@@ -380,6 +396,7 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
             prayerReminders: prayerReminders,
             prePrayerMinutes: prePrayerReminderMinutes,
             alertMode: azanReminderType,
+            fajrWakeUpEnabled: fajrWakeUpEnabled,
             suggestedReminders: suggestedReminders,
             suggestedTimes: suggestedTimes,
             customReminders: customReminders
