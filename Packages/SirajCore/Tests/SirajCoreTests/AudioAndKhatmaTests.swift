@@ -3,16 +3,28 @@ import XCTest
 
 final class AudioAndKhatmaTests: XCTestCase {
     func testReciterCatalogAndURLs() {
-        XCTAssertEqual(Reciter.readerReciters.count, 34)
-        XCTAssertEqual(Reciter.allListeningReciters.count, 75)
+        XCTAssertEqual(Reciter.readerReciters.count, 36)
+        XCTAssertEqual(Reciter.allListeningReciters.count, 76)
         XCTAssertEqual(Reciter.byId("ar.alafasy").englishName, "Mishary Rashid Alafasy")
+        XCTAssertEqual(Reciter.byId("ar.husarykids").englishName, "Husary with Kids")
+        XCTAssertEqual(Reciter.byId("ar.abdulbasitmuallim").repeatPitch, 1.42)
         XCTAssertEqual(Reciter.byId("unknown").id, "ar.alafasy")
 
         XCTAssertTrue(ReciterAudioURLs.hasAyahAudio("ar.alafasy"))
+        XCTAssertFalse(ReciterAudioURLs.hasAyahAudio("ar.abdulbasitmuallim"))
+        XCTAssertTrue(ReciterAudioURLs.hasReaderAyahAudio("ar.abdulbasitmuallim"))
         XCTAssertFalse(ReciterAudioURLs.hasAyahAudio("ar.khalidaljalil"))
         XCTAssertEqual(
             ReciterAudioURLs.ayahAudioURL(reciterId: "ar.alafasy", surah: 2, ayah: 255),
             "https://everyayah.com/data/Alafasy_128kbps/002255.mp3"
+        )
+        XCTAssertEqual(
+            ReciterAudioURLs.ayahAudioURL(reciterId: "ar.abdulbasitmuallim", surah: 1, ayah: 1),
+            "https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/001001.mp3"
+        )
+        XCTAssertEqual(
+            ReciterAudioURLs.surahAudioURL(reciterId: "ar.husarykids", surah: 1),
+            "https://download.quranicaudio.com/quran/husary_muallim_kids_repeat/001.mp3"
         )
         // qdc/ folders use unpadded surah filenames.
         XCTAssertEqual(
@@ -27,6 +39,14 @@ final class AudioAndKhatmaTests: XCTestCase {
         let listeningUrls = ReciterAudioURLs.listeningSurahURLs(reciterId: "ar.alafasy", surah: 18)
         XCTAssertEqual(listeningUrls.count, 2)
         XCTAssertTrue(listeningUrls[0].contains("mishaari_raashid_al_3afaasee/018.mp3"))
+
+        XCTAssertEqual(AmbientSound.allCases.count, 12)
+        XCTAssertEqual(AmbientSound.thunder.bytes, 707_720)
+        XCTAssertEqual(AmbientSound.window.fileName, "window.m4a")
+
+        let timings = BundledReciterTimings.parseTSV("1\t1\t0\t5200\n1\t2\t5200\t12400\n")
+        XCTAssertEqual(timings[1]?.count, 2)
+        XCTAssertEqual(BundledReciterTimings.ayah(atMs: 6000, in: timings[1] ?? [])?.ayahNumber, 2)
     }
 
     func testListeningCatalogAndReciterGrouping() {
@@ -37,7 +57,7 @@ final class AudioAndKhatmaTests: XCTestCase {
         let groups = ListenTitles.buildReciterGroups(language: "ar")
         let husaryGroup = groups.first { $0.key == "ar.husary" }
         XCTAssertNotNil(husaryGroup)
-        XCTAssertEqual(husaryGroup?.versions.count, 4) // Hafs, Mujawwad, Warsh, Qalun
+        XCTAssertEqual(husaryGroup?.versions.count, 5) // Hafs, Mujawwad, Kids, Warsh, Qalun
 
         let basitGroup = groups.first { $0.key == "ar.abdulbasitmurattal" }
         XCTAssertEqual(basitGroup?.versions.count, 3)

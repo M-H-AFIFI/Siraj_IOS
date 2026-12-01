@@ -6,15 +6,29 @@ import zlib
 final class QuranTests: XCTestCase {
     func testMushafEditionResolutionAndPagination() {
         XCTAssertEqual(MushafEdition.resolve("kfgqpc_v1"), .madinah)
+        XCTAssertEqual(MushafEdition.resolve("madinah_1441"), .madinah1441)
+        XCTAssertEqual(MushafEdition.resolve("tajweed_v4"), .tajweed)
         XCTAssertEqual(MushafEdition.resolve("indopak"), .indopak)
         XCTAssertEqual(MushafEdition.resolve("nastaleeq"), .indopak)
         XCTAssertEqual(MushafEdition.resolve("shamarly"), .shamarly)
         XCTAssertEqual(MushafEdition.resolve("unknown"), .madinah)
 
+        XCTAssertEqual(MushafEdition.madinah1441.databaseScriptType, "tajweed_v4")
+        XCTAssertEqual(MushafEdition.tajweed.databaseScriptType, "tajweed_v4")
+        XCTAssertTrue(MushafEdition.madinah1441.usesTajweedFonts)
+        XCTAssertTrue(MushafEdition.tajweed.usesTajweedFonts)
+        XCTAssertFalse(MushafEdition.madinah.usesTajweedFonts)
+
         XCTAssertEqual(QuranTables.pageForSurah(1, edition: .madinah), 1)
         XCTAssertEqual(QuranTables.pageForSurah(114, edition: .madinah), 604)
+        XCTAssertEqual(QuranTables.pageForSurah(114, edition: .madinah1441), 604)
+        XCTAssertEqual(QuranTables.pageForSurah(114, edition: .tajweed), 604)
         XCTAssertEqual(QuranTables.pageForSurah(114, edition: .indopak), 610)
         XCTAssertEqual(QuranTables.pageForSurah(114, edition: .shamarly), 521)
+
+        XCTAssertEqual(QcfGlyphTable.v4Glyph(slot: 0), String(UnicodeScalar(0xFC41)!))
+        XCTAssertEqual(QcfGlyphTable.v4Glyph(slot: 187), String(UnicodeScalar(0xFCFC)!))
+        XCTAssertEqual(QcfGlyphTable.v4Glyph(slot: 188), "")
 
         XCTAssertEqual(QuranTables.juzForPage(1, edition: .madinah), 1)
         XCTAssertEqual(QuranTables.juzForPage(582, edition: .madinah), 30)
@@ -25,6 +39,67 @@ final class QuranTests: XCTestCase {
         XCTAssertEqual(JuzBoundaries.juzOf(surah: 2, ayah: 255), 3)
         XCTAssertEqual(JuzBoundaries.juzOf(surah: 78, ayah: 1), 30)
         XCTAssertEqual(JuzBoundaries.juzOf(surah: 114, ayah: 6), 30)
+    }
+
+    func testTajweedColoursAndCPALFontPatch() {
+        let ink: UInt32 = 0xFF3E2723
+        for isDark in [false, true] {
+            let full = TajweedColours.palette(isDark: isDark, inkArgb: ink, inColour: true)
+            XCTAssertEqual(Set(full.keys), Set(0...15))
+            let plain = TajweedColours.palette(isDark: isDark, inkArgb: ink, inColour: false)
+            XCTAssertEqual(Set(plain.keys), Set(0...15))
+            for (entry, col) in plain {
+                if TajweedColours.medallionEntries.contains(entry) {
+                    XCTAssertEqual(col, full[entry])
+                } else {
+                    XCTAssertEqual(col, ink)
+                }
+            }
+            let ruleColors = TajweedColours.rules.map { $0.argb(isDark: isDark) }
+            XCTAssertEqual(Set(ruleColors).count, ruleColors.count)
+        }
+
+        // Minimal valid COLR + CPAL font with 2 palettes x 16 entries initialized to 1, 2, 3, 4.
+        let palettes = 2
+        let entries = 16
+        func makeFont(withCPAL: Bool = true) -> Data {
+            func u16(_ a: inout [UInt8], _ v: Int) { a.append(UInt8((v >> 8) & 0xFF)); a.append(UInt8(v & 0xFF)) }
+            func u32(_ a: inout [UInt8], _ v: Int) { u16(&a, (v >> 16) & 0xFFFF); u16(&a, v & 0xFFFF) }
+            let stub: [UInt8] = [0, 0, 0, 0]
+            var cpal: [UInt8] = []
+            u16(&cpal, 0); u16(&cpal, entries); u16(&cpal, palettes); u16(&cpal, entries * palettes); u32(&cpal, 12 + palettes * 2)
+            for p in 0..<palettes { u16(&cpal, p * entries) }
+            for _ in 0..<(entries * palettes) { cpal.append(contentsOf: [1, 2, 3, 4]) }
+            let tables: [(String, [UInt8])] = withCPAL ? [("COLR", stub), ("CPAL", cpal)] : [("COLR", stub)]
+            var out: [UInt8] = []
+            u32(&out, 0x00010000); u16(&out, tables.count); u16(&out, 0); u16(&out, 0); u16(&out, 0)
+            var offset = 12 + tables.count * 16
+            for (tag, body) in tables {
+                out.append(contentsOf: tag.utf8)
+                u32(&out, 0); u32(&out, offset); u32(&out, body.count)
+                offset += body.count
+            }
+            for (_, body) in tables { out.append(contentsOf: body) }
+            return Data(out)
+        }
+
+        let font = makeFont()
+        let patched = TajweedFontPatch.patch(fontData: font, colours: [6: 0xFF09B000, 0: 0x80102030])
+        XCTAssertNotNil(patched)
+        if let p = patched {
+            let cpalStart = 12 + 2 * 16 + 4
+            let recordsStart = cpalStart + 12 + palettes * 2
+            for pal in 0..<palettes {
+                let r6 = recordsStart + (pal * entries + 6) * 4
+                XCTAssertEqual(Array(p[r6..<(r6 + 4)]), [0x00, 0xB0, 0x09, 0xFF])
+                let r0 = recordsStart + (pal * entries + 0) * 4
+                XCTAssertEqual(Array(p[r0..<(r0 + 4)]), [0x30, 0x20, 0x10, 0x80])
+                let r5 = recordsStart + (pal * entries + 5) * 4
+                XCTAssertEqual(Array(p[r5..<(r5 + 4)]), [1, 2, 3, 4])
+            }
+        }
+        XCTAssertNil(TajweedFontPatch.patch(fontData: makeFont(withCPAL: false), colours: [0: 0xFFFFFFFF]))
+        XCTAssertNil(TajweedFontPatch.patch(fontData: Data([0, 1, 2]), colours: [0: 0xFFFFFFFF]))
     }
 
     func testArabicSearchNormalizationAndMatchRanges() {

@@ -297,7 +297,7 @@ public final class QuranDatabase: @unchecked Sendable {
         var stmt: OpaquePointer?
         if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt {
             defer { sqlite3_finalize(stmt) }
-            sqlite3_bind_text(stmt, 1, edition.scriptType, -1, sqliteTransient)
+            sqlite3_bind_text(stmt, 1, edition.databaseScriptType, -1, sqliteTransient)
             sqlite3_bind_int(stmt, 2, Int32(surah))
             sqlite3_bind_int(stmt, 3, Int32(ayah))
             if sqlite3_step(stmt) == SQLITE_ROW && sqlite3_column_type(stmt, 0) != SQLITE_NULL {
@@ -316,16 +316,16 @@ public final class QuranDatabase: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
 
-        let script = edition.scriptType
+        let script = edition.databaseScriptType
         let surahs = getAllSurahs()
         let surahMap = Dictionary(uniqueKeysWithValues: surahs.map { ($0.number, $0) })
 
         var layouts = loadLayoutRows(pageNumber: pageNumber, scriptType: script)
         var words = loadWordRows(pageNumber: pageNumber, scriptType: script)
-        if layouts.isEmpty && edition == .madinah {
+        if layouts.isEmpty && (edition == .madinah || edition.usesTajweedFonts) {
             layouts = loadLayoutRows(pageNumber: pageNumber, scriptType: "digital_khatt")
         }
-        if words.isEmpty && edition == .madinah {
+        if words.isEmpty && (edition == .madinah || edition.usesTajweedFonts) {
             words = loadWordRows(pageNumber: pageNumber, scriptType: "digital_khatt")
         }
 

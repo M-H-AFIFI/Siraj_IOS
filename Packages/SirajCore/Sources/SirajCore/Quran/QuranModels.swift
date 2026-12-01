@@ -25,6 +25,8 @@ public enum SirajAssetURLs {
 
 public enum MushafEdition: String, CaseIterable, Codable, Sendable, Identifiable {
     case madinah = "kfgqpc_v1"
+    case madinah1441 = "madinah_1441"
+    case tajweed = "tajweed_v4"
     case indopak = "indopak"
     case shamarly = "shamarly"
 
@@ -32,7 +34,7 @@ public enum MushafEdition: String, CaseIterable, Codable, Sendable, Identifiable
 
     public var totalPages: Int {
         switch self {
-        case .madinah: return 604
+        case .madinah, .madinah1441, .tajweed: return 604
         case .indopak: return 610
         case .shamarly: return 521
         }
@@ -42,7 +44,28 @@ public enum MushafEdition: String, CaseIterable, Codable, Sendable, Identifiable
         self == .indopak || self == .shamarly
     }
 
+    public var isTajweed: Bool {
+        self == .tajweed
+    }
+
+    public var isMadinah1441: Bool {
+        self == .madinah1441
+    }
+
+    public var usesTajweedFonts: Bool {
+        self == .tajweed || self == .madinah1441
+    }
+
+    public var usesPageFonts: Bool {
+        self == .madinah || self == .madinah1441 || self == .tajweed
+    }
+
     public var scriptType: String { rawValue }
+
+    // The plain-ink 1441H edition shares the tajweed Mushaf's layout and word rows in quran_data.db.
+    public var databaseScriptType: String {
+        self == .madinah1441 ? MushafEdition.tajweed.rawValue : rawValue
+    }
 
     public static func resolve(_ stored: String?) -> MushafEdition {
         let value = (stored ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -51,6 +74,12 @@ public enum MushafEdition: String, CaseIterable, Codable, Sendable, Identifiable
         }
         if value.contains("shamarly") {
             return .shamarly
+        }
+        if value.contains("tajweed") {
+            return .tajweed
+        }
+        if value.contains("1441") {
+            return .madinah1441
         }
         return .madinah
     }

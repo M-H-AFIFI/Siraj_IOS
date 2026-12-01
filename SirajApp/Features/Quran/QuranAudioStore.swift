@@ -99,6 +99,16 @@ final class QuranAudioStore {
     private var ambientDownloadTasks: [AmbientSound: Task<Void, Never>] = [:]
     private var triedFallbackForTrackId: Set<String> = []
     private var activeModeIsListening = false
+    private var bundledTimingsCache: [String: [Int: [AyahAudioTiming]]] = [:]
+    private var activeSurahTimings: [AyahAudioTiming] = []
+    private var activeReaderAyahURL: URL?
+    private var pendingRepeatPitch: Float?
+    private var isPlayingPitchRepeat = false
+    private var pitchEngine: AVAudioEngine?
+    private var pitchPlayerNode: AVAudioPlayerNode?
+    private var pitchTimeUnit: AVAudioUnitTimePitch?
+    private var pitchTask: Task<Void, Never>?
+    private let teacherCacheDir: URL
 
     init(userStore: UserDataStore) {
         self.userStore = userStore
@@ -109,9 +119,11 @@ final class QuranAudioStore {
         self.surahsDir = root.appendingPathComponent("surahs", isDirectory: true)
         self.rareDir = root.appendingPathComponent("rare", isDirectory: true)
         self.ambientDir = root.appendingPathComponent("ambient", isDirectory: true)
+        self.teacherCacheDir = fm.temporaryDirectory.appendingPathComponent("siraj-teacher", isDirectory: true)
         try? fm.createDirectory(at: surahsDir, withIntermediateDirectories: true)
         try? fm.createDirectory(at: rareDir, withIntermediateDirectories: true)
         try? fm.createDirectory(at: ambientDir, withIntermediateDirectories: true)
+        try? fm.createDirectory(at: teacherCacheDir, withIntermediateDirectories: true)
 
         self.lastSession = userStore.loadListeningSession()
         scanOfflineFiles()
@@ -172,6 +184,7 @@ final class QuranAudioStore {
         pageLastAyah: Int? = nil
     ) {
         stopListeningInternal(clearQueue: false)
+        teardownPitchRepeat()
         activeModeIsListening = false
         readerActive = true
         readerReciterId = reciterId
@@ -182,12 +195,16 @@ final class QuranAudioStore {
         readerPageLastAyah = pageLastAyah
         readerRepeatDone = 0
 
+        let reciter = Reciter.byId(reciterId)
+        let hasAyahFiles = ReciterAudioURLs.hasReaderAyahAudio(reciterId)
         let localSurah = localSurahURL(reciterId: reciterId, surah: surah)
         let url: URL?
-        if FileManager.default.fileExists(atPath: localSurah.path) && !ReciterAudioURLs.hasAyahAudio(reciterId) {
+        var initialSeekSec: Double = 0
+
+        if FileManager.default.fileExists(atPath: localSurah.path) && !hasAyahFiles {
             url = localSurah
             readerIsOfflineSource = true
-        } else if ReciterAudioURLs.hasAyahAudio(reciterId) {
+        } else if hasAyahFiles {
             url = URL(string: ReciterAudioURLs.ayahAudioURL(reciterId: reciterId, surah: surah, ayah: readerAyah))
             readerIsOfflineSource = false
         } else if FileManager.default.fileExists(atPath: localSurah.path) {
@@ -198,8 +215,25 @@ final class QuranAudioStore {
             readerIsOfflineSource = false
         }
 
+        if hasAyahFiles {
+            activeSurahTimings = []
+            activeReaderAyahURL = url
+            pendingRepeatPitch = reciter.repeatPitch
+            if reciter.repeatPitch != nil, let url {
+                prefetchTeacherAyah(url: url)
+            }
+        } else {
+            activeReaderAyahURL = nil
+            pendingRepeatPitch = nil
+            let timings = bundledSegments(reciterId: reciterId, surah: surah)
+            activeSurahTimings = timings
+            if let seg = timings.first(where: { $0.ayahNumber == readerAyah }), seg.startMs > 0 {
+                initialSeekSec = Double(seg.startMs) / 1000.0
+            }
+        }
+
         guard let url else { return }
-        startAVPlayer(url: url, rate: readerSpeed)
+        startAVPlayer(url: url, rate: readerSpeed, initialSeekSec: initialSeekSec)
         readerIsPlaying = true
         onReaderAyahChanged?(readerSurah, readerAyah)
         updateNowPlaying()
@@ -208,6 +242,21 @@ final class QuranAudioStore {
 
     func toggleReaderPlayPause() {
         guard readerActive else { return }
+        if isPlayingPitchRepeat {
+            if readerIsPlaying {
+                pitchPlayerNode?.pause()
+                readerIsPlaying = false
+            } else {
+                onWillStartPlaying?()
+                configureAudioSession()
+                try? pitchEngine?.start()
+                pitchPlayerNode?.play()
+                readerIsPlaying = true
+            }
+            updateNowPlaying()
+            syncAmbientPlayback()
+            return
+        }
         if readerIsPlaying {
             player?.pause()
             readerIsPlaying = false
@@ -288,13 +337,18 @@ final class QuranAudioStore {
 
     func setReaderSpeed(_ speed: Float) {
         readerSpeed = speed
-        if readerIsPlaying {
+        pitchTimeUnit?.rate = speed
+        if readerIsPlaying && !isPlayingPitchRepeat {
             player?.rate = speed
         }
         updateNowPlaying()
     }
 
     func stopReader() {
+        teardownPitchRepeat()
+        activeSurahTimings = []
+        activeReaderAyahURL = nil
+        pendingRepeatPitch = nil
         if !activeModeIsListening {
             teardownAVPlayer()
         }
@@ -523,7 +577,11 @@ final class QuranAudioStore {
 
     func pauseForAdhan() {
         if readerIsPlaying {
-            player?.pause()
+            if isPlayingPitchRepeat {
+                pitchPlayerNode?.pause()
+            } else {
+                player?.pause()
+            }
             readerIsPlaying = false
         }
         if listeningIsPlaying {
@@ -604,6 +662,22 @@ final class QuranAudioStore {
                 } else {
                     self.readerPositionSec = sec
                     if dur > 0 { self.readerDurationSec = dur }
+                    if !self.activeSurahTimings.isEmpty && self.readerIsPlaying {
+                        let posMs = Int64(sec * 1000)
+                        if let seg = BundledReciterTimings.ayah(atMs: posMs, in: self.activeSurahTimings),
+                           seg.ayahNumber != self.readerAyah {
+                            let crossedPage = self.readerScope == .page && self.readerPageLastAyah.map { seg.ayahNumber > $0 } == true
+                            if self.readerScope == .singleAyah || crossedPage {
+                                activePlayer.pause()
+                                self.readerIsPlaying = false
+                                self.syncAmbientPlayback()
+                                self.updateNowPlaying()
+                            } else {
+                                self.readerAyah = seg.ayahNumber
+                                self.onReaderAyahChanged?(self.readerSurah, seg.ayahNumber)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -652,50 +726,173 @@ final class QuranAudioStore {
                 updateNowPlaying()
             }
         } else {
-            // Reader Ayah-by-Ayah scope & repeat handling
-            if !ReciterAudioURLs.hasAyahAudio(readerReciterId) {
+            // Reader Ayah-by-Ayah scope, teacher pitch-repeat, & repeat handling
+            if !ReciterAudioURLs.hasReaderAyahAudio(readerReciterId) {
+                if readerScope == .continuous && readerSurah < 114 {
+                    let nextS = readerSurah + 1
+                    playReaderAyah(
+                        surah: nextS,
+                        ayah: 1,
+                        reciterId: readerReciterId,
+                        surahName: "",
+                        surahAyahCount: Surah.ayahCount(for: nextS),
+                        pageLastAyah: nil
+                    )
+                    return
+                }
                 readerIsPlaying = false
                 syncAmbientPlayback()
                 return
             }
-            readerRepeatDone += 1
-            if readerRepeatTarget == 0 || readerRepeatDone < readerRepeatTarget {
-                seekReader(toSeconds: 0)
-                player?.playImmediately(atRate: readerSpeed)
-                readerIsPlaying = true
+            if let pitch = pendingRepeatPitch, let sourceURL = activeReaderAyahURL {
+                pendingRepeatPitch = nil
+                startPitchRepeat(from: sourceURL, pitch: pitch)
                 return
             }
-            readerRepeatDone = 0
-            switch readerScope {
-            case .singleAyah:
+            advanceAfterReaderAyahCompleted()
+        }
+    }
+
+    private func advanceAfterReaderAyahCompleted() {
+        readerRepeatDone += 1
+        if readerRepeatTarget == 0 || readerRepeatDone < readerRepeatTarget {
+            pendingRepeatPitch = Reciter.byId(readerReciterId).repeatPitch
+            seekReader(toSeconds: 0)
+            player?.playImmediately(atRate: readerSpeed)
+            readerIsPlaying = true
+            return
+        }
+        readerRepeatDone = 0
+        switch readerScope {
+        case .singleAyah:
+            readerIsPlaying = false
+            syncAmbientPlayback()
+        case .page:
+            if let lastOnPage = readerPageLastAyah, readerAyah >= lastOnPage {
                 readerIsPlaying = false
                 syncAmbientPlayback()
-            case .page:
-                if let lastOnPage = readerPageLastAyah, readerAyah >= lastOnPage {
-                    readerIsPlaying = false
-                    syncAmbientPlayback()
-                } else if readerAyah < readerSurahAyahCount {
-                    nextReaderAyah()
-                } else {
-                    readerIsPlaying = false
-                    syncAmbientPlayback()
-                }
-            case .surah:
-                if readerAyah < readerSurahAyahCount {
-                    nextReaderAyah()
-                } else {
-                    readerIsPlaying = false
-                    syncAmbientPlayback()
-                }
-            case .continuous:
-                if readerAyah < readerSurahAyahCount || readerSurah < 114 {
-                    nextReaderAyah()
-                } else {
-                    readerIsPlaying = false
-                    syncAmbientPlayback()
-                }
+            } else if readerAyah < readerSurahAyahCount {
+                nextReaderAyah()
+            } else {
+                readerIsPlaying = false
+                syncAmbientPlayback()
+            }
+        case .surah:
+            if readerAyah < readerSurahAyahCount {
+                nextReaderAyah()
+            } else {
+                readerIsPlaying = false
+                syncAmbientPlayback()
+            }
+        case .continuous:
+            if readerAyah < readerSurahAyahCount || readerSurah < 114 {
+                nextReaderAyah()
+            } else {
+                readerIsPlaying = false
+                syncAmbientPlayback()
             }
         }
+    }
+
+    private func bundledSegments(reciterId: String, surah: Int) -> [AyahAudioTiming] {
+        guard BundledReciterTimings.bundledReciterIds.contains(reciterId) else { return [] }
+        if let cached = bundledTimingsCache[reciterId] {
+            return cached[surah] ?? []
+        }
+        guard let url = Bundle.main.url(forResource: reciterId, withExtension: "tsv", subdirectory: "Data")
+            ?? Bundle.main.url(forResource: reciterId, withExtension: "tsv"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else {
+            bundledTimingsCache[reciterId] = [:]
+            return []
+        }
+        let parsed = BundledReciterTimings.parseTSV(text)
+        bundledTimingsCache[reciterId] = parsed
+        return parsed[surah] ?? []
+    }
+
+    private func teacherCacheURL(for remoteURL: URL) -> URL {
+        let safe = remoteURL.lastPathComponent.isEmpty ? "ayah.mp3" : remoteURL.lastPathComponent
+        return teacherCacheDir.appendingPathComponent(safe)
+    }
+
+    private func prefetchTeacherAyah(url: URL) {
+        let local = teacherCacheURL(for: url)
+        guard !FileManager.default.fileExists(atPath: local.path) else { return }
+        Task.detached(priority: .utility) {
+            if let (data, resp) = try? await URLSession.shared.data(from: url),
+               let http = resp as? HTTPURLResponse,
+               (200...299).contains(http.statusCode),
+               data.count > 512 {
+                try? data.write(to: local, options: .atomic)
+            }
+        }
+    }
+
+    private func startPitchRepeat(from sourceURL: URL, pitch: Float) {
+        teardownPitchRepeat()
+        isPlayingPitchRepeat = true
+        let local = sourceURL.isFileURL ? sourceURL : teacherCacheURL(for: sourceURL)
+        pitchTask = Task { [weak self] in
+            guard let self else { return }
+            if !FileManager.default.fileExists(atPath: local.path) {
+                if let (data, resp) = try? await URLSession.shared.data(from: sourceURL),
+                   let http = resp as? HTTPURLResponse,
+                   (200...299).contains(http.statusCode),
+                   data.count > 512 {
+                    try? data.write(to: local, options: .atomic)
+                }
+            }
+            guard !Task.isCancelled else { return }
+            guard FileManager.default.fileExists(atPath: local.path) else {
+                self.isPlayingPitchRepeat = false
+                self.advanceAfterReaderAyahCompleted()
+                return
+            }
+            do {
+                let file = try AVAudioFile(forReading: local)
+                let engine = AVAudioEngine()
+                let node = AVAudioPlayerNode()
+                let unit = AVAudioUnitTimePitch()
+                unit.pitch = Float(1200.0 * log2(Double(max(0.5, min(2.0, pitch)))))
+                unit.rate = self.readerSpeed
+                engine.attach(node)
+                engine.attach(unit)
+                engine.connect(node, to: unit, format: file.processingFormat)
+                engine.connect(unit, to: engine.mainMixerNode, format: file.processingFormat)
+                try engine.start()
+
+                self.pitchEngine = engine
+                self.pitchPlayerNode = node
+                self.pitchTimeUnit = unit
+                self.configureAudioSession()
+
+                node.scheduleFile(file, at: nil, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.isPlayingPitchRepeat else { return }
+                        self.teardownPitchRepeat()
+                        self.advanceAfterReaderAyahCompleted()
+                    }
+                }
+                node.play()
+                self.readerIsPlaying = true
+                self.syncAmbientPlayback()
+                self.updateNowPlaying()
+            } catch {
+                self.teardownPitchRepeat()
+                self.advanceAfterReaderAyahCompleted()
+            }
+        }
+    }
+
+    private func teardownPitchRepeat() {
+        pitchTask?.cancel()
+        pitchTask = nil
+        pitchPlayerNode?.stop()
+        pitchEngine?.stop()
+        pitchPlayerNode = nil
+        pitchTimeUnit = nil
+        pitchEngine = nil
+        isPlayingPitchRepeat = false
     }
 
     private func handleItemFailed() {

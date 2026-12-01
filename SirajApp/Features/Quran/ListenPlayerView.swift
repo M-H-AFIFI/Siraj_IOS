@@ -482,92 +482,104 @@ struct AmbientSoundSheet: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(theme.t("ambient_title"))
-                        .font(theme.scaledFont(size: 20, weight: .black))
-                        .foregroundStyle(theme.onSurface)
-                    Text(theme.t("ambient_subtitle"))
-                        .font(theme.scaledFont(size: 12.5))
-                        .foregroundStyle(theme.onSurfaceVariant)
-                }
-                Spacer()
-                if audioStore.activeAmbient != nil {
-                    Button(theme.t("ambient_off")) {
-                        audioStore.chooseAmbient(nil)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(theme.t("ambient_title"))
+                            .font(theme.scaledFont(size: 20, weight: .black))
+                            .foregroundStyle(theme.onSurface)
+                        Text(theme.t("ambient_subtitle"))
+                            .font(theme.scaledFont(size: 12.5))
+                            .foregroundStyle(theme.onSurfaceVariant)
                     }
-                    .font(theme.scaledFont(size: 13.5, weight: .bold))
-                    .foregroundStyle(theme.primary)
-                }
-            }
-
-            LazyVGrid(columns: columns, spacing: 10) {
-                ForEach(AmbientSound.allCases) { sound in
-                    let selected = audioStore.activeAmbient == sound
-                    let state = audioStore.ambientStates[sound] ?? .absent
-                    Button {
-                        if state == .failed {
-                            audioStore.downloadAmbient(sound)
-                            audioStore.chooseAmbient(sound)
-                        } else {
-                            audioStore.chooseAmbient(sound)
+                    Spacer()
+                    if audioStore.activeAmbient != nil {
+                        Button(theme.t("ambient_off")) {
+                            audioStore.chooseAmbient(nil)
                         }
-                    } label: {
-                        VStack(spacing: 8) {
-                            ZStack {
-                                if state == .downloading {
-                                    ProgressView()
-                                        .tint(theme.primary)
-                                } else {
-                                    Image(sound.iconAssetName)
-                                        .renderingMode(.template)
-                                        .resizable()
-                                        .scaledToFit()
-                                        .frame(width: 26, height: 26)
-                                        .foregroundStyle(selected ? theme.onPrimary : theme.primary)
+                        .font(theme.scaledFont(size: 13.5, weight: .bold))
+                        .foregroundStyle(theme.primary)
+                    }
+                }
+
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(AmbientSound.allCases) { sound in
+                        let selected = audioStore.activeAmbient == sound
+                        let state = audioStore.ambientStates[sound] ?? .absent
+                        Button {
+                            if state == .failed {
+                                audioStore.downloadAmbient(sound)
+                                audioStore.chooseAmbient(sound)
+                            } else {
+                                audioStore.chooseAmbient(sound)
+                            }
+                        } label: {
+                            ZStack(alignment: .topTrailing) {
+                                VStack(spacing: 8) {
+                                    ZStack {
+                                        if state == .downloading {
+                                            ProgressView()
+                                                .tint(theme.primary)
+                                        } else {
+                                            Image(sound.iconAssetName)
+                                                .renderingMode(.template)
+                                                .resizable()
+                                                .scaledToFit()
+                                                .frame(width: 26, height: 26)
+                                                .foregroundStyle(selected ? theme.onPrimary : theme.primary)
+                                        }
+                                    }
+                                    .frame(width: 44, height: 44)
+                                    .background(selected ? theme.primary : theme.primary.opacity(0.11), in: Circle())
+
+                                    Text(theme.t(sound.labelKey))
+                                        .font(theme.scaledFont(size: 12.5, weight: selected ? .bold : .semibold))
+                                        .foregroundStyle(selected ? theme.primary : theme.onSurface)
+                                        .lineLimit(1)
+
+                                    Group {
+                                        if state == .absent {
+                                            let mb = String(format: "%.1f", Double(sound.bytes) / 1_000_000.0)
+                                            Text(theme.t("ambient_download_size", theme.digits(mb)))
+                                                .foregroundStyle(theme.onSurfaceVariant)
+                                        } else if state == .downloading {
+                                            Text(theme.t("ambient_downloading"))
+                                                .foregroundStyle(theme.onSurfaceVariant)
+                                        } else if state == .failed {
+                                            Text(theme.t("ambient_failed"))
+                                                .foregroundStyle(theme.error)
+                                        } else {
+                                            Text(" ")
+                                        }
+                                    }
+                                    .font(theme.scaledFont(size: 10.5))
+                                    .lineLimit(1)
                                 }
-                            }
-                            .frame(width: 44, height: 44)
-                            .background(selected ? theme.primary : theme.primary.opacity(0.11), in: Circle())
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .padding(.horizontal, 6)
 
-                            Text(theme.t(sound.labelKey))
-                                .font(theme.scaledFont(size: 12.5, weight: selected ? .bold : .semibold))
-                                .foregroundStyle(selected ? theme.primary : theme.onSurface)
-                                .lineLimit(1)
-
-                            if state == .absent {
-                                let mb = String(format: "%.1f", Double(sound.bytes) / 1_048_576.0)
-                                Text(theme.t("ambient_download_size", theme.digits(mb)))
-                                    .font(theme.scaledFont(size: 10.5))
-                                    .foregroundStyle(theme.onSurfaceVariant)
-                            } else if state == .failed {
-                                Text(theme.t("ambient_failed"))
-                                    .font(theme.scaledFont(size: 10.5))
-                                    .foregroundStyle(theme.error)
+                                cornerStatusIcon(state: state, selected: selected)
+                                    .padding(8)
                             }
+                            .background(
+                                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                    .fill(selected ? theme.primary.opacity(0.12) : theme.surfaceVariant.opacity(0.45))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                    .strokeBorder(selected ? theme.primary : theme.outlineVariant.opacity(0.3), lineWidth: selected ? 1.5 : 1)
+                            )
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .padding(.horizontal, 6)
-                        .background(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .fill(selected ? theme.primary.opacity(0.12) : theme.surfaceVariant.opacity(0.45))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .strokeBorder(selected ? theme.primary : theme.outlineVariant.opacity(0.3), lineWidth: selected ? 1.5 : 1)
-                        )
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
-            }
 
-            if audioStore.activeAmbient != nil {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(theme.t("ambient_volume"))
                         .font(theme.scaledFont(size: 13, weight: .bold))
-                        .foregroundStyle(theme.onSurface)
+                        .foregroundStyle(audioStore.activeAmbient != nil ? theme.onSurface : theme.onSurfaceVariant)
                     HStack(spacing: 10) {
                         Image(systemName: "speaker.wave.1.fill")
                             .foregroundStyle(theme.onSurfaceVariant)
@@ -579,21 +591,42 @@ struct AmbientSoundSheet: View {
                             in: 0.05...1.0
                         )
                         .tint(theme.primary)
+                        .disabled(audioStore.activeAmbient == nil)
                         Image(systemName: "speaker.wave.3.fill")
-                            .foregroundStyle(theme.primary)
+                            .foregroundStyle(audioStore.activeAmbient != nil ? theme.primary : theme.onSurfaceVariant)
                     }
+                    .opacity(audioStore.activeAmbient != nil ? 1.0 : 0.48)
                 }
+
+                Text(theme.t("ambient_credit"))
+                    .font(theme.scaledFont(size: 11))
+                    .foregroundStyle(theme.onSurfaceVariant)
+                    .frame(maxWidth: .infinity, alignment: .center)
             }
-
-            Text(theme.t("ambient_credit"))
-                .font(theme.scaledFont(size: 11))
-                .foregroundStyle(theme.onSurfaceVariant)
-                .frame(maxWidth: .infinity, alignment: .center)
-
-            Spacer(minLength: 0)
+            .padding(22)
         }
-        .padding(22)
-        .presentationDetents([.medium, .large])
+        .scrollIndicators(.hidden)
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+    }
+
+    @ViewBuilder
+    private func cornerStatusIcon(state: AmbientFetchState, selected: Bool) -> some View {
+        switch state {
+        case .failed:
+            Image(systemName: "arrow.clockwise")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(theme.error)
+        case .ready where selected:
+            Image(systemName: "checkmark")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(theme.primary)
+        case .absent:
+            Image(systemName: "arrow.down.to.line")
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(theme.onSurfaceVariant)
+        default:
+            EmptyView()
+        }
     }
 }

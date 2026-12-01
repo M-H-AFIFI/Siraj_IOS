@@ -76,7 +76,7 @@ public enum QuranTables {
 
     public static func surahStartPages(edition: MushafEdition) -> [Int] {
         switch edition {
-        case .madinah: return madinahSurahStartPages
+        case .madinah, .madinah1441, .tajweed: return madinahSurahStartPages
         case .indopak: return indopakSurahStartPages
         case .shamarly: return shamarlySurahStartPages
         }
@@ -84,7 +84,7 @@ public enum QuranTables {
 
     public static func juzStartPages(edition: MushafEdition) -> [Int] {
         switch edition {
-        case .madinah: return madinahJuzStartPages
+        case .madinah, .madinah1441, .tajweed: return madinahJuzStartPages
         case .indopak: return indopakJuzStartPages
         case .shamarly: return shamarlyJuzStartPages
         }
@@ -92,7 +92,7 @@ public enum QuranTables {
 
     public static func hizbStartPages(edition: MushafEdition) -> [Int] {
         switch edition {
-        case .madinah: return madinahHizbStartPages
+        case .madinah, .madinah1441, .tajweed: return madinahHizbStartPages
         case .indopak: return indopakHizbStartPages
         case .shamarly: return shamarlyHizbStartPages
         }
@@ -1143,7 +1143,13 @@ public struct QcfGlyphTable: Sendable {
 
     public static let pageCount = 604
     public static let v1SlotCount = 194
+    public static let v4SlotCount = 188
+    public static let v4SlotBase: UInt32 = 0xFC41
     public static let basmalahGlyphs = "!\"#"
+    public static let openingV4AyahSlots: [[Int]] = [
+        [5, 5, 3, 4, 5, 4, 10],
+        [2, 8, 9, 13, 9]
+    ]
 
     private static let v1SlotCodepoints: [UInt32] = Array(0xFB51...0xFBB1) + Array(0xFBD3...0xFC33)
 
@@ -1204,6 +1210,12 @@ public struct QcfGlyphTable: Sendable {
     public static func v1Glyph(slot: Int) -> String {
         guard slot >= 0 && slot < v1SlotCodepoints.count,
               let scalar = UnicodeScalar(v1SlotCodepoints[slot]) else { return "" }
+        return String(scalar)
+    }
+
+    public static func v4Glyph(slot: Int) -> String {
+        guard slot >= 0 && slot < v4SlotCount,
+              let scalar = UnicodeScalar(v4SlotBase + UInt32(slot)) else { return "" }
         return String(scalar)
     }
 

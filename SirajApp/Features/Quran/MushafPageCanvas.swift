@@ -104,11 +104,11 @@ private enum MushafLayoutBuilder {
     @MainActor
     static func prepare(page: MushafPage, edition: MushafEdition, store: QuranStore) -> PreparedMushafLayout? {
         switch edition {
-        case .madinah:
-            if let qcf = prepareQcfMadinah(page: page, store: store) {
+        case .madinah, .madinah1441, .tajweed:
+            if let qcf = prepareQcfPage(page: page, edition: edition, store: store) {
                 return qcf
             }
-            return prepareFallbackMadinah(page: page, store: store)
+            return prepareFallbackMadinah(page: page, edition: edition, store: store)
         case .indopak:
             return prepareIndopak(page: page, store: store)
         case .shamarly:
@@ -117,9 +117,14 @@ private enum MushafLayoutBuilder {
     }
 
     @MainActor
-    private static func prepareQcfMadinah(page: MushafPage, store: QuranStore) -> PreparedMushafLayout? {
-        guard let pageFace = store.fontCache.pageFace(for: page.pageNumber),
-              let table = store.qcfTable,
+    private static func prepareQcfPage(page: MushafPage, edition: MushafEdition, store: QuranStore) -> PreparedMushafLayout? {
+        let isV4 = edition.usesTajweedFonts
+        let pageFace: QcfFaceMetrics? = isV4
+            ? store.fontCache.v4PageFace(for: page.pageNumber, inColour: edition.isTajweed)
+            : store.fontCache.pageFace(for: page.pageNumber)
+        let table = isV4 ? store.qcfV4Table : store.qcfTable
+        guard let pageFace,
+              let table,
               let entry = table.entry(forPage: page.pageNumber) else { return nil }
 
         let sortedLines = page.lines.sorted { $0.lineNumber < $1.lineNumber }
@@ -142,7 +147,7 @@ private enum MushafLayoutBuilder {
                 wordIndex += 1
                 var glyphs = ""
                 for s in 0..<count {
-                    glyphs += QcfGlyphTable.v1Glyph(slot: slot + s)
+                    glyphs += isV4 ? QcfGlyphTable.v4Glyph(slot: slot + s) : QcfGlyphTable.v1Glyph(slot: slot + s)
                 }
                 slot += count
                 let em = pageFace.advance(glyphs: glyphs)
@@ -179,7 +184,7 @@ private enum MushafLayoutBuilder {
 
         return PreparedMushafLayout(
             page: page,
-            edition: .madinah,
+            edition: edition,
             setting: .qcfGlyphs,
             pageFace: pageFace,
             basmalahFace: store.fontCache.basmalah(),
@@ -205,7 +210,7 @@ private enum MushafLayoutBuilder {
     }
 
     @MainActor
-    private static func prepareFallbackMadinah(page: MushafPage, store: QuranStore) -> PreparedMushafLayout? {
+    private static func prepareFallbackMadinah(page: MushafPage, edition: MushafEdition, store: QuranStore) -> PreparedMushafLayout? {
         guard let face = store.fontCache.madinahFallback() ?? store.fontCache.shamarly() else { return nil }
         let sortedLines = page.lines.sorted { $0.lineNumber < $1.lineNumber }
         var renderedLines: [RenderedLine] = []
@@ -245,7 +250,7 @@ private enum MushafLayoutBuilder {
         let nonEmpty = renderedLines.filter { $0.lineType != .empty }
         return PreparedMushafLayout(
             page: page,
-            edition: .madinah,
+            edition: edition,
             setting: .shapedWords,
             pageFace: face,
             basmalahFace: nil,
@@ -900,9 +905,12 @@ private final class MushafCanvasUIView: UIView {
         }
 
         // 4. Words
+        let inkArgb = inkColor.argbValue
         for w in placed.words {
-            let color = w.isMarker ? accentColor : inkColor
-            let ctFont = layout.pageFace.font(size: w.textSize)
+            let color = (w.isMarker && !layout.pageFace.isColorFont) ? accentColor : inkColor
+            let ctFont = layout.pageFace.isColorFont
+                ? layout.pageFace.font(size: w.textSize, inkArgb: inkArgb, isDark: isDarkPage)
+                : layout.pageFace.font(size: w.textSize)
             if layout.setting == .qcfGlyphs {
                 drawQcfGlyphs(
                     ctx: ctx,
@@ -1104,7 +1112,7 @@ struct MushafPageView: View {
             .padding(.bottom, 4)
         }
         .environment(\.layoutDirection, .rightToLeft)
-        .task(id: "\(edition.rawValue)-\(pageNumber)-\(quranStore.hasPageFonts)") {
+        .task(id: "\(edition.rawValue)-\(pageNumber)-\(quranStore.hasPageFonts)-\(quranStore.tajweedFontsGeneration)") {
             if let cached = quranStore.mushafPage(pageNumber: pageNumber, edition: edition) {
                 loadedPage = cached
                 prepared = MushafLayoutBuilder.prepare(page: cached, edition: edition, store: quranStore)
@@ -1192,5 +1200,199 @@ struct MushafPageView: View {
             Spacer()
         }
         .frame(minHeight: 28)
+    }
+}
+
+extension UIColor {
+    var argbValue: UInt32 {
+        var r: CGFloat = 0
+        var g: CGFloat = 0
+        var b: CGFloat = 0
+        var a: CGFloat = 1
+        if getRed(&r, green: &g, blue: &b, alpha: &a) {
+            let ai = UInt32(max(0, min(255, Int((a * 255).rounded()))))
+            let ri = UInt32(max(0, min(255, Int((r * 255).rounded()))))
+            let gi = UInt32(max(0, min(255, Int((g * 255).rounded()))))
+            let bi = UInt32(max(0, min(255, Int((b * 255).rounded()))))
+            return (ai << 24) | (ri << 16) | (gi << 8) | bi
+        }
+        var w: CGFloat = 0
+        if getWhite(&w, alpha: &a) {
+            let ai = UInt32(max(0, min(255, Int((a * 255).rounded()))))
+            let wi = UInt32(max(0, min(255, Int((w * 255).rounded()))))
+            return (ai << 24) | (wi << 16) | (wi << 8) | wi
+        }
+        return 0xFF1E1B18
+    }
+
+    var perceivedLuminance: CGFloat {
+        var r: CGFloat = 0
+        var g: CGFloat = 0
+        var b: CGFloat = 0
+        var a: CGFloat = 1
+        if getRed(&r, green: &g, blue: &b, alpha: &a) {
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+        var w: CGFloat = 0
+        if getWhite(&w, alpha: &a) { return w }
+        return 0
+    }
+}
+
+final class PageFontAyahUIView: UIView {
+    private static let fontScale: CGFloat = 0.86
+    private static let linePitch: CGFloat = 1.02
+
+    var ayah: PageFontAyahModel? { didSet { setNeedsDisplay() } }
+    var fontSize: CGFloat = 24 { didSet { setNeedsDisplay() } }
+    var inkColor: UIColor = .label { didSet { setNeedsDisplay() } }
+    var centered: Bool = false { didSet { setNeedsDisplay() } }
+    var maxLines: Int = .max { didSet { setNeedsDisplay() } }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isOpaque = false
+        contentMode = .redraw
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    private func wrapLines(availableWidth: CGFloat) -> (lines: [[PageFontAyahWord]], truncated: Bool, textPx: CGFloat, lineHeight: CGFloat) {
+        guard let ayah, !ayah.words.isEmpty else { return ([], false, 0, 0) }
+        let textPx = fontSize * Self.fontScale
+        let lineHeight = (ayah.ascentEm + ayah.descentEm) * textPx * Self.linePitch
+        let limit = availableWidth > 1 ? availableWidth : ayah.words.reduce(CGFloat(0)) { $0 + $1.emWidth * textPx }
+
+        var lines: [[PageFontAyahWord]] = []
+        var current: [PageFontAyahWord] = []
+        var used: CGFloat = 0
+
+        for word in ayah.words {
+            let w = word.emWidth * textPx
+            if !current.isEmpty && used + w > limit {
+                lines.append(current)
+                current = []
+                used = 0
+            }
+            current.append(word)
+            used += w
+        }
+        if !current.isEmpty { lines.append(current) }
+
+        let cut = lines.count > maxLines
+        if cut {
+            var kept = Array(lines.prefix(maxLines))
+            if var last = kept.last {
+                let ellipsisRoom = textPx * 0.9
+                while last.count > 1 && last.reduce(CGFloat(0)) { $0 + $1.emWidth * textPx } + ellipsisRoom > limit {
+                    last.removeLast()
+                }
+                kept[kept.count - 1] = last
+            }
+            return (kept, true, textPx, lineHeight)
+        }
+        return (lines, false, textPx, lineHeight)
+    }
+
+    func measuredSize(proposedWidth: CGFloat?) -> CGSize {
+        guard let ayah, !ayah.words.isEmpty else { return .zero }
+        let widthLimit = proposedWidth ?? 10_000
+        let wrapped = wrapLines(availableWidth: widthLimit)
+        let widest = wrapped.lines.map { line in
+            line.reduce(CGFloat(0)) { $0 + $1.emWidth * wrapped.textPx }
+        }.max() ?? 0
+        let resolvedWidth = proposedWidth ?? widest
+        let height = CGFloat(max(1, wrapped.lines.count)) * wrapped.lineHeight
+        return CGSize(width: ceil(resolvedWidth), height: ceil(height))
+    }
+
+    override func draw(_ rect: CGRect) {
+        guard let ctx = UIGraphicsGetCurrentContext(), let ayah, !ayah.words.isEmpty else { return }
+        let wrapped = wrapLines(availableWidth: bounds.width)
+        let textPx = wrapped.textPx
+        let lineHeight = wrapped.lineHeight
+        let topPad = (lineHeight - (ayah.ascentEm + ayah.descentEm) * textPx) / 2.0
+        let inkArgb = inkColor.argbValue
+        let isDarkPaper = inkColor.perceivedLuminance > 0.5
+
+        ctx.saveGState()
+        ctx.setFillColor(inkColor.cgColor)
+        ctx.setTextDrawingMode(.fill)
+
+        for (row, words) in wrapped.lines.enumerated() {
+            let baseline = CGFloat(row) * lineHeight + topPad + ayah.ascentEm * textPx
+            let lineWidth = words.reduce(CGFloat(0)) { $0 + $1.emWidth * textPx }
+            var right = centered ? (bounds.width + lineWidth) / 2.0 : bounds.width
+
+            for word in words {
+                let ctFont = word.face.isColorFont
+                    ? word.face.font(size: textPx, inkArgb: inkArgb, isDark: isDarkPaper)
+                    : word.face.font(size: textPx)
+                var x = right
+                for cu in word.glyphs.utf16 {
+                    x -= word.face.advance(codeUnit: cu) * textPx
+                    var unit = cu
+                    var glyph: CGGlyph = 0
+                    guard CTFontGetGlyphsForCharacters(ctFont, &unit, &glyph, 1) else { continue }
+                    ctx.saveGState()
+                    ctx.translateBy(x: x, y: baseline)
+                    ctx.scaleBy(x: 1.0, y: -1.0)
+                    ctx.textMatrix = .identity
+                    var origin = CGPoint.zero
+                    CTFontDrawGlyphs(ctFont, &glyph, &origin, 1, ctx)
+                    ctx.restoreGState()
+                }
+                right -= word.emWidth * textPx
+            }
+
+            if wrapped.truncated && row == wrapped.lines.count - 1 {
+                let dots = NSAttributedString(
+                    string: "…",
+                    attributes: [
+                        .font: UIFont.systemFont(ofSize: textPx * 0.6),
+                        .foregroundColor: inkColor
+                    ]
+                )
+                let line = CTLineCreateWithAttributedString(dots)
+                let dotW = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+                ctx.saveGState()
+                ctx.translateBy(x: max(0, right - dotW), y: baseline)
+                ctx.scaleBy(x: 1.0, y: -1.0)
+                ctx.textMatrix = .identity
+                ctx.textPosition = .zero
+                CTLineDraw(line, ctx)
+                ctx.restoreGState()
+            }
+        }
+        ctx.restoreGState()
+    }
+}
+
+struct PageFontAyahView: UIViewRepresentable {
+    let ayah: PageFontAyahModel
+    var fontSize: CGFloat = 24
+    let color: Color
+    var centered: Bool = false
+    var maxLines: Int = .max
+
+    func makeUIView(context: Context) -> PageFontAyahUIView {
+        let view = PageFontAyahUIView()
+        updateUIView(view, context: context)
+        return view
+    }
+
+    func updateUIView(_ uiView: PageFontAyahUIView, context: Context) {
+        uiView.ayah = ayah
+        uiView.fontSize = fontSize
+        uiView.inkColor = UIColor(color)
+        uiView.centered = centered
+        uiView.maxLines = maxLines
+        uiView.accessibilityLabel = ayah.spokenText
+        uiView.isAccessibilityElement = true
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: PageFontAyahUIView, context: Context) -> CGSize? {
+        uiView.measuredSize(proposedWidth: proposal.width)
     }
 }

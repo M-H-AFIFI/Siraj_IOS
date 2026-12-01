@@ -32,6 +32,10 @@ struct QuranSettingsView: View {
                 SirajSettingsSection(title: theme.t("quran_mushaf_edition_header"), icon: "book.pages.fill") {
                     editionRow(.madinah, titleKey: "mushaf_name_madinah_v1", descKey: "quran_edition_madinah_desc")
                     Divider().padding(.leading, 16)
+                    editionRow(.madinah1441, titleKey: "mushaf_name_madinah_1441", descKey: "quran_edition_madinah_1441_desc")
+                    Divider().padding(.leading, 16)
+                    editionRow(.tajweed, titleKey: "mushaf_name_tajweed", descKey: "quran_edition_tajweed_desc")
+                    Divider().padding(.leading, 16)
                     editionRow(.indopak, titleKey: "mushaf_name_indopak", descKey: "quran_edition_indopak_desc")
                     Divider().padding(.leading, 16)
                     editionRow(.shamarly, titleKey: "mushaf_name_shamarly", descKey: "quran_edition_shamarly_desc")
@@ -231,7 +235,16 @@ struct QuranSettingsView: View {
                 .foregroundStyle(theme.primary)
 
             Group {
-                if edition == .shamarly {
+                if edition.usesTajweedFonts, let sample = quranStore.opening1441Sample(inColour: edition.isTajweed) {
+                    PageFontAyahView(
+                        ayah: sample,
+                        fontSize: size * 1.15,
+                        color: theme.onSurface,
+                        centered: true,
+                        maxLines: 2
+                    )
+                    .padding(.vertical, 4)
+                } else if edition == .shamarly {
                     VStack(spacing: 8) {
                         Text(ShamarlyText.quote("\u{0628}\u{0650}\u{0633}\u{06E1}\u{0645}\u{0650} \u{0671}\u{0644}\u{0644}\u{0651}\u{064E}\u{0647}\u{0650} \u{0671}\u{0644}\u{0631}\u{0651}\u{064E}\u{062D}\u{06E1}\u{0645}\u{064E}\u{0670}\u{0646}\u{0650} \u{0671}\u{0644}\u{0631}\u{0651}\u{064E}\u{062D}\u{0650}\u{064A}\u{0645}\u{0650} \u{0661}"))
                         Text(ShamarlyText.quote("\u{0671}\u{0644}\u{06E1}\u{062D}\u{064E}\u{0645}\u{06E1}\u{062F}\u{064F} \u{0644}\u{0650}\u{0644}\u{0651}\u{064E}\u{0647}\u{0650} \u{0631}\u{064E}\u{0628}\u{0651}\u{0650} \u{0671}\u{0644}\u{06E1}\u{0639}\u{064E}\u{0670}\u{0644}\u{064E}\u{0645}\u{0650}\u{064A}\u{0646}\u{064E} \u{0662}"))

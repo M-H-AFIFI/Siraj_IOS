@@ -18,6 +18,7 @@ struct QuranReaderView: View {
     @State private var showSettingsSheet = false
     @State private var showAudioOptions = false
     @State private var showReciterPicker = false
+    @State private var showTajweedKey = false
     @State private var ayahForActions: Ayah?
     @State private var ayahForTafsir: Ayah?
     @State private var ayahForNote: Ayah?
@@ -102,23 +103,40 @@ struct QuranReaderView: View {
             let isLandscapeDouble = geo.size.width > geo.size.height
                 && geo.size.width >= 680
                 && appState.settings.quranLandscapeLayout == "Double"
+            let tajweedFontsOpen = isPageView && edition.usesTajweedFonts
+            let needsTajweedFonts = tajweedFontsOpen && !quranStore.hasTajweedFonts
+            let tajweedOpen = tajweedFontsOpen && edition.isTajweed && quranStore.hasTajweedFonts
+            let barsVisible = !isImmersive || needsTajweedFonts
 
             ZStack {
                 colors.paper.ignoresSafeArea()
 
                 if isPageView {
-                    pageReaderContent(
-                        colors: colors,
-                        isLandscapeDouble: isLandscapeDouble,
-                        viewportHeight: geo.size.height,
-                        topInset: isImmersive ? 8 : 66,
-                        bottomInset: isImmersive ? 8 : 76
-                    )
+                    if needsTajweedFonts {
+                        MushafFontsDownloadView(
+                            state: quranStore.tajweedFontsState,
+                            inColour: edition.isTajweed,
+                            sample: quranStore.opening1441Sample(inColour: edition.isTajweed),
+                            inkColor: colors.ink,
+                            onDownload: { quranStore.installTajweedFonts() },
+                            onChooseAnother: { showSettingsSheet = true }
+                        )
+                        .padding(.top, 64)
+                        .padding(.bottom, 76)
+                    } else {
+                        pageReaderContent(
+                            colors: colors,
+                            isLandscapeDouble: isLandscapeDouble,
+                            viewportHeight: geo.size.height,
+                            topInset: barsVisible ? 66 : 8,
+                            bottomInset: barsVisible ? (tajweedOpen ? 126 : 76) : 8
+                        )
+                    }
                 } else {
                     ayahByAyahContent(colors: colors)
                 }
 
-                if !isImmersive {
+                if barsVisible {
                     VStack(spacing: 0) {
                         readerTopBar(
                             surahTitle: surahTitle,
@@ -127,6 +145,20 @@ struct QuranReaderView: View {
                             colors: colors
                         )
                         Spacer()
+                        if tajweedOpen {
+                            let dockBg: Color = isMushafBlack ? Color(hex: 0xFF141418) : (isReaderDark ? colors.paper.opacity(0.95) : Color.white.opacity(0.94))
+                            let dockBorder = colors.ink.opacity(isReaderDark ? 0.14 : 0.11)
+                            TajweedKeyDock(
+                                isDarkPage: isReaderDark,
+                                barBackground: dockBg,
+                                borderColor: dockBorder,
+                                inkColor: colors.ink,
+                                isPillBar: appState.settings.navBarStyle == .compact,
+                                onOpenKey: { showTajweedKey = true }
+                            )
+                            .padding(.horizontal, 12)
+                            .padding(.bottom, 6)
+                        }
                         readerBottomBar(surahTitle: surahTitle, colors: colors)
                     }
                     .transition(.opacity)
@@ -296,6 +328,13 @@ struct QuranReaderView: View {
                     startOrToggleAudio(surahTitle: surahTitle, forceRestart: true)
                 }
             }
+        }
+        .sheet(isPresented: $showTajweedKey) {
+            TajweedKeySheet(
+                paperColor: colors.paper,
+                onPaperColor: colors.ink,
+                isDarkPage: isReaderDark
+            )
         }
     }
 
@@ -867,6 +906,8 @@ struct QuranReaderView: View {
     private var editionTitle: String {
         switch edition {
         case .madinah: return theme.t("mushaf_name_madinah_v1")
+        case .madinah1441: return theme.t("mushaf_name_madinah_1441")
+        case .tajweed: return theme.t("mushaf_name_tajweed")
         case .indopak: return theme.t("mushaf_name_indopak")
         case .shamarly: return theme.t("mushaf_name_shamarly")
         }

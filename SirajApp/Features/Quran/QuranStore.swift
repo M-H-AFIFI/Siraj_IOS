@@ -10,6 +10,41 @@ enum QuranAssetStage: Equatable {
     case fonts
 }
 
+enum TajweedFontsState: Equatable {
+    case idle
+    case downloading(progress: Double)
+    case installing
+    case ready
+    case failed
+
+    var isWorking: Bool {
+        switch self {
+        case .downloading, .installing, .ready: return true
+        default: return false
+        }
+    }
+}
+
+struct PageFontAyahWord {
+    let face: QcfFaceMetrics
+    let glyphs: String
+    let emWidth: CGFloat
+}
+
+struct PageFontAyahModel {
+    let words: [PageFontAyahWord]
+    let spokenText: String
+    let ascentEm: CGFloat
+    let descentEm: CGFloat
+
+    init(words: [PageFontAyahWord], spokenText: String) {
+        self.words = words
+        self.spokenText = spokenText
+        self.ascentEm = words.map(\.face.ascentEm).max() ?? 0.9
+        self.descentEm = words.map(\.face.descentEm).max() ?? 0.3
+    }
+}
+
 enum QuranAssetState: Equatable {
     case checking
     case needsDownload
@@ -36,16 +71,23 @@ final class QcfFaceMetrics: @unchecked Sendable {
     let cgFont: CGFont
     let ascentEm: CGFloat
     let descentEm: CGFloat
+    let isColorFont: Bool
 
+    private let rawColorFontData: Data?
+    private let inColour: Bool
     private let refSize: CGFloat = 512.0
     private let refFont: CTFont
     private let lock = NSLock()
     private var charAdvances: [UInt16: CGFloat] = [:]
     private var runAdvances: [String: CGFloat] = [:]
     private var inkBoxes: [String: (height: CGFloat, centre: CGFloat)] = [:]
+    private var patchedFonts: [(ink: UInt32, isDark: Bool, cgFont: CGFont)] = []
 
-    init(cgFont: CGFont) {
+    init(cgFont: CGFont, rawColorFontData: Data? = nil, inColour: Bool = true) {
         self.cgFont = cgFont
+        self.rawColorFontData = rawColorFontData
+        self.inColour = inColour
+        self.isColorFont = rawColorFontData != nil
         let rf = CTFontCreateWithGraphicsFont(cgFont, 512.0, nil, nil)
         self.refFont = rf
         self.ctFont = rf
@@ -55,6 +97,36 @@ final class QcfFaceMetrics: @unchecked Sendable {
 
     func font(size: CGFloat) -> CTFont {
         CTFontCreateWithGraphicsFont(cgFont, size, nil, nil)
+    }
+
+    func font(size: CGFloat, inkArgb: UInt32, isDark: Bool) -> CTFont {
+        guard let rawData = rawColorFontData else {
+            return CTFontCreateWithGraphicsFont(cgFont, size, nil, nil)
+        }
+        lock.lock()
+        if let hit = patchedFonts.first(where: { $0.ink == inkArgb && $0.isDark == isDark }) {
+            lock.unlock()
+            return CTFontCreateWithGraphicsFont(hit.cgFont, size, nil, nil)
+        }
+        lock.unlock()
+
+        let palette = TajweedColours.palette(isDark: isDark, inkArgb: inkArgb, inColour: inColour)
+        let resolvedCG: CGFont
+        if let patched = TajweedFontPatch.patch(fontData: rawData, colours: palette),
+           let provider = CGDataProvider(data: patched as CFData),
+           let made = CGFont(provider) {
+            resolvedCG = made
+        } else {
+            resolvedCG = cgFont
+        }
+
+        lock.lock()
+        patchedFonts.insert((ink: inkArgb, isDark: isDark, cgFont: resolvedCG), at: 0)
+        if patchedFonts.count > 2 {
+            patchedFonts.removeLast()
+        }
+        lock.unlock()
+        return CTFontCreateWithGraphicsFont(resolvedCG, size, nil, nil)
     }
 
     func advance(codeUnit: UInt16) -> CGFloat {
@@ -136,21 +208,30 @@ final class QcfFaceMetrics: @unchecked Sendable {
 
 final class QcfFontCache: @unchecked Sendable {
     private let fontsDir: URL
+    private let tajweedFontsDir: URL
     private let lock = NSLock()
     private var pageOrder: [Int] = []
     private var pageCache: [Int: QcfFaceMetrics] = [:]
+    private var v4Order: [Int] = []
+    private var v4Cache: [Int: QcfFaceMetrics] = [:]
+    private var openingV4Cache: [Int: QcfFaceMetrics] = [:]
     private var basmalahFace: QcfFaceMetrics?
     private var bannerFace: QcfFaceMetrics?
     private var indopakFace: QcfFaceMetrics?
     private var shamarlyFace: QcfFaceMetrics?
     private var madinahFallbackFace: QcfFaceMetrics?
 
-    init(fontsDir: URL) {
+    init(fontsDir: URL, tajweedFontsDir: URL) {
         self.fontsDir = fontsDir
+        self.tajweedFontsDir = tajweedFontsDir
     }
 
     var hasPageFontsInstalled: Bool {
         FileManager.default.fileExists(atPath: fontsDir.appendingPathComponent("QCF_P001.ttf").path)
+    }
+
+    var hasTajweedFontsInstalled: Bool {
+        FileManager.default.fileExists(atPath: tajweedFontsDir.appendingPathComponent("QCF4_P001.ttf").path)
     }
 
     func pageFace(for pageNumber: Int) -> QcfFaceMetrics? {
@@ -173,6 +254,52 @@ final class QcfFontCache: @unchecked Sendable {
             let evicted = pageOrder.removeFirst()
             pageCache.removeValue(forKey: evicted)
         }
+        lock.unlock()
+        return loaded
+    }
+
+    func v4PageFace(for pageNumber: Int, inColour: Bool) -> QcfFaceMetrics? {
+        guard pageNumber >= 1 && pageNumber <= QcfGlyphTable.pageCount else { return nil }
+        let cacheKey = pageNumber + (inColour ? 0 : 1000)
+        lock.lock()
+        if let hit = v4Cache[cacheKey] {
+            lock.unlock()
+            return hit
+        }
+        lock.unlock()
+
+        let url = tajweedFontsDir.appendingPathComponent(String(format: "QCF4_P%03d.ttf", pageNumber))
+        guard let loaded = loadColorFontFile(url, inColour: inColour) else { return nil }
+
+        lock.lock()
+        v4Cache[cacheKey] = loaded
+        v4Order.removeAll { $0 == cacheKey }
+        v4Order.append(cacheKey)
+        while v4Order.count > 12 {
+            let evicted = v4Order.removeFirst()
+            v4Cache.removeValue(forKey: evicted)
+        }
+        lock.unlock()
+        return loaded
+    }
+
+    func bundledOpeningV4Face(page: Int, inColour: Bool) -> QcfFaceMetrics? {
+        guard page == 1 || page == 2 else { return nil }
+        let key = page * 10 + (inColour ? 1 : 0)
+        lock.lock()
+        if let hit = openingV4Cache[key] {
+            lock.unlock()
+            return hit
+        }
+        lock.unlock()
+
+        let name = String(format: "QCF4_P%03d", page)
+        guard let url = Bundle.main.url(forResource: name, withExtension: "ttf", subdirectory: "Fonts")
+            ?? Bundle.main.url(forResource: name, withExtension: "ttf"),
+              let loaded = loadColorFontFile(url, inColour: inColour) else { return nil }
+
+        lock.lock()
+        openingV4Cache[key] = loaded
         lock.unlock()
         return loaded
     }
@@ -244,6 +371,14 @@ final class QcfFontCache: @unchecked Sendable {
               let cgFont = CGFont(provider) else { return nil }
         return QcfFaceMetrics(cgFont: cgFont)
     }
+
+    private func loadColorFontFile(_ url: URL, inColour: Bool) -> QcfFaceMetrics? {
+        guard FileManager.default.fileExists(atPath: url.path),
+              let data = try? Data(contentsOf: url),
+              let provider = CGDataProvider(data: data as CFData),
+              let cgFont = CGFont(provider) else { return nil }
+        return QcfFaceMetrics(cgFont: cgFont, rawColorFontData: data, inColour: inColour)
+    }
 }
 
 private final class DownloadProgressDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
@@ -305,10 +440,13 @@ final class QuranStore {
     let assetsRoot: URL
     let databaseURL: URL
     let fontsDir: URL
+    let tajweedFontsDir: URL
     let versionFileURL: URL
     let fontCache: QcfFontCache
 
     var assetState: QuranAssetState = .checking
+    var tajweedFontsState: TajweedFontsState = .idle
+    var tajweedFontsGeneration: Int = 0
     var surahs: [Surah] = []
     var readingPosition: ReadingPosition?
     var bookmarks: [QuranBookmark] = []
@@ -316,13 +454,17 @@ final class QuranStore {
     var downloadedTafsirs: Set<String> = [TafsirBook.builtInId]
 
     let qcfTable: QcfGlyphTable?
+    let qcfV4Table: QcfGlyphTable?
     let shamarlyBreaks: MushafLineBreaksTable
 
     private var database: QuranDatabase?
     private var pageCache: [String: MushafPage] = [:]
     private var pageCacheOrder: [String] = []
     private var juzSummariesCache: [MushafEdition: [JuzSummary]] = [:]
+    private var openingSampleCache: [Bool: PageFontAyahModel] = [:]
+    private var ayahQuoteCache: [String: PageFontAyahModel] = [:]
     private var installTask: Task<Void, Never>?
+    private var tajweedInstallTask: Task<Void, Never>?
     private let userStore: UserDataStore
 
     init(userStore: UserDataStore) {
@@ -333,15 +475,17 @@ final class QuranStore {
         self.assetsRoot = root
         self.databaseURL = root.appendingPathComponent("quran_data.db")
         self.fontsDir = root.appendingPathComponent("fonts", isDirectory: true)
+        self.tajweedFontsDir = root.appendingPathComponent("fonts_v4", isDirectory: true)
         self.versionFileURL = root.appendingPathComponent("asset_version.txt")
-        self.fontCache = QcfFontCache(fontsDir: fontsDir)
+        self.fontCache = QcfFontCache(fontsDir: fontsDir, tajweedFontsDir: tajweedFontsDir)
         try? fm.createDirectory(at: root, withIntermediateDirectories: true)
 
         self.readingPosition = userStore.loadReadingPosition()
         self.bookmarks = userStore.loadBookmarks()
         self.notes = userStore.loadNotes()
         self.surahs = Self.loadBundledSurahs()
-        self.qcfTable = Self.loadBundledQcfTable()
+        self.qcfTable = Self.loadBundledQcfTable(resource: "qcf_v1_glyphs")
+        self.qcfV4Table = Self.loadBundledQcfTable(resource: "qcf_v4_glyphs")
         self.shamarlyBreaks = Self.loadBundledShamarlyBreaks()
 
         checkExistingAssets()
@@ -349,6 +493,11 @@ final class QuranStore {
 
     var hasPageFonts: Bool {
         fontCache.hasPageFontsInstalled
+    }
+
+    var hasTajweedFonts: Bool {
+        _ = tajweedFontsGeneration
+        return fontCache.hasTajweedFontsInstalled
     }
 
     func checkExistingAssets() {
@@ -382,6 +531,167 @@ final class QuranStore {
         installTask?.cancel()
         installTask = nil
         checkExistingAssets()
+    }
+
+    func installTajweedFonts() {
+        guard !tajweedFontsState.isWorking else { return }
+        if fontCache.hasTajweedFontsInstalled {
+            tajweedFontsState = .ready
+            tajweedFontsGeneration += 1
+            return
+        }
+        tajweedInstallTask?.cancel()
+        tajweedInstallTask = Task { [weak self] in
+            guard let self else { return }
+            await self.runTajweedInstallPipeline()
+        }
+    }
+
+    private func runTajweedInstallPipeline() async {
+        let fm = FileManager.default
+        let approxBytes: Int64 = 68_640_000
+        tajweedFontsState = .downloading(progress: 0)
+
+        do {
+            try? fm.createDirectory(at: assetsRoot, withIntermediateDirectories: true)
+            let url = SirajAssetURLs.release("quran-page-fonts-v4.zip")
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 180
+            let delegate = DownloadProgressDelegate()
+            delegate.onProgress = { [weak self] received, expected in
+                let total = expected > 0 ? expected : approxBytes
+                let frac = total > 0 ? min(1.0, Double(received) / Double(total)) : 0
+                Task { @MainActor in
+                    self?.tajweedFontsState = .downloading(progress: frac)
+                }
+            }
+            let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: nil)
+            defer { session.finishTasksAndInvalidate() }
+            let task = session.downloadTask(with: request)
+            let downloadedZip = try await withTaskCancellationHandler {
+                try await delegate.awaitDownload(task: task)
+            } onCancel: {
+                task.cancel()
+            }
+            defer { try? fm.removeItem(at: downloadedZip) }
+
+            try Task.checkCancellation()
+            tajweedFontsState = .installing
+            let staged = assetsRoot.appendingPathComponent("fonts_v4.staged", isDirectory: true)
+            try? fm.removeItem(at: staged)
+            try await Task.detached(priority: .userInitiated) {
+                try QuranArchiveUnpacker.unzipDirectory(source: downloadedZip, destination: staged, flattenBasename: true)
+            }.value
+
+            try Task.checkCancellation()
+            guard fm.fileExists(atPath: staged.appendingPathComponent("QCF4_P001.ttf").path) else {
+                try? fm.removeItem(at: staged)
+                throw QuranArchiveError.invalidZipFormat
+            }
+            if fm.fileExists(atPath: tajweedFontsDir.path) {
+                try fm.removeItem(at: tajweedFontsDir)
+            }
+            try fm.moveItem(at: staged, to: tajweedFontsDir)
+            ayahQuoteCache.removeAll()
+            pageCache.removeAll()
+            pageCacheOrder.removeAll()
+            tajweedFontsState = .ready
+            tajweedFontsGeneration += 1
+        } catch is CancellationError {
+            tajweedFontsState = fontCache.hasTajweedFontsInstalled ? .ready : .idle
+        } catch {
+            tajweedFontsState = .failed
+        }
+    }
+
+    func opening1441Sample(inColour: Bool) -> PageFontAyahModel? {
+        if let cached = openingSampleCache[inColour] { return cached }
+        guard let table = qcfV4Table,
+              let entry = table.entry(forPage: 1),
+              let face = fontCache.bundledOpeningV4Face(page: 1, inColour: inColour),
+              let firstAyahSlots = QcfGlyphTable.openingV4AyahSlots.first?.first,
+              entry.slotCounts.count >= firstAyahSlots else { return nil }
+
+        var glyphIdx = 0
+        var words: [PageFontAyahWord] = []
+        words.reserveCapacity(firstAyahSlots)
+        for i in 0..<firstAyahSlots {
+            let count = Int(entry.slotCounts[i])
+            var glyphs = ""
+            for s in 0..<count {
+                glyphs += QcfGlyphTable.v4Glyph(slot: glyphIdx + s)
+            }
+            glyphIdx += count
+            words.append(PageFontAyahWord(face: face, glyphs: glyphs, emWidth: face.advance(glyphs: glyphs)))
+        }
+        let sample = PageFontAyahModel(words: words, spokenText: "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ")
+        openingSampleCache[inColour] = sample
+        return sample
+    }
+
+    func pageFontAyah(surah: Int, ayah: Int, edition: MushafEdition) async -> PageFontAyahModel? {
+        guard edition.usesPageFonts, surah > 0, ayah > 0 else { return nil }
+        let isV4 = edition.usesTajweedFonts
+        if isV4 && !hasTajweedFonts { return nil }
+        if !isV4 && !hasPageFonts { return nil }
+
+        let key = "\(edition.rawValue):\(surah):\(ayah)"
+        if let cached = ayahQuoteCache[key] { return cached }
+
+        let table = isV4 ? qcfV4Table : qcfTable
+        guard let table else { return nil }
+        let firstPage = pageForAyah(surah: surah, ayah: ayah, edition: edition)
+        var words: [PageFontAyahWord] = []
+        var spoken: [String] = []
+
+        for pageNum in firstPage...min(firstPage + 2, QcfGlyphTable.pageCount) {
+            guard let page = await loadMushafPageAsync(pageNumber: pageNum, edition: edition),
+                  let entry = table.entry(forPage: pageNum) else { return nil }
+            let face: QcfFaceMetrics? = isV4
+                ? fontCache.v4PageFace(for: pageNum, inColour: edition.isTajweed)
+                : fontCache.pageFace(for: pageNum)
+            guard let face else { return nil }
+
+            let sortedLines = page.lines.filter { $0.lineType != .empty }.sorted { $0.lineNumber < $1.lineNumber }
+            let allWords = sortedLines.flatMap(\.words)
+            guard allWords.count == entry.slotCounts.count,
+                  QcfGlyphTable.verifyFingerprint(words: allWords, expected: entry.fingerprint) else {
+                return nil
+            }
+
+            var wordIndex = 0
+            var slot = 0
+            var lastIsThisAyah = false
+            var lastIsEnd = false
+
+            for line in sortedLines {
+                for w in line.words {
+                    let count = Int(entry.slotCounts[wordIndex])
+                    wordIndex += 1
+                    var glyphs = ""
+                    for s in 0..<count {
+                        glyphs += isV4 ? QcfGlyphTable.v4Glyph(slot: slot + s) : QcfGlyphTable.v1Glyph(slot: slot + s)
+                    }
+                    slot += count
+
+                    let wordSurah = w.surahNumber ?? line.surahNumber
+                    let inAyah = w.ayahNumber == ayah && (wordSurah == nil || wordSurah == surah)
+                    if inAyah {
+                        words.append(PageFontAyahWord(face: face, glyphs: glyphs, emWidth: face.advance(glyphs: glyphs)))
+                        if !w.isMarker { spoken.append(w.text) }
+                    }
+                    lastIsThisAyah = inAyah
+                    lastIsEnd = w.isMarker
+                }
+            }
+            if !lastIsThisAyah || lastIsEnd { break }
+        }
+
+        guard !words.isEmpty else { return nil }
+        let model = PageFontAyahModel(words: words, spokenText: spoken.joined(separator: " "))
+        if ayahQuoteCache.count >= 48 { ayahQuoteCache.removeAll() }
+        ayahQuoteCache[key] = model
+        return model
     }
 
     private func runInstallPipeline(includePageFonts: Bool) async {
@@ -712,9 +1022,9 @@ final class QuranStore {
         return decoded
     }
 
-    private static func loadBundledQcfTable() -> QcfGlyphTable? {
-        guard let url = Bundle.main.url(forResource: "qcf_v1_glyphs", withExtension: "txt", subdirectory: "Data")
-            ?? Bundle.main.url(forResource: "qcf_v1_glyphs", withExtension: "txt"),
+    private static func loadBundledQcfTable(resource: String) -> QcfGlyphTable? {
+        guard let url = Bundle.main.url(forResource: resource, withExtension: "txt", subdirectory: "Data")
+            ?? Bundle.main.url(forResource: resource, withExtension: "txt"),
               let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         return QcfGlyphTable.parse(text)
     }

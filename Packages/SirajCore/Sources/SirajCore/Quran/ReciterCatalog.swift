@@ -30,6 +30,7 @@ public struct Reciter: Codable, Sendable, Equatable, Hashable, Identifiable {
     public let nameTr: String?
     public let subInfoUr: String?
     public let subInfoTr: String?
+    public let repeatPitch: Float?
 
     public init(
         id: String,
@@ -45,7 +46,8 @@ public struct Reciter: Codable, Sendable, Equatable, Hashable, Identifiable {
         nameUr: String? = nil,
         nameTr: String? = nil,
         subInfoUr: String? = "مرتل",
-        subInfoTr: String? = "Murattal"
+        subInfoTr: String? = "Murattal",
+        repeatPitch: Float? = nil
     ) {
         self.id = id
         self.name = name
@@ -61,6 +63,7 @@ public struct Reciter: Codable, Sendable, Equatable, Hashable, Identifiable {
         self.nameTr = nameTr
         self.subInfoUr = subInfoUr
         self.subInfoTr = subInfoTr
+        self.repeatPitch = repeatPitch
     }
 
     public func localizedName(language: String) -> String {
@@ -86,6 +89,8 @@ public struct Reciter: Codable, Sendable, Equatable, Hashable, Identifiable {
         let isArUr = base == "ar" || base == "ur"
         switch id {
         case "ar.minshawikids": return isArUr ? "المنشاوي مع الأطفال" : "Minshawi with Kids"
+        case "ar.husarykids": return isArUr ? "الحصري مع الأطفال" : "Husary with Kids"
+        case "ar.abdulbasitmuallim": return isArUr ? "عبد الباسط (المعلم)" : "Abdul Basit (Teacher)"
         case "ar.abdulbasitmujawwad": return isArUr ? "عبد الباسط (مجود)" : "Abdul Basit (Mujawwad)"
         case "ar.husarymujawwad": return isArUr ? "الحصري (مجود)" : "Al-Husary (Mujawwad)"
         case "ar.hudhaify": return isArUr ? "علي الحذيفي" : "Ali Al-Huthaify"
@@ -109,6 +114,8 @@ public struct Reciter: Codable, Sendable, Equatable, Hashable, Identifiable {
         Reciter(id: "ar.husarymujawwad", name: "الحصري (مجود)", englishName: "Mahmoud Al-Husary Mujawwad", subInfo: "Mujawwad", subInfoAr: "مجود", playbackMode: .ayahByAyah, everyAyahFolder: "Husary_Mujawwad_64kbps", nameUr: "الحصری (تجوید)", nameTr: "Mahmud Halil el-Husari (Mücevved)", subInfoUr: "تجوید", subInfoTr: "Mücevved"),
         Reciter(id: "ar.minshawi", name: "محمد صديق المنشاوي", englishName: "Muhammad Siddiq Al-Minshawi", playbackMode: .ayahByAyah, everyAyahFolder: "Minshawy_Murattal_128kbps", quranComId: "9", nameUr: "محمد صدیق المنشاوی", nameTr: "Muhammed Sıddık el-Minşavi"),
         Reciter(id: "ar.minshawikids", name: "المنشاوي مع الأطفال", englishName: "Minshawi with Kids", subInfo: "Teacher / With Kids", subInfoAr: "المصحف المعلم", playbackMode: .ayahByAyah, everyAyahFolder: "Minshawy_Teacher_128kbps", riwayah: "معلم / حفص", nameUr: "المنشاوی (مع اطفال)", nameTr: "Muhammed Sıddık el-Minşavi (Çocuklarla)", subInfoUr: "تعلیمی مصحف", subInfoTr: "Öğretici / Çocuklarla"),
+        Reciter(id: "ar.husarykids", name: "الحصري مع الأطفال", englishName: "Husary with Kids", subInfo: "Teacher / With Kids", subInfoAr: "المصحف المعلم", playbackMode: .surahSegments, riwayah: "معلم / حفص", nameUr: "الحصری (مع اطفال)", nameTr: "Mahmud Halil el-Husari (Çocuklarla)", subInfoUr: "تعلیمی مصحف", subInfoTr: "Öğretici / Çocuklarla"),
+        Reciter(id: "ar.abdulbasitmuallim", name: "عبد الباسط (المصحف المعلم)", englishName: "Abdul Basit (Teacher)", subInfo: "Teacher / Repeat", subInfoAr: "المصحف المعلم", playbackMode: .ayahByAyah, riwayah: "معلم / حفص", nameUr: "عبد الباسط (تعلیمی مصحف)", nameTr: "Abdülbasit Abdüssamed (Öğretici)", subInfoUr: "تعلیمی مصحف", subInfoTr: "Öğretici / Tekrarlı", repeatPitch: 1.42),
         Reciter(id: "ar.abdurrahmaansudais", name: "عبد الرحمن السديس", englishName: "Abdur-Rahman as-Sudais", playbackMode: .ayahByAyah, everyAyahFolder: "Abdurrahmaan_As-Sudais_192kbps", quranComId: "3", nameUr: "عبد الرحمن السدیس", nameTr: "Abdurrahman es-Sudeys"),
         Reciter(id: "ar.shuraym", name: "سعود الشريم", englishName: "Saud Al-Shuraim", playbackMode: .ayahByAyah, everyAyahFolder: "Saood_ash-Shuraym_128kbps", quranComId: "10", nameUr: "سعود الشریم", nameTr: "Suud eş-Şuraym"),
         Reciter(id: "ar.mahermuaiqly", name: "ماهر المعيقلي", englishName: "Maher Al-Mu'aiqly", playbackMode: .ayahByAyah, everyAyahFolder: "Maher_AlMuaiqly_64kbps", nameUr: "ماہر المعیقلی", nameTr: "Mahir el-Muaykili"),
@@ -182,10 +189,13 @@ public struct Reciter: Codable, Sendable, Equatable, Hashable, Identifiable {
         Reciter(id: "ar.kandari", name: "عبد الله الكندري", englishName: "Abdullah al-Kandari", nameUr: "عبد اللہ الکندری", nameTr: "Abdullah el-Kenderi")
     ]
 
-    public static let allListeningReciters: [Reciter] = readerReciters + listeningOnlyReciters
+    public static let everyReciter: [Reciter] = readerReciters + listeningOnlyReciters
+
+    // Excludes synthetic repeat-pitch teachers because the listening library plays whole surah files.
+    public static let allListeningReciters: [Reciter] = readerReciters.filter { $0.repeatPitch == nil } + listeningOnlyReciters
 
     public static func byId(_ id: String) -> Reciter {
-        allListeningReciters.first(where: { $0.id == id }) ?? defaultReciter
+        everyReciter.first(where: { $0.id == id }) ?? defaultReciter
     }
 }
 
@@ -194,9 +204,11 @@ public enum ReciterPhotoCatalog {
         "ar.alafasy": "reciter_alafasy",
         "ar.abdulbasitmurattal": "reciter_abdulbasit",
         "ar.abdulbasitmujawwad": "reciter_abdulbasit",
+        "ar.abdulbasitmuallim": "reciter_abdulbasit",
         "ar.abdulbasitwarsh": "reciter_abdulbasit",
         "ar.husary": "reciter_husary",
         "ar.husarymujawwad": "reciter_husary",
+        "ar.husarykids": "reciter_husary",
         "ar.husarywarsh": "reciter_husary",
         "ar.husaryqalun": "reciter_husary",
         "ar.minshawi": "reciter_minshawi",
@@ -323,6 +335,7 @@ public enum ReciterAudioURLs {
         "ar.husarymujawwad": "https://audio-cdn.tarteel.ai/quran/surah/husary/mujawwad/mp3/",
         "ar.minshawi": "https://download.quranicaudio.com/quran/muhammad_siddeeq_al-minshaawee/",
         "ar.minshawikids": "https://download.quranicaudio.com/qdc/siddiq_minshawi/kids_repeat/",
+        "ar.husarykids": "https://download.quranicaudio.com/quran/husary_muallim_kids_repeat/",
         "ar.abdurrahmaansudais": "https://download.quranicaudio.com/quran/abdurrahmaan_as-sudays/",
         "ar.shuraym": "https://download.quranicaudio.com/quran/sa3ood_al-shuraym/",
         "ar.mahermuaiqly": "https://download.quranicaudio.com/quran/maher_almu3aiqly/year1440/",
@@ -405,12 +418,21 @@ public enum ReciterAudioURLs {
         ]
     ]
 
+    // Reciters played from another reciter's files (e.g. teacher repeat made by pitch-shifting murattal).
+    private static let playsFilesOf: [String: String] = [
+        "ar.abdulbasitmuallim": "ar.abdulbasitmurattal"
+    ]
+
     public static func hasAyahAudio(_ reciterId: String) -> Bool {
         everyAyahFolders[reciterId] != nil
     }
 
+    public static func hasReaderAyahAudio(_ reciterId: String) -> Bool {
+        everyAyahFolders[playsFilesOf[reciterId] ?? reciterId] != nil
+    }
+
     public static func ayahAudioURL(reciterId: String, surah: Int, ayah: Int) -> String {
-        if let folder = everyAyahFolders[reciterId] {
+        if let folder = everyAyahFolders[playsFilesOf[reciterId] ?? reciterId] {
             let s3 = String(format: "%03d", surah)
             let a3 = String(format: "%03d", ayah)
             return "https://everyayah.com/data/\(folder)/\(s3)\(a3).mp3"
@@ -419,7 +441,8 @@ public enum ReciterAudioURLs {
     }
 
     public static func surahAudioURL(reciterId: String, surah: Int) -> String {
-        surahFile(server: surahServers[reciterId] ?? "https://server8.mp3quran.net/afs/", surah: surah)
+        let resolved = playsFilesOf[reciterId] ?? reciterId
+        return surahFile(server: surahServers[resolved] ?? "https://server8.mp3quran.net/afs/", surah: surah)
     }
 
     public static func listeningSurahURLs(reciterId: String, surah: Int) -> [String] {
@@ -443,6 +466,12 @@ public enum AmbientSound: String, CaseIterable, Codable, Sendable, Identifiable 
     case birds
     case night
     case wind
+    case thunder
+    case fire
+    case forest
+    case fountain
+    case tent
+    case window
 
     public var id: String { rawValue }
 
@@ -456,6 +485,12 @@ public enum AmbientSound: String, CaseIterable, Codable, Sendable, Identifiable 
         case .birds: return 733_508
         case .night: return 675_879
         case .wind: return 445_779
+        case .thunder: return 707_720
+        case .fire: return 671_308
+        case .forest: return 707_746
+        case .fountain: return 683_103
+        case .tent: return 683_690
+        case .window: return 683_682
         }
     }
 
@@ -915,6 +950,7 @@ public enum ListenTitles {
     private static let versionOf: [String: String] = [
         "ar.abdulbasitmujawwad": "ar.abdulbasitmurattal",
         "ar.husarymujawwad": "ar.husary",
+        "ar.husarykids": "ar.husary",
         "ar.minshawikids": "ar.minshawi",
         "ar.abdulbasitwarsh": "ar.abdulbasitmurattal",
         "ar.husarywarsh": "ar.husary",
