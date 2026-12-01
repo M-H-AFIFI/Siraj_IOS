@@ -446,6 +446,7 @@ final class QuranStore {
 
     var assetState: QuranAssetState = .checking
     var tajweedFontsState: TajweedFontsState = .idle
+    var v1FontsGeneration: Int = 0
     var tajweedFontsGeneration: Int = 0
     var surahs: [Surah] = []
     var readingPosition: ReadingPosition?
@@ -461,9 +462,11 @@ final class QuranStore {
     private var pageCache: [String: MushafPage] = [:]
     private var pageCacheOrder: [String] = []
     private var juzSummariesCache: [MushafEdition: [JuzSummary]] = [:]
+    private var bookmarkedPagesCache: [MushafEdition: Set<Int>] = [:]
     private var openingSampleCache: [Bool: PageFontAyahModel] = [:]
     private var ayahQuoteCache: [String: PageFontAyahModel] = [:]
     private var installTask: Task<Void, Never>?
+    private var v1BackgroundTask: Task<Void, Never>?
     private var tajweedInstallTask: Task<Void, Never>?
     private let userStore: UserDataStore
 
@@ -492,7 +495,8 @@ final class QuranStore {
     }
 
     var hasPageFonts: Bool {
-        fontCache.hasPageFontsInstalled
+        _ = v1FontsGeneration
+        return fontCache.hasPageFontsInstalled
     }
 
     var hasTajweedFonts: Bool {
@@ -512,9 +516,47 @@ final class QuranStore {
             if dbSurahs.count == 114 { self.surahs = dbSurahs }
             self.downloadedTafsirs = db.getDownloadedTafsirEditions()
             self.assetState = .ready
+            if !fontCache.hasPageFontsInstalled {
+                ensureV1FontsInBackground()
+            }
         } else {
             self.database = nil
             self.assetState = .needsDownload
+        }
+    }
+
+    func ensureV1FontsInBackground() {
+        guard !fontCache.hasPageFontsInstalled, v1BackgroundTask == nil else { return }
+        v1BackgroundTask = Task { [weak self] in
+            guard let self else { return }
+            defer { self.v1BackgroundTask = nil }
+            let fm = FileManager.default
+            do {
+                let url = SirajAssetURLs.release("quran-page-fonts.zip")
+                var request = URLRequest(url: url)
+                request.timeoutInterval = 180
+                let (tempURL, resp) = try await URLSession.shared.download(for: request)
+                defer { try? fm.removeItem(at: tempURL) }
+                if let http = resp as? HTTPURLResponse, !(200...299).contains(http.statusCode) { return }
+                let staged = self.assetsRoot.appendingPathComponent("fonts.bg.staged", isDirectory: true)
+                try? fm.removeItem(at: staged)
+                try await Task.detached(priority: .utility) {
+                    try QuranArchiveUnpacker.unzipDirectory(source: tempURL, destination: staged, flattenBasename: true)
+                }.value
+                guard fm.fileExists(atPath: staged.appendingPathComponent("QCF_P001.ttf").path) else {
+                    try? fm.removeItem(at: staged)
+                    return
+                }
+                if fm.fileExists(atPath: self.fontsDir.path) {
+                    try fm.removeItem(at: self.fontsDir)
+                }
+                try fm.moveItem(at: staged, to: self.fontsDir)
+                self.ayahQuoteCache.removeAll()
+                MushafLayoutCache.shared.clear()
+                self.v1FontsGeneration += 1
+            } catch {
+                // Silent background retry next launch if offline.
+            }
         }
     }
 
@@ -595,6 +637,7 @@ final class QuranStore {
             ayahQuoteCache.removeAll()
             pageCache.removeAll()
             pageCacheOrder.removeAll()
+            MushafLayoutCache.shared.clear()
             tajweedFontsState = .ready
             tajweedFontsGeneration += 1
         } catch is CancellationError {
@@ -663,8 +706,12 @@ final class QuranStore {
             var slot = 0
             var lastIsThisAyah = false
             var lastIsEnd = false
+            var runningSurah = QuranTables.surahForPage(pageNum, edition: edition)
 
             for line in sortedLines {
+                if let ls = line.surahNumber {
+                    runningSurah = ls
+                }
                 for w in line.words {
                     let count = Int(entry.slotCounts[wordIndex])
                     wordIndex += 1
@@ -674,8 +721,11 @@ final class QuranStore {
                     }
                     slot += count
 
-                    let wordSurah = w.surahNumber ?? line.surahNumber
-                    let inAyah = w.ayahNumber == ayah && (wordSurah == nil || wordSurah == surah)
+                    if let ws = w.surahNumber {
+                        runningSurah = ws
+                    }
+                    let wordSurah = w.surahNumber ?? line.surahNumber ?? runningSurah
+                    let inAyah = w.ayahNumber == ayah && wordSurah == surah
                     if inAyah {
                         words.append(PageFontAyahWord(face: face, glyphs: glyphs, emWidth: face.advance(glyphs: glyphs)))
                         if !w.isMarker { spoken.append(w.text) }
@@ -735,7 +785,6 @@ final class QuranStore {
                     try fm.removeItem(at: databaseURL)
                 }
                 try fm.moveItem(at: stagedDB, to: databaseURL)
-                try SirajAssetURLs.assetVersion.write(to: versionFileURL, atomically: true, encoding: .utf8)
             }
 
             // 2. Download & unpack 604 QCF Madinah page fonts if requested and missing
@@ -761,7 +810,10 @@ final class QuranStore {
                     try fm.removeItem(at: fontsDir)
                 }
                 try fm.moveItem(at: stagedFonts, to: fontsDir)
+                self.v1FontsGeneration += 1
             }
+
+            try SirajAssetURLs.assetVersion.write(to: versionFileURL, atomically: true, encoding: .utf8)
 
             let db = try QuranDatabase(path: databaseURL.path)
             self.database = db
@@ -771,6 +823,8 @@ final class QuranStore {
             self.pageCache.removeAll()
             self.pageCacheOrder.removeAll()
             self.juzSummariesCache.removeAll()
+            self.bookmarkedPagesCache.removeAll()
+            MushafLayoutCache.shared.clear()
             self.assetState = .ready
         } catch is CancellationError {
             checkExistingAssets()
@@ -802,6 +856,10 @@ final class QuranStore {
     }
 
     // MARK: - Queries
+
+    func cachedMushafPage(pageNumber: Int, edition: MushafEdition) -> MushafPage? {
+        pageCache["\(edition.scriptType)-\(pageNumber)"]
+    }
 
     func mushafPage(pageNumber: Int, edition: MushafEdition) -> MushafPage? {
         let key = "\(edition.scriptType)-\(pageNumber)"
@@ -963,8 +1021,25 @@ final class QuranStore {
         bookmarks.contains { $0.surahNumber == surah && $0.ayahNumber == ayah }
     }
 
+    func isPageBookmarked(_ pageNumber: Int, edition: MushafEdition) -> Bool {
+        if let cached = bookmarkedPagesCache[edition] {
+            return cached.contains(pageNumber)
+        }
+        var pages = Set<Int>()
+        for bm in bookmarks {
+            if let explicit = bm.pageNumber, !edition.hasOwnPagination {
+                pages.insert(explicit)
+            } else {
+                pages.insert(pageForAyah(surah: bm.surahNumber, ayah: bm.ayahNumber, edition: edition))
+            }
+        }
+        bookmarkedPagesCache[edition] = pages
+        return pages.contains(pageNumber)
+    }
+
     @discardableResult
     func toggleBookmark(surah: Int, ayah: Int, surahName: String, pageNumber: Int? = nil, name: String? = nil) -> Bool {
+        bookmarkedPagesCache.removeAll()
         if let idx = bookmarks.firstIndex(where: { $0.surahNumber == surah && $0.ayahNumber == ayah }) {
             bookmarks.remove(at: idx)
             userStore.saveBookmarks(bookmarks)
@@ -983,6 +1058,7 @@ final class QuranStore {
     }
 
     func removeBookmark(_ bookmark: QuranBookmark) {
+        bookmarkedPagesCache.removeAll()
         bookmarks.removeAll { $0.id == bookmark.id }
         userStore.saveBookmarks(bookmarks)
     }

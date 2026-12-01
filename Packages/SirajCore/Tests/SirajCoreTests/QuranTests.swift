@@ -41,6 +41,24 @@ final class QuranTests: XCTestCase {
         XCTAssertEqual(JuzBoundaries.juzOf(surah: 114, ayah: 6), 30)
     }
 
+    func testAutoScrollPaceStepsAndMath() {
+        XCTAssertEqual(AutoScrollPace.defaultSeconds, 90)
+        XCTAssertEqual(AutoScrollPace.nearest(88), 90)
+        XCTAssertEqual(AutoScrollPace.nearest(10), 20)
+        XCTAssertEqual(AutoScrollPace.nearest(500), 300)
+        XCTAssertEqual(AutoScrollPace.shorter(90), 75)
+        XCTAssertEqual(AutoScrollPace.longer(90), 105)
+        XCTAssertEqual(AutoScrollPace.shorter(20), 20)
+        XCTAssertEqual(AutoScrollPace.longer(300), 300)
+        XCTAssertEqual(AutoScrollPace.clock(90), "1:30")
+        XCTAssertEqual(AutoScrollPace.clock(45), "0:45")
+        XCTAssertEqual(AutoScrollPace.clock(300), "5:00")
+        XCTAssertEqual(AutoScrollPace.scrollFraction(0.05), 0.0, accuracy: 0.0001)
+        XCTAssertEqual(AutoScrollPace.scrollFraction(0.5), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(AutoScrollPace.scrollFraction(0.95), 1.0, accuracy: 0.0001)
+        XCTAssertEqual(AutoScrollPace.scrollFraction(AutoScrollPace.progressAt(0.35)), 0.35, accuracy: 0.0001)
+    }
+
     func testTajweedColoursAndCPALFontPatch() {
         let ink: UInt32 = 0xFF3E2723
         for isDark in [false, true] {

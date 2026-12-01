@@ -463,11 +463,15 @@ struct DailyCardActionsRow: View {
 struct DailyAyahCard: View {
     @Environment(\.sirajTheme) private var theme
     let verse: OfflineDailyVerse
+    var quranStore: QuranStore? = nil
     var onTapCard: (() -> Void)? = nil
+
+    @State private var loadedAyah: Ayah?
 
     var body: some View {
         let baseLang = SirajLocalizer.baseLanguage(theme.language)
         let isAr = baseLang == "ar"
+        let edition = MushafEdition.resolve(theme.settings.mushafEdition)
         let meaning: String = {
             switch baseLang {
             case "tr": return verse.meaningTr
@@ -487,6 +491,13 @@ struct DailyAyahCard: View {
             parts.append(reference)
             return parts.joined(separator: "\n\n")
         }()
+        let displayAyah = loadedAyah ?? Ayah(
+            number: 0,
+            surahNumber: verse.surahNumber,
+            numberInSurah: verse.ayahNumber,
+            textUthmani: verse.textAr,
+            page: 1
+        )
 
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
@@ -517,13 +528,14 @@ struct DailyAyahCard: View {
                 onTapCard?()
             } label: {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(verse.textAr)
-                        .font(theme.quranMadinahFont(size: 24))
-                        .lineSpacing(14)
-                        .foregroundStyle(theme.onSurface)
-                        .multilineTextAlignment(.trailing)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .environment(\.layoutDirection, .rightToLeft)
+                    AyahQuoteView(
+                        ayah: displayAyah,
+                        edition: edition,
+                        quranStore: quranStore,
+                        fontSize: 23,
+                        color: theme.onSurface,
+                        alignment: .trailing
+                    )
 
                     if showsTranslation {
                         Text(meaning)
@@ -549,6 +561,13 @@ struct DailyAyahCard: View {
         .padding(.horizontal, 20)
         .padding(.bottom, 8)
         .sirajCardSurface(cornerRadius: 24)
+        .task(id: "\(verse.surahNumber):\(verse.ayahNumber):\(edition.rawValue):\(quranStore?.assetState.isReady ?? false)") {
+            guard let quranStore, quranStore.assetState.isReady else {
+                loadedAyah = nil
+                return
+            }
+            loadedAyah = await quranStore.ayah(surah: verse.surahNumber, ayah: verse.ayahNumber, edition: edition)
+        }
     }
 }
 

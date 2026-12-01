@@ -5,6 +5,7 @@ struct AyahActionsSheet: View {
     @Environment(\.sirajTheme) private var theme
     @Environment(\.dismiss) private var dismiss
 
+    let quranStore: QuranStore
     let ayah: Ayah
     let surahName: String
     let pageNumber: Int
@@ -48,6 +49,7 @@ struct AyahActionsSheet: View {
                 AyahQuoteView(
                     ayah: ayah,
                     edition: edition,
+                    quranStore: quranStore,
                     fontSize: 21,
                     color: theme.onSurface,
                     alignment: .center,
@@ -341,6 +343,7 @@ struct TafsirSheet: View {
                         AyahQuoteView(
                             ayah: currentAyah,
                             edition: edition,
+                            quranStore: quranStore,
                             fontSize: 21,
                             color: theme.onSurface,
                             alignment: .trailing

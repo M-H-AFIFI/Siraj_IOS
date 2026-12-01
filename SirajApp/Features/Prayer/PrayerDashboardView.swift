@@ -104,8 +104,20 @@ struct PrayerDashboardView: View {
                         .padding(.top, 20)
                     }
 
-                    DailyAyahCard(verse: verse, onTapCard: onOpenQuran)
-                        .padding(.top, 20)
+                    DailyAyahCard(verse: verse, quranStore: appState.quranStore) {
+                        if appState.quranStore.assetState.isReady {
+                            let ed = MushafEdition.resolve(appState.settings.mushafEdition)
+                            let page = appState.quranStore.pageForAyah(
+                                surah: verse.surahNumber,
+                                ayah: verse.ayahNumber,
+                                edition: ed
+                            )
+                            onOpenReader(ReaderDestination(page: page, surahNumber: verse.surahNumber, ayahNumber: verse.ayahNumber))
+                        } else {
+                            onOpenQuran()
+                        }
+                    }
+                    .padding(.top, 20)
 
                     DailyInspirationCard(hadith: hadith, onOpenCollection: { onOpenHadith(hadith.id) })
                         .padding(.top, 20)
@@ -116,6 +128,10 @@ struct PrayerDashboardView: View {
             }
             .scrollIndicators(.hidden)
             .modifier(ScrollCollapseTracker { delta in
+                guard appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact else {
+                    if appState.isTabBarCollapsed { appState.isTabBarCollapsed = false }
+                    return
+                }
                 if delta > 0 {
                     appState.isTabBarCollapsed = true
                 } else {

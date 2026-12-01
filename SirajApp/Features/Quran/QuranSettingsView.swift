@@ -109,6 +109,79 @@ struct QuranSettingsView: View {
                     ) {
                         appState.updateSettings { $0.quranScrollDirection = "Vertical" }
                     }
+
+                    if appState.settings.quranScrollDirection != "Vertical" {
+                        Divider().padding(.leading, 16)
+                        SirajSettingsToggleRow(
+                            icon: "book.pages",
+                            title: theme.t("reader_page_turn_title"),
+                            subtitle: theme.t("reader_page_turn_desc"),
+                            isOn: Binding(
+                                get: { appState.settings.isPageTurnEnabled },
+                                set: { val in appState.updateSettings { $0.isPageTurnEnabled = val } }
+                            )
+                        )
+                        Divider().padding(.leading, 16)
+                        SirajSettingsToggleRow(
+                            icon: "play.circle",
+                            title: theme.t("reader_auto_scroll_title"),
+                            subtitle: theme.t("reader_auto_scroll_desc"),
+                            isOn: Binding(
+                                get: { appState.settings.isPageAutoScrollEnabled },
+                                set: { val in appState.updateSettings { $0.isPageAutoScrollEnabled = val } }
+                            )
+                        )
+
+                        if appState.settings.isPageAutoScrollEnabled {
+                            let currentSec = AutoScrollPace.nearest(appState.settings.autoScrollSeconds)
+                            let shorter = AutoScrollPace.shorter(currentSec)
+                            let longer = AutoScrollPace.longer(currentSec)
+                            Divider().padding(.leading, 16)
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(theme.t("reader_auto_scroll_pace_title"))
+                                        .font(theme.scaledFont(size: 14.5, weight: .bold))
+                                        .foregroundStyle(theme.onSurface)
+                                    Text(theme.t("reader_auto_scroll_pace_desc"))
+                                        .font(theme.scaledFont(size: 12))
+                                        .foregroundStyle(theme.onSurfaceVariant)
+                                }
+                                Spacer()
+                                HStack(spacing: 0) {
+                                    Button {
+                                        appState.updateSettings { $0.autoScrollSeconds = shorter }
+                                    } label: {
+                                        Image(systemName: "minus")
+                                            .font(.system(size: 13, weight: .bold))
+                                            .foregroundStyle(theme.primary.opacity(shorter != currentSec ? 1 : 0.35))
+                                            .frame(width: 34, height: 34)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(shorter == currentSec)
+
+                                    Text(theme.digits(AutoScrollPace.clock(currentSec)))
+                                        .font(theme.scaledFont(size: 13.5, weight: .bold).monospacedDigit())
+                                        .foregroundStyle(theme.onSurface)
+                                        .frame(minWidth: 42)
+                                        .multilineTextAlignment(.center)
+
+                                    Button {
+                                        appState.updateSettings { $0.autoScrollSeconds = longer }
+                                    } label: {
+                                        Image(systemName: "plus")
+                                            .font(.system(size: 13, weight: .bold))
+                                            .foregroundStyle(theme.primary.opacity(longer != currentSec ? 1 : 0.35))
+                                            .frame(width: 34, height: 34)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(longer == currentSec)
+                                }
+                                .background(theme.primary.opacity(0.11), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                        }
+                    }
                 }
 
                 SirajSettingsSection(title: theme.t("reader_landscape_header"), icon: "rectangle.landscape") {

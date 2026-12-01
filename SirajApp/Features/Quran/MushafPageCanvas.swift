@@ -27,7 +27,7 @@ private struct RenderedLine {
     let marginMark: String?
 }
 
-private struct PreparedMushafLayout {
+final class PreparedMushafLayout: @unchecked Sendable {
     let page: MushafPage
     let edition: MushafEdition
     let setting: PageSettingKind
@@ -51,6 +51,91 @@ private struct PreparedMushafLayout {
     let emboldenEm: CGFloat
     let basmalahText: String?
     let usesShamarlyTitles: Bool
+
+    init(
+        page: MushafPage,
+        edition: MushafEdition,
+        setting: PageSettingKind,
+        pageFace: QcfFaceMetrics,
+        basmalahFace: QcfFaceMetrics?,
+        bannerFace: QcfFaceMetrics?,
+        lines: [RenderedLine],
+        columnEm: CGFloat,
+        minColumnEm: CGFloat,
+        firstLineNumber: Int,
+        lastLineNumber: Int,
+        fillsPage: Bool,
+        maxSlotFill: CGFloat,
+        baselineDropEm: CGFloat,
+        naturalGapEm: CGFloat,
+        tightGapEm: CGFloat,
+        minGapEm: CGFloat,
+        maxStretch: CGFloat,
+        minStretch: CGFloat,
+        wordScaleX: CGFloat,
+        emboldenEm: CGFloat,
+        basmalahText: String?,
+        usesShamarlyTitles: Bool
+    ) {
+        self.page = page
+        self.edition = edition
+        self.setting = setting
+        self.pageFace = pageFace
+        self.basmalahFace = basmalahFace
+        self.bannerFace = bannerFace
+        self.lines = lines
+        self.columnEm = columnEm
+        self.minColumnEm = minColumnEm
+        self.firstLineNumber = firstLineNumber
+        self.lastLineNumber = lastLineNumber
+        self.fillsPage = fillsPage
+        self.maxSlotFill = maxSlotFill
+        self.baselineDropEm = baselineDropEm
+        self.naturalGapEm = naturalGapEm
+        self.tightGapEm = tightGapEm
+        self.minGapEm = minGapEm
+        self.maxStretch = maxStretch
+        self.minStretch = minStretch
+        self.wordScaleX = wordScaleX
+        self.emboldenEm = emboldenEm
+        self.basmalahText = basmalahText
+        self.usesShamarlyTitles = usesShamarlyTitles
+    }
+}
+
+final class MushafLayoutCache: @unchecked Sendable {
+    static let shared = MushafLayoutCache()
+
+    private let lock = NSLock()
+    private var entries: [String: PreparedMushafLayout] = [:]
+    private var order: [String] = []
+
+    func get(pageNumber: Int, edition: MushafEdition) -> PreparedMushafLayout? {
+        let key = "\(edition.rawValue):\(pageNumber)"
+        lock.lock()
+        defer { lock.unlock() }
+        return entries[key]
+    }
+
+    func put(_ layout: PreparedMushafLayout) {
+        let key = "\(layout.edition.rawValue):\(layout.page.pageNumber)"
+        lock.lock()
+        entries[key] = layout
+        order.removeAll { $0 == key }
+        order.append(key)
+        while order.count > 24 {
+            let evicted = order.removeFirst()
+            entries.removeValue(forKey: evicted)
+        }
+        lock.unlock()
+    }
+
+    func clear() {
+        lock.lock()
+        entries.removeAll()
+        order.removeAll()
+        lock.unlock()
+    }
 }
 
 private struct PlacedWord {
@@ -98,22 +183,28 @@ private struct PlacedMushafPage {
     let height: CGFloat
 }
 
-private enum MushafLayoutBuilder {
+enum MushafLayoutBuilder {
     static let nominalLines = 15
 
     @MainActor
     static func prepare(page: MushafPage, edition: MushafEdition, store: QuranStore) -> PreparedMushafLayout? {
+        if let hit = MushafLayoutCache.shared.get(pageNumber: page.pageNumber, edition: edition) {
+            return hit
+        }
+        let built: PreparedMushafLayout?
         switch edition {
         case .madinah, .madinah1441, .tajweed:
-            if let qcf = prepareQcfPage(page: page, edition: edition, store: store) {
-                return qcf
-            }
-            return prepareFallbackMadinah(page: page, edition: edition, store: store)
+            built = prepareQcfPage(page: page, edition: edition, store: store)
+                ?? prepareFallbackMadinah(page: page, edition: edition, store: store)
         case .indopak:
-            return prepareIndopak(page: page, store: store)
+            built = prepareIndopak(page: page, store: store)
         case .shamarly:
-            return prepareShamarly(page: page, store: store)
+            built = prepareShamarly(page: page, store: store)
         }
+        if let built {
+            MushafLayoutCache.shared.put(built)
+        }
+        return built
     }
 
     @MainActor
@@ -182,20 +273,21 @@ private enum MushafLayoutBuilder {
         let firstLine = nonEmpty.map(\.lineNumber).min() ?? 1
         let lastLine = nonEmpty.map(\.lineNumber).max() ?? nominalLines
 
+        let qcfBasmalah = store.fontCache.basmalah()
         return PreparedMushafLayout(
             page: page,
             edition: edition,
             setting: .qcfGlyphs,
             pageFace: pageFace,
-            basmalahFace: store.fontCache.basmalah(),
+            basmalahFace: qcfBasmalah ?? store.fontCache.madinahFallback(),
             bannerFace: store.fontCache.surahBanner(),
             lines: renderedLines,
             columnEm: columnEm,
             minColumnEm: columnEm,
             firstLineNumber: firstLine,
             lastLineNumber: lastLine,
-            fillsPage: page.pageNumber > 2,
-            maxSlotFill: 0.72,
+            fillsPage: false,
+            maxSlotFill: 0.80,
             baselineDropEm: (pageFace.ascentEm - pageFace.descentEm) / 2.0,
             naturalGapEm: 0,
             tightGapEm: 0,
@@ -204,7 +296,7 @@ private enum MushafLayoutBuilder {
             minStretch: 1.0,
             wordScaleX: 1.0,
             emboldenEm: 0,
-            basmalahText: nil,
+            basmalahText: qcfBasmalah == nil ? DigitalKhattText.forDisplay("بِسۡمِ ٱللَّهِ ٱلرَّحۡمَـٰنِ ٱلرَّحِيمِ") : nil,
             usesShamarlyTitles: false
         )
     }
@@ -260,8 +352,8 @@ private enum MushafLayoutBuilder {
             minColumnEm: max(12, columnEm * 0.88),
             firstLineNumber: nonEmpty.map(\.lineNumber).min() ?? 1,
             lastLineNumber: nonEmpty.map(\.lineNumber).max() ?? nominalLines,
-            fillsPage: page.pageNumber > 2,
-            maxSlotFill: 0.50,
+            fillsPage: false,
+            maxSlotFill: 0.54,
             baselineDropEm: 0.30,
             naturalGapEm: gap,
             tightGapEm: 0.14,
@@ -341,8 +433,8 @@ private enum MushafLayoutBuilder {
             minColumnEm: max(11.0, columnEm * 0.88),
             firstLineNumber: nonEmpty.map(\.lineNumber).min() ?? 1,
             lastLineNumber: nonEmpty.map(\.lineNumber).max() ?? nominalLines,
-            fillsPage: page.pageNumber > 2,
-            maxSlotFill: 0.46,
+            fillsPage: false,
+            maxSlotFill: 0.52,
             baselineDropEm: 0.32,
             naturalGapEm: naturalGap,
             tightGapEm: 0.11,
@@ -419,8 +511,8 @@ private enum MushafLayoutBuilder {
             minColumnEm: page.pageNumber <= 2 ? max(13.0, measureEm - 2.2) : measureEm,
             firstLineNumber: nonEmpty.map(\.lineNumber).min() ?? 1,
             lastLineNumber: nonEmpty.map(\.lineNumber).max() ?? nominalLines,
-            fillsPage: page.pageNumber > 2,
-            maxSlotFill: 0.46,
+            fillsPage: page.pageNumber <= 2,
+            maxSlotFill: 0.50,
             baselineDropEm: 0.40,
             naturalGapEm: 0.175,
             tightGapEm: 0.125,
@@ -504,8 +596,8 @@ private enum MushafLayoutBuilder {
                     let ink = bannerFace.inkBox(glyph)
                     if !glyph.isEmpty, em > 0 {
                         let size = ink.height > 0
-                            ? min(blockWidth * 0.96 / em, slotHeight * 0.88 / ink.height)
-                            : blockWidth * 0.96 / em
+                            ? min(blockWidth * 0.98 / em, slotHeight * 0.94 / ink.height)
+                            : blockWidth * 0.98 / em
                         ornaments.append(PlacedOrnament(
                             face: bannerFace,
                             text: glyph,
@@ -519,22 +611,24 @@ private enum MushafLayoutBuilder {
                     }
                 }
             } else if line.lineType == .basmallah && line.words.isEmpty {
-                if layout.setting == .shapedWords, let text = layout.basmalahText {
-                    let em = face.runAdvance(text) * layout.wordScaleX
-                    let ink = face.inkBox(text)
+                if let text = layout.basmalahText,
+                   let textFace = layout.setting == .shapedWords ? face : layout.basmalahFace {
+                    let scaleX = layout.setting == .shapedWords ? layout.wordScaleX : 1.0
+                    let em = textFace.runAdvance(text) * scaleX
+                    let ink = textFace.inkBox(text)
                     if em > 0 {
                         let size = ink.height > 0
-                            ? min(min(blockWidth * 0.78 / em, slotHeight * 0.84 / ink.height), textSize)
-                            : min(blockWidth * 0.78 / em, textSize)
+                            ? min(min(blockWidth * 0.62 / em, slotHeight * 0.94 / ink.height), textSize)
+                            : min(blockWidth * 0.62 / em, textSize)
                         ornaments.append(PlacedOrnament(
-                            face: face,
+                            face: textFace,
                             text: text,
                             glyphX: [(width - em * size) / 2.0],
                             baseline: slotCentre - ink.centre * size,
                             textSize: size,
                             shaped: true,
                             tinted: false,
-                            scaleX: layout.wordScaleX
+                            scaleX: scaleX
                         ))
                     }
                 } else if let bsmlFace = layout.basmalahFace {
@@ -543,8 +637,8 @@ private enum MushafLayoutBuilder {
                     let ink = bsmlFace.inkBox(glyphs)
                     if em > 0 {
                         let size = ink.height > 0
-                            ? min(blockWidth * 0.68 / em, slotHeight * 0.84 / ink.height)
-                            : blockWidth * 0.68 / em
+                            ? min(blockWidth * 0.52 / em, slotHeight * 0.94 / ink.height)
+                            : blockWidth * 0.52 / em
                         var x = (width + em * size) / 2.0
                         var xs: [CGFloat] = []
                         for cu in glyphs.utf16 {
@@ -772,62 +866,38 @@ private enum MushafLayoutBuilder {
     }
 }
 
-private final class MushafCanvasUIView: UIView {
-    var layout: PreparedMushafLayout? { didSet { placed = nil; setNeedsDisplay() } }
-    var inkColor: UIColor = .label { didSet { setNeedsDisplay() } }
-    var accentColor: UIColor = .systemYellow { didSet { setNeedsDisplay() } }
-    var highlightSurah: Int? { didSet { setNeedsDisplay() } }
-    var highlightAyah: Int? { didSet { setNeedsDisplay() } }
-    var isDarkPage: Bool = false { didSet { setNeedsDisplay() } }
-    var onTap: (() -> Void)?
-    var onAyahLongPress: ((Int, Int) -> Void)?
+private final class MushafPlacementBox {
+    var layoutId: ObjectIdentifier?
+    var lastSize: CGSize = .zero
+    var placed: PlacedMushafPage?
 
-    private var placed: PlacedMushafPage?
-    private var lastBounds: CGSize = .zero
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        backgroundColor = .clear
-        isOpaque = false
-        contentMode = .redraw
-
-        let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap))
-        addGestureRecognizer(tap)
-
-        let lp = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
-        lp.minimumPressDuration = 0.32
-        addGestureRecognizer(lp)
-    }
-
-    required init?(coder: NSCoder) { fatalError() }
-
-    @objc private func handleTap() {
-        onTap?()
-    }
-
-    @objc private func handleLongPress(_ gr: UILongPressGestureRecognizer) {
-        guard gr.state == .began, let placed else { return }
-        let pt = gr.location(in: self)
-        if let hit = placed.words.first(where: {
-            pt.x >= $0.hitLeft && pt.x <= $0.hitRight && pt.y >= $0.top && pt.y <= $0.bottom
-        }) {
-            let surah = hit.word.surahNumber ?? layout?.page.ayahs.first(where: { $0.numberInSurah == hit.word.ayahNumber })?.surahNumber
-            if let surah, let ayah = hit.word.ayahNumber {
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                onAyahLongPress?(surah, ayah)
-            }
+    func resolve(layout: PreparedMushafLayout, size: CGSize) -> PlacedMushafPage? {
+        let id = ObjectIdentifier(layout)
+        if layoutId == id, lastSize == size, let placed {
+            return placed
         }
+        let margin: CGFloat = layout.edition == .shamarly
+            ? max(16, size.width * 0.055)
+            : max(8, size.width * 0.045)
+        let computed = MushafLayoutBuilder.place(layout: layout, width: size.width, height: size.height, sideMargin: margin)
+        layoutId = id
+        lastSize = size
+        placed = computed
+        return computed
     }
+}
 
-    override func draw(_ rect: CGRect) {
-        guard let ctx = UIGraphicsGetCurrentContext(), let layout else { return }
-        if placed == nil || lastBounds != bounds.size {
-            let margin: CGFloat = layout.edition == .shamarly ? 16 : 8
-            placed = MushafLayoutBuilder.place(layout: layout, width: bounds.width, height: bounds.height, sideMargin: margin)
-            lastBounds = bounds.size
-        }
-        guard let placed else { return }
-
+private enum MushafCanvasRenderer {
+    static func draw(
+        ctx: CGContext,
+        layout: PreparedMushafLayout,
+        placed: PlacedMushafPage,
+        inkColor: UIColor,
+        accentColor: UIColor,
+        highlightSurah: Int?,
+        highlightAyah: Int?,
+        isDarkPage: Bool
+    ) {
         // 1. Shamarly title frames
         for frame in placed.frames {
             ctx.saveGState()
@@ -949,7 +1019,7 @@ private final class MushafCanvasUIView: UIView {
         }
     }
 
-    private func drawQcfGlyphs(
+    private static func drawQcfGlyphs(
         ctx: CGContext,
         text: String,
         ctFont: CTFont,
@@ -959,26 +1029,27 @@ private final class MushafCanvasUIView: UIView {
     ) {
         let units = Array(text.utf16)
         guard units.count == xs.count else { return }
-        ctx.saveGState()
-        ctx.setFillColor(color.cgColor)
-        ctx.setTextDrawingMode(.fill)
+        // Draw each glyph slot as a single-unit CTLine so CoreText renders COLR/CPAL color layers
+        // properly while preventing AAT contextual shaping across adjacent words.
+        let attrs: [NSAttributedString.Key: Any] = [
+            NSAttributedString.Key(kCTFontAttributeName as String): ctFont,
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): color.cgColor
+        ]
 
         for i in units.indices {
-            var cu = units[i]
-            var glyph: CGGlyph = 0
-            guard CTFontGetGlyphsForCharacters(ctFont, &cu, &glyph, 1) else { continue }
+            let ch = String(utf16CodeUnits: [units[i]], count: 1)
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: ch, attributes: attrs))
             ctx.saveGState()
             ctx.translateBy(x: xs[i], y: baselineY)
             ctx.scaleBy(x: 1.0, y: -1.0)
             ctx.textMatrix = .identity
-            var origin = CGPoint.zero
-            CTFontDrawGlyphs(ctFont, &glyph, &origin, 1, ctx)
+            ctx.textPosition = .zero
+            CTLineDraw(line, ctx)
             ctx.restoreGState()
         }
-        ctx.restoreGState()
     }
 
-    private func drawShapedText(
+    private static func drawShapedText(
         ctx: CGContext,
         text: String,
         ctFont: CTFont,
@@ -1014,7 +1085,56 @@ private final class MushafCanvasUIView: UIView {
     }
 }
 
-private struct MushafPageCanvasRepresentable: UIViewRepresentable {
+private final class MushafTouchOverlayUIView: UIView {
+    var onTap: (() -> Void)?
+    var onLongPress: ((CGPoint) -> Void)?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isOpaque = false
+
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap))
+        tap.cancelsTouchesInView = false
+        addGestureRecognizer(tap)
+
+        let lp = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
+        lp.minimumPressDuration = 0.32
+        lp.cancelsTouchesInView = false
+        addGestureRecognizer(lp)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    @objc private func handleTap() {
+        onTap?()
+    }
+
+    @objc private func handleLongPress(_ gr: UILongPressGestureRecognizer) {
+        guard gr.state == .began else { return }
+        onLongPress?(gr.location(in: self))
+    }
+}
+
+private struct MushafTouchOverlay: UIViewRepresentable {
+    let onTap: () -> Void
+    let onLongPress: (CGPoint) -> Void
+
+    func makeUIView(context: Context) -> MushafTouchOverlayUIView {
+        let view = MushafTouchOverlayUIView()
+        view.onTap = onTap
+        view.onLongPress = onLongPress
+        return view
+    }
+
+    func updateUIView(_ uiView: MushafTouchOverlayUIView, context: Context) {
+        uiView.onTap = onTap
+        uiView.onLongPress = onLongPress
+    }
+}
+
+private struct MushafPageCanvasView: View {
+    @Environment(\.mushafCurlActive) private var isCurlActive
     let layout: PreparedMushafLayout
     let inkColor: Color
     let accentColor: Color
@@ -1024,25 +1144,59 @@ private struct MushafPageCanvasRepresentable: UIViewRepresentable {
     let onTap: () -> Void
     let onAyahLongPress: (Int, Int) -> Void
 
-    func makeUIView(context: Context) -> MushafCanvasUIView {
-        let view = MushafCanvasUIView()
-        updateUIView(view, context: context)
-        return view
+    @State private var placementBox = MushafPlacementBox()
+
+    var body: some View {
+        let uiInk = UIColor(inkColor)
+        let uiAccent = UIColor(accentColor)
+
+        Canvas(opaque: false, rendersAsynchronously: false) { context, size in
+            guard size.width > 1, size.height > 1,
+                  let placed = placementBox.resolve(layout: layout, size: size) else { return }
+            context.withCGContext { cgCtx in
+                MushafCanvasRenderer.draw(
+                    ctx: cgCtx,
+                    layout: layout,
+                    placed: placed,
+                    inkColor: uiInk,
+                    accentColor: uiAccent,
+                    highlightSurah: highlightSurah,
+                    highlightAyah: highlightAyah,
+                    isDarkPage: isDarkPage
+                )
+            }
+        }
+        .overlay {
+            // Omit UIViewRepresentable during Metal page curl so SwiftUI's layerEffect rasterizes purely in Metal.
+            if !isCurlActive {
+                MushafTouchOverlay(
+                    onTap: onTap,
+                    onLongPress: { pt in
+                        handleLongPress(at: pt)
+                    }
+                )
+            }
+        }
     }
 
-    func updateUIView(_ uiView: MushafCanvasUIView, context: Context) {
-        if uiView.layout?.page.pageNumber != layout.page.pageNumber
-            || uiView.layout?.edition != layout.edition
-            || uiView.layout?.page.lines.count != layout.page.lines.count {
-            uiView.layout = layout
+    private func handleLongPress(at pt: CGPoint) {
+        guard let placed = placementBox.placed else { return }
+        guard let hit = placed.words.first(where: {
+            pt.x >= $0.hitLeft && pt.x <= $0.hitRight && pt.y >= $0.top && pt.y <= $0.bottom
+        }) else { return }
+
+        let lineSurah = layout.lines.first(where: { $0.lineNumber == hit.lineNumber })?.surahNumber
+        let precedingSurah = layout.lines
+            .filter { $0.lineType == .surahName && $0.lineNumber <= hit.lineNumber }
+            .max(by: { $0.lineNumber < $1.lineNumber })?.surahNumber
+        let surah = hit.word.surahNumber
+            ?? lineSurah
+            ?? precedingSurah
+            ?? layout.page.ayahs.first(where: { $0.numberInSurah == hit.word.ayahNumber })?.surahNumber
+        if let surah, let ayah = hit.word.ayahNumber {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            onAyahLongPress(surah, ayah)
         }
-        uiView.inkColor = UIColor(inkColor)
-        uiView.accentColor = UIColor(accentColor)
-        uiView.highlightSurah = highlightSurah
-        uiView.highlightAyah = highlightAyah
-        uiView.isDarkPage = isDarkPage
-        uiView.onTap = onTap
-        uiView.onAyahLongPress = onAyahLongPress
     }
 }
 
@@ -1065,9 +1219,13 @@ struct MushafPageView: View {
     @State private var prepared: PreparedMushafLayout?
 
     var body: some View {
+        let _ = quranStore.v1FontsGeneration
+        let _ = quranStore.tajweedFontsGeneration
+        let resolvedLayout = prepared ?? MushafLayoutCache.shared.get(pageNumber: pageNumber, edition: edition)
+        let activePage = loadedPage ?? resolvedLayout?.page ?? quranStore.cachedMushafPage(pageNumber: pageNumber, edition: edition)
         let isRightPage = pageNumber % 2 != 0
-        let surahTitle = loadedPage?.surahName ?? quranStore.surahs.first(where: { $0.number == QuranTables.surahForPage(pageNumber, edition: edition) })?.name ?? ""
-        let juzNum = loadedPage?.juzNumber ?? QuranTables.juzForPage(pageNumber, edition: edition)
+        let surahTitle = activePage?.surahName ?? quranStore.surahs.first(where: { $0.number == QuranTables.surahForPage(pageNumber, edition: edition) })?.name ?? ""
+        let juzNum = activePage?.juzNumber ?? QuranTables.juzForPage(pageNumber, edition: edition)
 
         ZStack(alignment: isRightPage ? .topTrailing : .topLeading) {
             paperColor
@@ -1086,9 +1244,9 @@ struct MushafPageView: View {
                 )
 
                 Group {
-                    if let prepared {
-                        MushafPageCanvasRepresentable(
-                            layout: prepared,
+                    if let resolvedLayout {
+                        MushafPageCanvasView(
+                            layout: resolvedLayout,
                             inkColor: inkColor,
                             accentColor: accentColor,
                             highlightSurah: highlightSurah,
@@ -1112,8 +1270,13 @@ struct MushafPageView: View {
             .padding(.bottom, 4)
         }
         .environment(\.layoutDirection, .rightToLeft)
-        .task(id: "\(edition.rawValue)-\(pageNumber)-\(quranStore.hasPageFonts)-\(quranStore.tajweedFontsGeneration)") {
-            if let cached = quranStore.mushafPage(pageNumber: pageNumber, edition: edition) {
+        .task(id: "\(edition.rawValue)-\(pageNumber)-\(quranStore.v1FontsGeneration)-\(quranStore.tajweedFontsGeneration)") {
+            if let hit = MushafLayoutCache.shared.get(pageNumber: pageNumber, edition: edition) {
+                loadedPage = hit.page
+                prepared = hit
+                return
+            }
+            if let cached = quranStore.cachedMushafPage(pageNumber: pageNumber, edition: edition) {
                 loadedPage = cached
                 prepared = MushafLayoutBuilder.prepare(page: cached, edition: edition, store: quranStore)
             } else if let fetched = await quranStore.loadMushafPageAsync(pageNumber: pageNumber, edition: edition) {
@@ -1329,18 +1492,21 @@ final class PageFontAyahUIView: UIView {
                 let ctFont = word.face.isColorFont
                     ? word.face.font(size: textPx, inkArgb: inkArgb, isDark: isDarkPaper)
                     : word.face.font(size: textPx)
+                let attrs: [NSAttributedString.Key: Any] = [
+                    NSAttributedString.Key(kCTFontAttributeName as String): ctFont,
+                    NSAttributedString.Key(kCTForegroundColorAttributeName as String): inkColor.cgColor
+                ]
                 var x = right
                 for cu in word.glyphs.utf16 {
                     x -= word.face.advance(codeUnit: cu) * textPx
-                    var unit = cu
-                    var glyph: CGGlyph = 0
-                    guard CTFontGetGlyphsForCharacters(ctFont, &unit, &glyph, 1) else { continue }
+                    let ch = String(utf16CodeUnits: [cu], count: 1)
+                    let line = CTLineCreateWithAttributedString(NSAttributedString(string: ch, attributes: attrs))
                     ctx.saveGState()
                     ctx.translateBy(x: x, y: baseline)
                     ctx.scaleBy(x: 1.0, y: -1.0)
                     ctx.textMatrix = .identity
-                    var origin = CGPoint.zero
-                    CTFontDrawGlyphs(ctFont, &glyph, &origin, 1, ctx)
+                    ctx.textPosition = .zero
+                    CTLineDraw(line, ctx)
                     ctx.restoreGState()
                 }
                 right -= word.emWidth * textPx

@@ -4,6 +4,7 @@ import SirajCore
 struct QuranReaderView: View {
     @Environment(\.sirajTheme) private var theme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
     let appState: AppState
     let quranStore: QuranStore
@@ -26,6 +27,9 @@ struct QuranReaderView: View {
     @State private var surahAyahs: [Ayah] = []
     @State private var bookmarkBounce: CGFloat = 1.0
     @State private var toastMessage: String?
+    @State private var turnController = MushafTurnController()
+    @State private var autoScroll = PageAutoScrollController()
+    @State private var isLandscapeDoubleActive = false
 
     init(appState: AppState, quranStore: QuranStore, initialDestination: ReaderDestination) {
         self.appState = appState
@@ -78,7 +82,7 @@ struct QuranReaderView: View {
     }
 
     private var pageOpeningAyah: (surah: Int, ayah: Int)? {
-        if let p = quranStore.mushafPage(pageNumber: currentPage, edition: edition),
+        if let p = quranStore.cachedMushafPage(pageNumber: currentPage, edition: edition),
            let open = p.openingAyah {
             return open
         }
@@ -89,8 +93,23 @@ struct QuranReaderView: View {
     }
 
     private var isCurrentPageBookmarked: Bool {
+        if quranStore.isPageBookmarked(currentPage, edition: edition) {
+            return true
+        }
         guard let open = pageOpeningAyah else { return false }
         return quranStore.isBookmarked(surah: open.surah, ayah: open.ayah)
+    }
+
+    private var autoScrollHeld: Bool {
+        scenePhase != .active
+            || showNavigator
+            || showSettingsSheet
+            || showAudioOptions
+            || showReciterPicker
+            || showTajweedKey
+            || ayahForActions != nil
+            || ayahForTafsir != nil
+            || ayahForNote != nil
     }
 
     var body: some View {
@@ -100,13 +119,22 @@ struct QuranReaderView: View {
             ?? theme.t("quran_surah_label", theme.digits(String(currentSurahNumber)))
 
         GeometryReader { geo in
-            let isLandscapeDouble = geo.size.width > geo.size.height
+            let isLandscape = geo.size.width > geo.size.height
+            let isLandscapeDouble = isLandscape
                 && geo.size.width >= 680
                 && appState.settings.quranLandscapeLayout == "Double"
             let tajweedFontsOpen = isPageView && edition.usesTajweedFonts
             let needsTajweedFonts = tajweedFontsOpen && !quranStore.hasTajweedFonts
             let tajweedOpen = tajweedFontsOpen && edition.isTajweed && quranStore.hasTajweedFonts
             let barsVisible = !isImmersive || needsTajweedFonts
+            let autoScrollEligible = isPageView
+                && !needsTajweedFonts
+                && appState.settings.isPageAutoScrollEnabled
+                && appState.settings.quranScrollDirection != "Vertical"
+            let dockBg: Color = isMushafBlack
+                ? Color(hex: 0xFF141418).opacity(0.88)
+                : (isReaderDark ? colors.paper.opacity(0.76) : Color.white.opacity(0.72))
+            let dockBorder = colors.ink.opacity(isReaderDark ? 0.14 : 0.11)
 
             ZStack {
                 colors.paper.ignoresSafeArea()
@@ -126,10 +154,9 @@ struct QuranReaderView: View {
                     } else {
                         pageReaderContent(
                             colors: colors,
+                            isLandscape: isLandscape,
                             isLandscapeDouble: isLandscapeDouble,
-                            viewportHeight: geo.size.height,
-                            topInset: barsVisible ? 66 : 8,
-                            bottomInset: barsVisible ? (tajweedOpen ? 126 : 76) : 8
+                            viewportSize: geo.size
                         )
                     }
                 } else {
@@ -146,8 +173,6 @@ struct QuranReaderView: View {
                         )
                         Spacer()
                         if tajweedOpen {
-                            let dockBg: Color = isMushafBlack ? Color(hex: 0xFF141418) : (isReaderDark ? colors.paper.opacity(0.95) : Color.white.opacity(0.94))
-                            let dockBorder = colors.ink.opacity(isReaderDark ? 0.14 : 0.11)
                             TajweedKeyDock(
                                 isDarkPage: isReaderDark,
                                 barBackground: dockBg,
@@ -159,9 +184,43 @@ struct QuranReaderView: View {
                             .padding(.horizontal, 12)
                             .padding(.bottom, 6)
                         }
+                        if autoScrollEligible {
+                            AutoScrollDock(
+                                controller: autoScroll,
+                                barBackground: dockBg,
+                                borderColor: dockBorder,
+                                inkColor: colors.ink,
+                                isDarkPage: isReaderDark,
+                                isPillBar: appState.settings.navBarStyle == .compact,
+                                onToggle: {
+                                    if theme.settings.isHapticEnabled {
+                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    }
+                                    autoScroll.toggle()
+                                },
+                                onPaceChange: { nextSeconds in
+                                    autoScroll.setPace(nextSeconds)
+                                    appState.updateSettings { $0.autoScrollSeconds = nextSeconds }
+                                }
+                            )
+                            .padding(.horizontal, 12)
+                            .padding(.bottom, 6)
+                        }
                         readerBottomBar(surahTitle: surahTitle, colors: colors)
                     }
                     .transition(.opacity)
+                } else if autoScrollEligible && autoScroll.running {
+                    VStack {
+                        Spacer()
+                        AutoScrollLine(
+                            progress: autoScroll.progress,
+                            isVisible: true,
+                            color: accentColor
+                        )
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 6)
+                    }
+                    .allowsHitTesting(false)
                 }
 
                 if let toastMessage {
@@ -179,26 +238,82 @@ struct QuranReaderView: View {
                 }
             }
             .preferredColorScheme(isReaderDark ? .dark : .light)
+            .onChange(of: isLandscapeDouble, initial: true) { _, doubleMode in
+                isLandscapeDoubleActive = doubleMode
+                autoScroll.pagesPerTurn = doubleMode ? 2 : 1
+            }
+        }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            autoScroll.stop()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            UIApplication.shared.isIdleTimerDisabled = (phase == .active)
+            syncAutoScrollHold()
+        }
+        .onChange(of: autoScrollHeld) { _, _ in
+            syncAutoScrollHold()
+        }
+        .onChange(of: appState.settings.autoScrollSeconds, initial: true) { _, sec in
+            autoScroll.setPace(sec)
+        }
+        .onChange(of: appState.settings.isPageAutoScrollEnabled) { _, enabled in
+            if !enabled { autoScroll.stop() }
+        }
+        .onChange(of: appState.settings.isQuranPageView) { _, pageMode in
+            if !pageMode { autoScroll.stop() }
+        }
+        .onChange(of: appState.settings.quranScrollDirection) { _, dir in
+            if dir == "Vertical" { autoScroll.stop() }
         }
         .onChange(of: currentPage) { _, newPage in
             let clamped = min(edition.totalPages, max(1, newPage))
             let sNum = QuranTables.surahForPage(clamped, edition: edition)
             currentSurahNumber = sNum
-            let openAyah = quranStore.mushafPage(pageNumber: clamped, edition: edition)?.openingAyah
-            quranStore.saveReadingPosition(
-                surah: openAyah?.surah ?? sNum,
-                ayah: openAyah?.ayah ?? 1,
-                page: clamped,
-                edition: edition
-            )
+            autoScroll.resetPageProgress()
+            if let openAyah = quranStore.cachedMushafPage(pageNumber: clamped, edition: edition)?.openingAyah {
+                quranStore.saveReadingPosition(
+                    surah: openAyah.surah,
+                    ayah: openAyah.ayah,
+                    page: clamped,
+                    edition: edition
+                )
+            } else {
+                let ed = edition
+                quranStore.saveReadingPosition(surah: sNum, ayah: 1, page: clamped, edition: ed)
+                Task {
+                    if let loaded = await quranStore.loadMushafPageAsync(pageNumber: clamped, edition: ed),
+                       let open = loaded.openingAyah,
+                       currentPage == clamped {
+                        quranStore.saveReadingPosition(surah: open.surah, ayah: open.ayah, page: clamped, edition: ed)
+                    }
+                }
+            }
             prefetchNeighbors(around: clamped)
         }
         .onChange(of: appState.settings.mushafEdition) { _, _ in
             let target = quranStore.pageForAyah(surah: currentSurahNumber, ayah: selectedAyahNumber ?? 1, edition: edition)
             currentPage = min(edition.totalPages, max(1, target))
+            prefetchNeighbors(around: currentPage)
             Task { await reloadSurahAyahs() }
         }
         .task {
+            autoScroll.onAdvancePage = {
+                let total = edition.totalPages
+                if isLandscapeDoubleActive {
+                    let spreadCount = (total + 1) / 2
+                    let currentSpread = max(1, (currentPage + 1) / 2)
+                    guard currentSpread < spreadCount else { return false }
+                    turnController.step(delta: 1)
+                    return true
+                }
+                guard currentPage < total else { return false }
+                turnController.step(delta: 1)
+                return true
+            }
             prefetchNeighbors(around: currentPage)
             await reloadSurahAyahs()
             let sNum = currentSurah?.number ?? currentSurahNumber
@@ -211,9 +326,14 @@ struct QuranReaderView: View {
             appState.audioStore.onReaderAyahChanged = { surah, ayah in
                 currentSurahNumber = surah
                 selectedAyahNumber = ayah
-                let targetP = quranStore.pageForAyah(surah: surah, ayah: ayah, edition: edition)
+                if autoScroll.running { return }
+                let targetP = min(edition.totalPages, max(1, quranStore.pageForAyah(surah: surah, ayah: ayah, edition: edition)))
                 if targetP != currentPage {
-                    currentPage = min(edition.totalPages, max(1, targetP))
+                    if isPageView && appState.settings.quranScrollDirection != "Vertical" && !isLandscapeDoubleActive && abs(targetP - currentPage) == 1 {
+                        turnController.step(delta: targetP - currentPage)
+                    } else {
+                        currentPage = targetP
+                    }
                 }
             }
         }
@@ -244,6 +364,7 @@ struct QuranReaderView: View {
             let sName = quranStore.surahs.first(where: { $0.number == ayah.surahNumber })
                 .map { SurahNames.forLanguage($0, language: theme.language) } ?? surahTitle
             AyahActionsSheet(
+                quranStore: quranStore,
                 ayah: ayah,
                 surahName: sName,
                 pageNumber: ayah.scriptPage ?? quranStore.pageForAyah(surah: ayah.surahNumber, ayah: ayah.numberInSurah, edition: edition),
@@ -341,10 +462,9 @@ struct QuranReaderView: View {
     @ViewBuilder
     private func pageReaderContent(
         colors: (paper: Color, ink: Color),
+        isLandscape: Bool,
         isLandscapeDouble: Bool,
-        viewportHeight: CGFloat,
-        topInset: CGFloat,
-        bottomInset: CGFloat
+        viewportSize: CGSize
     ) -> some View {
         let total = edition.totalPages
         if isLandscapeDouble {
@@ -353,69 +473,98 @@ struct QuranReaderView: View {
                 get: { max(1, (currentPage + 1) / 2) },
                 set: { newSpread in currentPage = min(total, max(1, newSpread * 2 - 1)) }
             )
-            TabView(selection: spreadBinding) {
-                ForEach(1...spreadCount, id: \.self) { spread in
-                    let rightPage = spread * 2 - 1
-                    let leftPage = spread * 2
-                    HStack(spacing: 4) {
-                        if leftPage <= total {
-                            mushafPageItem(pageNumber: leftPage, colors: colors)
-                        } else {
-                            colors.paper
-                        }
-                        Divider().background(accentColor.opacity(0.25))
-                        mushafPageItem(pageNumber: rightPage, colors: colors)
-                    }
-                    .padding(.top, topInset)
-                    .padding(.bottom, bottomInset)
-                    .tag(spread)
+            MushafCurlPager(
+                currentIndex: spreadBinding,
+                totalCount: spreadCount,
+                isSpread: true,
+                curlEnabled: appState.settings.isPageTurnEnabled,
+                motionEnabled: theme.motionEnabled,
+                paperColor: colors.paper,
+                controller: turnController,
+                onDragChanged: { dragging in
+                    autoScroll.userDragging = dragging
+                    autoScroll.syncRunningState()
                 }
+            ) { spread in
+                let rightPage = spread * 2 - 1
+                let leftPage = spread * 2
+                HStack(spacing: 0) {
+                    if leftPage <= total {
+                        mushafPageItem(pageNumber: leftPage, colors: colors)
+                    } else {
+                        colors.paper
+                    }
+                    LinearGradient(
+                        colors: [
+                            colors.ink.opacity(isReaderDark ? 0.16 : 0.10),
+                            colors.ink.opacity(0.02),
+                            colors.ink.opacity(isReaderDark ? 0.16 : 0.10)
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: 8)
+                    mushafPageItem(pageNumber: rightPage, colors: colors)
+                }
+                .environment(\.layoutDirection, .leftToRight)
+                .padding(.vertical, 4)
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .environment(\.layoutDirection, .rightToLeft)
         } else if appState.settings.quranScrollDirection == "Vertical" {
+            let pageH = isLandscape
+                ? max(viewportSize.height * 1.48, viewportSize.width * 1.24)
+                : max(580, viewportSize.height - 20)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 12) {
                         ForEach(1...total, id: \.self) { pageNum in
                             mushafPageItem(pageNumber: pageNum, colors: colors)
-                                .frame(height: max(560, viewportHeight - topInset - bottomInset - 30))
+                                .frame(height: pageH)
                                 .id(pageNum)
                                 .onAppear {
                                     currentPage = pageNum
                                 }
                         }
                     }
-                    .padding(.top, topInset)
-                    .padding(.bottom, bottomInset)
+                    .padding(.top, 8)
+                    .padding(.bottom, 92)
                 }
                 .onAppear {
                     proxy.scrollTo(currentPage, anchor: .top)
                 }
             }
         } else {
-            TabView(selection: $currentPage) {
-                ForEach(1...total, id: \.self) { pageNum in
+            MushafCurlPager(
+                currentIndex: $currentPage,
+                totalCount: total,
+                isSpread: false,
+                curlEnabled: appState.settings.isPageTurnEnabled,
+                motionEnabled: theme.motionEnabled,
+                paperColor: colors.paper,
+                controller: turnController,
+                onDragChanged: { dragging in
+                    autoScroll.userDragging = dragging
+                    autoScroll.syncRunningState()
+                }
+            ) { pageNum in
+                if isLandscape {
+                    let tallHeight = max(viewportSize.height * 1.55, viewportSize.width * 1.32)
+                    ScrollView(.vertical, showsIndicators: false) {
+                        mushafPageItem(pageNumber: pageNum, colors: colors)
+                            .frame(width: viewportSize.width, height: tallHeight)
+                            .padding(.top, 56)
+                            .padding(.bottom, 84)
+                    }
+                } else {
                     mushafPageItem(pageNumber: pageNum, colors: colors)
-                        .padding(.top, topInset)
-                        .padding(.bottom, bottomInset)
-                        .tag(pageNum)
+                        .padding(.top, 4)
+                        .padding(.bottom, 6)
                 }
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .environment(\.layoutDirection, .rightToLeft)
         }
     }
 
     private func mushafPageItem(pageNumber: Int, colors: (paper: Color, ink: Color)) -> some View {
-        let isBm: Bool = {
-            if let page = quranStore.mushafPage(pageNumber: pageNumber, edition: edition) {
-                return quranStore.bookmarks.contains { bm in
-                    page.ayahs.contains { $0.surahNumber == bm.surahNumber && $0.numberInSurah == bm.ayahNumber }
-                }
-            }
-            return false
-        }()
+        let isBm = quranStore.isPageBookmarked(pageNumber, edition: edition)
 
         return MushafPageView(
             pageNumber: pageNumber,
@@ -540,6 +689,7 @@ struct QuranReaderView: View {
                 AyahQuoteView(
                     ayah: ayah,
                     edition: edition,
+                    quranStore: quranStore,
                     fontSize: baseSize * scale,
                     color: colors.ink,
                     alignment: .trailing
@@ -636,12 +786,13 @@ struct QuranReaderView: View {
         colors: (paper: Color, ink: Color)
     ) -> some View {
         let islandBg: Color = {
-            if isMushafBlack { return Color(hex: 0xFF141418) }
-            if isReaderDark { return colors.paper.opacity(0.92) }
-            return Color.white.opacity(0.88)
+            if isMushafBlack { return Color(hex: 0xFF141418).opacity(0.84) }
+            if isReaderDark { return colors.paper.opacity(0.74) }
+            return Color.white.opacity(0.68)
         }()
         let border = colors.ink.opacity(isReaderDark ? 0.14 : 0.11)
         let corner: CGFloat = appState.settings.navBarStyle == .compact ? 24 : 16
+        let islandShape = RoundedRectangle(cornerRadius: corner, style: .continuous)
         let juzNum = QuranTables.juzForPage(currentPage, edition: edition)
 
         return HStack(spacing: 8) {
@@ -650,8 +801,13 @@ struct QuranReaderView: View {
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(colors.ink)
                     .frame(width: 48, height: 48)
-                    .background(islandBg, in: RoundedRectangle(cornerRadius: corner, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(border, lineWidth: 1))
+                    .background {
+                        ZStack {
+                            islandShape.fill(.ultraThinMaterial)
+                            islandShape.fill(islandBg)
+                        }
+                    }
+                    .overlay(islandShape.strokeBorder(border, lineWidth: 0.75))
             }
             .buttonStyle(.plain)
 
@@ -686,8 +842,13 @@ struct QuranReaderView: View {
                 }
                 .padding(.horizontal, 10)
                 .frame(height: 48)
-                .background(islandBg, in: RoundedRectangle(cornerRadius: corner, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(border, lineWidth: 1))
+                .background {
+                    ZStack {
+                        islandShape.fill(.ultraThinMaterial)
+                        islandShape.fill(islandBg)
+                    }
+                }
+                .overlay(islandShape.strokeBorder(border, lineWidth: 0.75))
             }
             .buttonStyle(.plain)
 
@@ -725,17 +886,25 @@ struct QuranReaderView: View {
                 .buttonStyle(.plain)
             }
             .padding(.horizontal, 2)
-            .background(islandBg, in: RoundedRectangle(cornerRadius: corner, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(border, lineWidth: 1))
+            .background {
+                ZStack {
+                    islandShape.fill(.ultraThinMaterial)
+                    islandShape.fill(islandBg)
+                }
+            }
+            .overlay(islandShape.strokeBorder(border, lineWidth: 0.75))
         }
         .padding(.horizontal, 12)
         .padding(.top, 6)
-        .shadow(color: Color.black.opacity(isReaderDark ? 0 : 0.08), radius: 6, y: 2)
+        .shadow(color: Color.black.opacity(isReaderDark ? 0.16 : 0.08), radius: 10, y: 3)
     }
 
     private func readerBottomBar(surahTitle: String, colors: (paper: Color, ink: Color)) -> some View {
-        let barBg: Color = isMushafBlack ? Color(hex: 0xFF141418) : (isReaderDark ? colors.paper.opacity(0.95) : Color.white.opacity(0.94))
+        let barBg: Color = isMushafBlack
+            ? Color(hex: 0xFF141418).opacity(0.86)
+            : (isReaderDark ? colors.paper.opacity(0.76) : Color.white.opacity(0.72))
         let border = colors.ink.opacity(isReaderDark ? 0.14 : 0.11)
+        let barShape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         let reciter = Reciter.byId(appState.settings.selectedReciterId)
         let audio = appState.audioStore
         let activeAyah = audio.readerActive ? audio.readerAyah : (selectedAyahNumber ?? pageOpeningAyah?.ayah ?? 1)
@@ -873,11 +1042,21 @@ struct QuranReaderView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
-        .background(barBg, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(border, lineWidth: 1))
-        .shadow(color: Color.black.opacity(isReaderDark ? 0 : 0.10), radius: 10, y: 3)
+        .background {
+            ZStack {
+                barShape.fill(.ultraThinMaterial)
+                barShape.fill(barBg)
+            }
+        }
+        .overlay(barShape.strokeBorder(border, lineWidth: 0.75))
+        .shadow(color: Color.black.opacity(isReaderDark ? 0.18 : 0.10), radius: 12, y: 4)
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
+    }
+
+    private func syncAutoScrollHold() {
+        autoScroll.held = autoScrollHeld
+        autoScroll.syncRunningState()
     }
 
     private func startOrToggleAudio(surahTitle: String, forceRestart: Bool) {
@@ -890,7 +1069,7 @@ struct QuranReaderView: View {
         let targetSurah = selectedAyahNumber != nil ? currentSurahNumber : open.surah
         let targetAyah = selectedAyahNumber ?? open.ayah
         let surahObj = quranStore.surahs.first { $0.number == targetSurah }
-        let lastOnPage = quranStore.mushafPage(pageNumber: currentPage, edition: edition)?.ayahs
+        let lastOnPage = quranStore.cachedMushafPage(pageNumber: currentPage, edition: edition)?.ayahs
             .filter { $0.surahNumber == targetSurah }
             .map(\.numberInSurah).max()
         audio.playReaderAyah(
@@ -951,10 +1130,13 @@ struct QuranReaderView: View {
         let total = edition.totalPages
         let ed = edition
         Task {
-            for offset in [-1, 1, -2, 2] {
+            for offset in [0, 1, -1, 2, -2] {
                 let p = page + offset
                 if p >= 1 && p <= total {
-                    _ = await quranStore.loadMushafPageAsync(pageNumber: p, edition: ed)
+                    if let loaded = await quranStore.loadMushafPageAsync(pageNumber: p, edition: ed),
+                       MushafLayoutCache.shared.get(pageNumber: p, edition: ed) == nil {
+                        _ = MushafLayoutBuilder.prepare(page: loaded, edition: ed, store: quranStore)
+                    }
                 }
             }
         }

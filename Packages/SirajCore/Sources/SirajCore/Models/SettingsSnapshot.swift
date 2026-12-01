@@ -131,6 +131,9 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
     public var tafsirFontScale: Double
     public var isLastBookmarkOnDashboard: Bool
     public var quranAutoScroll: Bool
+    public var isPageTurnEnabled: Bool
+    public var isPageAutoScrollEnabled: Bool
+    public var autoScrollSeconds: Int
     public var quranHighlightMode: String
     public var isPlayerProgressBarEnabled: Bool
     public var selectedReciterId: String
@@ -205,6 +208,9 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
         tafsirFontScale: Double = 1.0,
         isLastBookmarkOnDashboard: Bool = true,
         quranAutoScroll: Bool = true,
+        isPageTurnEnabled: Bool = true,
+        isPageAutoScrollEnabled: Bool = false,
+        autoScrollSeconds: Int = AutoScrollPace.defaultSeconds,
         quranHighlightMode: String = "ayah",
         isPlayerProgressBarEnabled: Bool = true,
         selectedReciterId: String = "ar.alafasy"
@@ -272,6 +278,9 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
         self.tafsirFontScale = min(1.6, max(0.8, tafsirFontScale))
         self.isLastBookmarkOnDashboard = isLastBookmarkOnDashboard
         self.quranAutoScroll = quranAutoScroll
+        self.isPageTurnEnabled = isPageTurnEnabled
+        self.isPageAutoScrollEnabled = isPageAutoScrollEnabled
+        self.autoScrollSeconds = AutoScrollPace.nearest(autoScrollSeconds)
         self.quranHighlightMode = quranHighlightMode
         self.isPlayerProgressBarEnabled = isPlayerProgressBarEnabled
         self.selectedReciterId = selectedReciterId
@@ -346,6 +355,9 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
             tafsirFontScale: try c.decodeIfPresent(Double.self, forKey: .tafsirFontScale) ?? def.tafsirFontScale,
             isLastBookmarkOnDashboard: try c.decodeIfPresent(Bool.self, forKey: .isLastBookmarkOnDashboard) ?? def.isLastBookmarkOnDashboard,
             quranAutoScroll: try c.decodeIfPresent(Bool.self, forKey: .quranAutoScroll) ?? def.quranAutoScroll,
+            isPageTurnEnabled: try c.decodeIfPresent(Bool.self, forKey: .isPageTurnEnabled) ?? def.isPageTurnEnabled,
+            isPageAutoScrollEnabled: try c.decodeIfPresent(Bool.self, forKey: .isPageAutoScrollEnabled) ?? def.isPageAutoScrollEnabled,
+            autoScrollSeconds: try c.decodeIfPresent(Int.self, forKey: .autoScrollSeconds) ?? def.autoScrollSeconds,
             quranHighlightMode: try c.decodeIfPresent(String.self, forKey: .quranHighlightMode) ?? def.quranHighlightMode,
             isPlayerProgressBarEnabled: try c.decodeIfPresent(Bool.self, forKey: .isPlayerProgressBarEnabled) ?? def.isPlayerProgressBarEnabled,
             selectedReciterId: try c.decodeIfPresent(String.self, forKey: .selectedReciterId) ?? def.selectedReciterId

@@ -139,21 +139,51 @@ struct OrnamentalSurahBanner: View {
 struct AyahQuoteView: View {
     let ayah: Ayah
     let edition: MushafEdition
+    var quranStore: QuranStore? = nil
     var fontSize: CGFloat = 22
     let color: Color
     var alignment: TextAlignment = .trailing
     var lineLimit: Int? = nil
 
+    @State private var pageFontModel: PageFontAyahModel?
+
     var body: some View {
-        let resolved = resolveQuote()
-        Text(resolved.text)
-            .font(.custom(resolved.fontName, size: fontSize * resolved.scale))
-            .foregroundStyle(color)
-            .multilineTextAlignment(alignment)
-            .lineSpacing(fontSize * 0.45)
-            .lineLimit(lineLimit)
-            .frame(maxWidth: .infinity, alignment: alignment == .center ? .center : .trailing)
-            .environment(\.layoutDirection, .rightToLeft)
+        let _ = quranStore?.v1FontsGeneration
+        let _ = quranStore?.tajweedFontsGeneration
+        let loadKey = "\(edition.rawValue):\(ayah.surahNumber):\(ayah.numberInSurah):\(quranStore?.v1FontsGeneration ?? 0):\(quranStore?.tajweedFontsGeneration ?? 0)"
+
+        Group {
+            if let pageFontModel, edition.usesPageFonts {
+                PageFontAyahView(
+                    ayah: pageFontModel,
+                    fontSize: fontSize * 1.12,
+                    color: color,
+                    centered: alignment == .center,
+                    maxLines: lineLimit ?? .max
+                )
+            } else {
+                let resolved = resolveQuote()
+                Text(resolved.text)
+                    .font(.custom(resolved.fontName, size: fontSize * resolved.scale))
+                    .foregroundStyle(color)
+                    .multilineTextAlignment(alignment)
+                    .lineSpacing(fontSize * 0.45)
+                    .lineLimit(lineLimit)
+                    .frame(maxWidth: .infinity, alignment: alignment == .center ? .center : .trailing)
+                    .environment(\.layoutDirection, .rightToLeft)
+            }
+        }
+        .task(id: loadKey) {
+            guard edition.usesPageFonts, let quranStore else {
+                pageFontModel = nil
+                return
+            }
+            pageFontModel = await quranStore.pageFontAyah(
+                surah: ayah.surahNumber,
+                ayah: ayah.numberInSurah,
+                edition: edition
+            )
+        }
     }
 
     private func resolveQuote() -> (text: String, fontName: String, scale: CGFloat) {
