@@ -87,6 +87,9 @@ final class QuranRadioStore {
     private var timeControlObservation: NSKeyValueObservation?
     private var failObserver: NSObjectProtocol?
     private var stallObserver: NSObjectProtocol?
+    private var interruptionObserver: NSObjectProtocol?
+    private var routeChangeObserver: NSObjectProtocol?
+    private var wasPlayingBeforeInterruption = false
     private var loadTask: Task<Void, Never>?
     private var sleepTask: Task<Void, Never>?
     private var reconnectTask: Task<Void, Never>?
@@ -104,6 +107,7 @@ final class QuranRadioStore {
                 self.updateNowPlayingInfo()
             }
         }
+        configureSessionObservers()
     }
 
     var lastStation: QuranRadioStation? {
@@ -393,6 +397,47 @@ final class QuranRadioStore {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .default, options: [])
         try? session.setActive(true)
+    }
+
+    private func configureSessionObservers() {
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            let typeRaw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            let optionsRaw = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+            Task { @MainActor [weak self] in
+                guard let self, let typeRaw, let type = AVAudioSession.InterruptionType(rawValue: typeRaw) else { return }
+                switch type {
+                case .began:
+                    self.wasPlayingBeforeInterruption = self.isPlaying || self.isBuffering
+                    if self.wasPlayingBeforeInterruption { self.pause() }
+                case .ended:
+                    let opts = AVAudioSession.InterruptionOptions(rawValue: optionsRaw)
+                    if opts.contains(.shouldResume), self.wasPlayingBeforeInterruption, let station = self.activeStation {
+                        self.playStation(station)
+                    }
+                    self.wasPlayingBeforeInterruption = false
+                @unknown default:
+                    break
+                }
+            }
+        }
+
+        routeChangeObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            let reasonRaw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+            Task { @MainActor [weak self] in
+                guard let self, let reasonRaw,
+                      let reason = AVAudioSession.RouteChangeReason(rawValue: reasonRaw),
+                      reason == .oldDeviceUnavailable else { return }
+                self.pauseForOtherAudio()
+            }
+        }
     }
 
     private func persistPrefs() {

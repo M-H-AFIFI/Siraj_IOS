@@ -250,55 +250,59 @@ struct ListenHubView: View {
         let isPlaying = audioStore.listeningIsPlaying
         let badgeKey = activeTrack != nil ? (isPlaying ? "listen_now_playing" : "listen_paused") : "listen_continue"
 
-        return Button {
-            if activeTrack != nil {
-                onOpenPlayer()
-            } else {
-                audioStore.resumeLastSession(surahs: appState.quranStore.surahs, language: theme.language)
-                onOpenPlayer()
-            }
-        } label: {
-            HStack(spacing: 14) {
-                ReciterAvatarView(reciterId: sourceId, name: artist, photoAsset: artwork, size: 54, isSelected: true, isPlaying: isPlaying)
+        return HStack(spacing: 14) {
+            Button {
+                if activeTrack != nil {
+                    onOpenPlayer()
+                } else {
+                    audioStore.resumeLastSession(surahs: appState.quranStore.surahs, language: theme.language)
+                    onOpenPlayer()
+                }
+            } label: {
+                HStack(spacing: 14) {
+                    ReciterAvatarView(reciterId: sourceId, name: artist, photoAsset: artwork, size: 54, isSelected: true, isPlaying: isPlaying)
 
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(theme.t(badgeKey))
-                        .font(theme.scaledFont(size: 11, weight: .black))
-                        .foregroundStyle(theme.primary)
-                        .textCase(.uppercase)
-                    Text(title)
-                        .font(theme.scaledFont(size: 16, weight: .black))
-                        .foregroundStyle(theme.onSurface)
-                        .lineLimit(1)
-                    Text(artist)
-                        .font(theme.scaledFont(size: 13))
-                        .foregroundStyle(theme.onSurfaceVariant)
-                        .lineLimit(1)
-                }
-                Spacer()
-                Button {
-                    if activeTrack != nil {
-                        audioStore.toggleListeningPlayPause()
-                    } else {
-                        audioStore.resumeLastSession(surahs: appState.quranStore.surahs, language: theme.language)
-                        onOpenPlayer()
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(theme.t(badgeKey))
+                            .font(theme.scaledFont(size: 11, weight: .black))
+                            .foregroundStyle(theme.primary)
+                            .textCase(.uppercase)
+                        Text(title)
+                            .font(theme.scaledFont(size: 16, weight: .black))
+                            .foregroundStyle(theme.onSurface)
+                            .lineLimit(1)
+                        Text(artist)
+                            .font(theme.scaledFont(size: 13))
+                            .foregroundStyle(theme.onSurfaceVariant)
+                            .lineLimit(1)
                     }
-                } label: {
-                    ZStack {
-                        Circle()
-                            .fill(theme.primary)
-                            .frame(width: 44, height: 44)
-                        Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundStyle(theme.onPrimary)
-                    }
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(.plain)
+                .contentShape(Rectangle())
             }
-            .padding(16)
-            .sirajCardSurface(cornerRadius: 24, isElevated: true)
+            .buttonStyle(.plain)
+
+            Button {
+                if activeTrack != nil {
+                    audioStore.toggleListeningPlayPause()
+                } else {
+                    audioStore.resumeLastSession(surahs: appState.quranStore.surahs, language: theme.language)
+                    onOpenPlayer()
+                }
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(theme.primary)
+                        .frame(width: 44, height: 44)
+                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(theme.onPrimary)
+                }
+            }
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
+        .padding(16)
+        .sirajCardSurface(cornerRadius: 24, isElevated: true)
     }
 
     private func rareFeatureCard(_ collection: RareCollection) -> some View {
@@ -311,61 +315,63 @@ struct ListenHubView: View {
             ? theme.t("listen_duration_hm", theme.digits(String(hours)), theme.digits(String(remMin)))
             : theme.t("listen_duration_m", theme.digits(String(mins)))
 
-        return NavigationLink(value: ListenRoute.rare(collection.id)) {
-            HStack(spacing: 14) {
-                ReciterAvatarView(
-                    reciterId: collection.id,
-                    name: collection.localizedName(language: theme.language),
-                    photoAsset: collection.photoAsset,
-                    size: 58,
-                    isSelected: isCurrent,
-                    isPlaying: isPlaying
-                )
+        return HStack(spacing: 14) {
+            NavigationLink(value: ListenRoute.rare(collection.id)) {
+                HStack(spacing: 14) {
+                    ReciterAvatarView(
+                        reciterId: collection.id,
+                        name: collection.localizedName(language: theme.language),
+                        photoAsset: collection.photoAsset,
+                        size: 58,
+                        isSelected: isCurrent,
+                        isPlaying: isPlaying
+                    )
 
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(theme.t("listen_rare_label"))
-                        .font(theme.scaledFont(size: 10.5, weight: .black))
-                        .foregroundStyle(theme.primary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
-                        .background(theme.primary.opacity(0.12), in: Capsule())
-
-                    Text(collection.localizedName(language: theme.language))
-                        .font(theme.scaledFont(size: 16, weight: .black))
-                        .foregroundStyle(theme.onSurface)
-                        .lineLimit(1)
-
-                    Text("\(theme.plural("listen_recordings_count", count: collection.tracks.count, theme.digits(String(collection.tracks.count)))) • \(durationText)")
-                        .font(theme.scaledFont(size: 12.5))
-                        .foregroundStyle(theme.onSurfaceVariant)
-                        .lineLimit(1)
-                }
-
-                Spacer()
-
-                Button {
-                    if isCurrent {
-                        audioStore.toggleListeningPlayPause()
-                    } else {
-                        audioStore.playRare(collection.id, surahs: appState.quranStore.surahs, language: theme.language)
-                        onOpenPlayer()
-                    }
-                } label: {
-                    ZStack {
-                        Circle()
-                            .fill(theme.primary.opacity(0.14))
-                            .frame(width: 40, height: 40)
-                        Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 16, weight: .bold))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(theme.t("listen_rare_label"))
+                            .font(theme.scaledFont(size: 10.5, weight: .black))
                             .foregroundStyle(theme.primary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2)
+                            .background(theme.primary.opacity(0.12), in: Capsule())
+
+                        Text(collection.localizedName(language: theme.language))
+                            .font(theme.scaledFont(size: 16, weight: .black))
+                            .foregroundStyle(theme.onSurface)
+                            .lineLimit(1)
+
+                        Text("\(theme.plural("listen_recordings_count", count: collection.tracks.count, theme.digits(String(collection.tracks.count)))) • \(durationText)")
+                            .font(theme.scaledFont(size: 12.5))
+                            .foregroundStyle(theme.onSurfaceVariant)
+                            .lineLimit(1)
                     }
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(.plain)
+                .contentShape(Rectangle())
             }
-            .padding(15)
-            .sirajCardSurface(cornerRadius: 24, isElevated: true)
+            .buttonStyle(.plain)
+
+            Button {
+                if isCurrent {
+                    audioStore.toggleListeningPlayPause()
+                } else {
+                    audioStore.playRare(collection.id, surahs: appState.quranStore.surahs, language: theme.language)
+                    onOpenPlayer()
+                }
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(theme.primary.opacity(0.14))
+                        .frame(width: 40, height: 40)
+                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(theme.primary)
+                }
+            }
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
+        .padding(15)
+        .sirajCardSurface(cornerRadius: 24, isElevated: true)
     }
 
     @ViewBuilder
@@ -373,23 +379,51 @@ struct ListenHubView: View {
         let isCurrent = group.versions.contains { $0.id == audioStore.currentListeningTrack?.sourceId }
         let isPlaying = isCurrent && audioStore.listeningIsPlaying
 
-        if group.versions.count > 1 {
-            Button {
-                chooserGroup = group
-            } label: {
-                reciterRowContent(group: group, isCurrent: isCurrent, isPlaying: isPlaying)
+        HStack(spacing: 12) {
+            if group.versions.count > 1 {
+                Button {
+                    chooserGroup = group
+                } label: {
+                    reciterRowLabel(group: group, isCurrent: isCurrent, isPlaying: isPlaying)
+                }
+                .buttonStyle(.plain)
+            } else {
+                let route: ListenRoute = group.primary.isCollection ? .rare(group.primary.id) : .reciter(group.primary.id)
+                NavigationLink(value: route) {
+                    reciterRowLabel(group: group, isCurrent: isCurrent, isPlaying: isPlaying)
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
-        } else {
-            let route: ListenRoute = group.primary.isCollection ? .rare(group.primary.id) : .reciter(group.primary.id)
-            NavigationLink(value: route) {
-                reciterRowContent(group: group, isCurrent: isCurrent, isPlaying: isPlaying)
+
+            if isPlaying {
+                SirajEqualizerBars(isPlaying: true)
+                    .padding(.trailing, 4)
+            } else {
+                Button {
+                    let version = group.versions.first(where: { $0.id == audioStore.currentListeningTrack?.sourceId }) ?? group.primary
+                    if version.id == audioStore.currentListeningTrack?.sourceId {
+                        audioStore.toggleListeningPlayPause()
+                    } else if version.isCollection {
+                        audioStore.playRare(version.id, surahs: appState.quranStore.surahs, language: theme.language)
+                        onOpenPlayer()
+                    } else {
+                        audioStore.playReciter(version.id, surahs: appState.quranStore.surahs, language: theme.language)
+                        onOpenPlayer()
+                    }
+                } label: {
+                    Image(systemName: "play.circle.fill")
+                        .font(.system(size: 28))
+                        .foregroundStyle(theme.primary.opacity(0.85))
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .sirajCardSurface(cornerRadius: 18)
     }
 
-    private func reciterRowContent(group: ReciterGroup, isCurrent: Bool, isPlaying: Bool) -> some View {
+    private func reciterRowLabel(group: ReciterGroup, isCurrent: Bool, isPlaying: Bool) -> some View {
         let subtitle: String = {
             if group.versions.count > 1 {
                 let styles = group.versions.compactMap { v -> String? in
@@ -436,35 +470,9 @@ struct ListenHubView: View {
                     .foregroundStyle(theme.onSurfaceVariant)
                     .lineLimit(1)
             }
-
-            Spacer()
-
-            if isPlaying {
-                SirajEqualizerBars(isPlaying: true)
-                    .padding(.trailing, 4)
-            } else {
-                Button {
-                    let version = group.versions.first(where: { $0.id == audioStore.currentListeningTrack?.sourceId }) ?? group.primary
-                    if version.id == audioStore.currentListeningTrack?.sourceId {
-                        audioStore.toggleListeningPlayPause()
-                    } else if version.isCollection {
-                        audioStore.playRare(version.id, surahs: appState.quranStore.surahs, language: theme.language)
-                        onOpenPlayer()
-                    } else {
-                        audioStore.playReciter(version.id, surahs: appState.quranStore.surahs, language: theme.language)
-                        onOpenPlayer()
-                    }
-                } label: {
-                    Image(systemName: "play.circle.fill")
-                        .font(.system(size: 28))
-                        .foregroundStyle(theme.primary.opacity(0.85))
-                }
-                .buttonStyle(.plain)
-            }
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .sirajCardSurface(cornerRadius: 18)
+        .contentShape(Rectangle())
     }
 
     private func versionChooserSheet(_ group: ReciterGroup) -> some View {

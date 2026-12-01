@@ -1008,9 +1008,15 @@ struct QuranReaderView: View {
                             Circle()
                                 .fill(accentColor)
                                 .padding(3)
-                            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(theme.onPrimary)
+                            if audio.readerIsBuffering {
+                                ProgressView()
+                                    .scaleEffect(0.72)
+                                    .tint(theme.onPrimary)
+                            } else {
+                                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                    .font(.system(size: 14, weight: .bold))
+                                    .foregroundStyle(theme.onPrimary)
+                            }
                         }
                         .frame(width: 40, height: 40)
                     }

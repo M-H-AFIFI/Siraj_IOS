@@ -39,6 +39,8 @@ final class QuranAudioStore {
     // MARK: - Reader Ayah/Surah Playback
     var readerActive = false
     var readerIsPlaying = false
+    var readerIsBuffering = false
+    var readerHasError = false
     var readerReciterId = Reciter.defaultReciter.id
     var readerSurah = 1
     var readerAyah = 1
@@ -90,8 +92,17 @@ final class QuranAudioStore {
 
     private var player: AVPlayer?
     private var timeObserver: Any?
+    private var statusObservation: NSKeyValueObservation?
+    private var timeControlObservation: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
     private var failObserver: NSObjectProtocol?
+    private var interruptionObserver: NSObjectProtocol?
+    private var routeChangeObserver: NSObjectProtocol?
+    private var pendingInitialSeekSec: Double = 0
+    private var desiredPlaybackRate: Float = 1.0
+    private var triedReaderFallback = false
+    private var wasPlayingListeningBeforeInterruption = false
+    private var wasPlayingReaderBeforeInterruption = false
     private var sleepTask: Task<Void, Never>?
     private var downloadTasks: [String: Task<Void, Never>] = [:]
     private var batchTask: Task<Void, Never>?
@@ -129,6 +140,7 @@ final class QuranAudioStore {
         scanOfflineFiles()
         scanAmbientFiles()
         configureRemoteCommands()
+        configureSessionObservers()
     }
 
     var currentListeningTrack: ListeningTrack? {
@@ -194,6 +206,9 @@ final class QuranAudioStore {
         readerSurahAyahCount = max(1, surahAyahCount)
         readerPageLastAyah = pageLastAyah
         readerRepeatDone = 0
+        readerHasError = false
+        readerIsBuffering = true
+        triedReaderFallback = false
 
         let reciter = Reciter.byId(reciterId)
         let hasAyahFiles = ReciterAudioURLs.hasReaderAyahAudio(reciterId)
@@ -260,10 +275,24 @@ final class QuranAudioStore {
         if readerIsPlaying {
             player?.pause()
             readerIsPlaying = false
+            readerIsBuffering = false
         } else {
+            if readerHasError {
+                playReaderAyah(
+                    surah: readerSurah,
+                    ayah: readerAyah,
+                    reciterId: readerReciterId,
+                    surahName: readerSurahName,
+                    surahAyahCount: readerSurahAyahCount,
+                    pageLastAyah: readerPageLastAyah
+                )
+                return
+            }
             onWillStartPlaying?()
             configureAudioSession()
-            player?.playImmediately(atRate: readerSpeed)
+            desiredPlaybackRate = readerSpeed
+            player?.defaultRate = readerSpeed
+            player?.play()
             readerIsPlaying = true
         }
         updateNowPlaying()
@@ -337,7 +366,9 @@ final class QuranAudioStore {
 
     func setReaderSpeed(_ speed: Float) {
         readerSpeed = speed
+        desiredPlaybackRate = speed
         pitchTimeUnit?.rate = speed
+        player?.defaultRate = speed
         if readerIsPlaying && !isPlayingPitchRepeat {
             player?.rate = speed
         }
@@ -354,6 +385,8 @@ final class QuranAudioStore {
         }
         readerActive = false
         readerIsPlaying = false
+        readerIsBuffering = false
+        readerHasError = false
         readerPositionSec = 0
         readerDurationSec = 0
         syncAmbientPlayback()
@@ -452,21 +485,32 @@ final class QuranAudioStore {
     func toggleListeningPlayPause() {
         guard currentListeningTrack != nil else { return }
         if listeningHasError {
+            triedFallbackForTrackId.removeAll()
             loadCurrentListeningTrack(seekMs: Int64(listeningPositionSec * 1000))
             return
         }
         if listeningIsPlaying {
             player?.pause()
             listeningIsPlaying = false
+            listeningIsBuffering = false
             persistListeningSession()
         } else {
             onWillStartPlaying?()
             configureAudioSession()
-            player?.playImmediately(atRate: listeningSpeed)
+            desiredPlaybackRate = listeningSpeed
+            player?.defaultRate = listeningSpeed
+            player?.play()
             listeningIsPlaying = true
         }
         updateNowPlaying()
         syncAmbientPlayback()
+    }
+
+    func playListeningTrack(at index: Int) {
+        guard index >= 0 && index < listeningQueue.count else { return }
+        listeningIndex = index
+        triedFallbackForTrackId.removeAll()
+        loadCurrentListeningTrack()
     }
 
     func nextListeningTrack() {
@@ -511,6 +555,8 @@ final class QuranAudioStore {
 
     func setListeningSpeed(_ speed: Float) {
         listeningSpeed = speed
+        desiredPlaybackRate = speed
+        player?.defaultRate = speed
         if listeningIsPlaying {
             player?.rate = speed
         }
@@ -616,7 +662,58 @@ final class QuranAudioStore {
         try? session.setActive(true)
     }
 
+    private func configureSessionObservers() {
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            let typeRaw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            let optionsRaw = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+            Task { @MainActor [weak self] in
+                guard let self, let typeRaw, let type = AVAudioSession.InterruptionType(rawValue: typeRaw) else { return }
+                switch type {
+                case .began:
+                    self.wasPlayingListeningBeforeInterruption = self.listeningIsPlaying
+                    self.wasPlayingReaderBeforeInterruption = self.readerIsPlaying
+                    self.pauseForAdhan()
+                case .ended:
+                    let opts = AVAudioSession.InterruptionOptions(rawValue: optionsRaw)
+                    if opts.contains(.shouldResume) {
+                        if self.wasPlayingListeningBeforeInterruption && self.hasActiveListening && !self.listeningIsPlaying {
+                            self.toggleListeningPlayPause()
+                        } else if self.wasPlayingReaderBeforeInterruption && self.readerActive && !self.readerIsPlaying {
+                            self.toggleReaderPlayPause()
+                        }
+                    }
+                    self.wasPlayingListeningBeforeInterruption = false
+                    self.wasPlayingReaderBeforeInterruption = false
+                @unknown default:
+                    break
+                }
+            }
+        }
+
+        routeChangeObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            let reasonRaw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+            Task { @MainActor [weak self] in
+                guard let self, let reasonRaw,
+                      let reason = AVAudioSession.RouteChangeReason(rawValue: reasonRaw),
+                      reason == .oldDeviceUnavailable else { return }
+                self.pauseForAdhan()
+            }
+        }
+    }
+
     private func teardownAVPlayer() {
+        statusObservation?.invalidate()
+        statusObservation = nil
+        timeControlObservation?.invalidate()
+        timeControlObservation = nil
         if let obs = timeObserver {
             player?.removeTimeObserver(obs)
             timeObserver = nil
@@ -629,6 +726,7 @@ final class QuranAudioStore {
             NotificationCenter.default.removeObserver(failObs)
             failObserver = nil
         }
+        pendingInitialSeekSec = 0
         player?.pause()
         player = nil
     }
@@ -639,11 +737,84 @@ final class QuranAudioStore {
         configureAudioSession()
 
         let item = AVPlayerItem(url: url)
+        item.preferredForwardBufferDuration = 12
         let av = AVPlayer(playerItem: item)
+        av.automaticallyWaitsToMinimizeStalling = true
+        av.defaultRate = rate
         self.player = av
+        self.pendingInitialSeekSec = max(0, initialSeekSec)
+        self.desiredPlaybackRate = rate
 
-        if initialSeekSec > 0 {
-            av.seek(to: CMTime(seconds: initialSeekSec, preferredTimescale: 600))
+        statusObservation = item.observe(\.status, options: [.new]) { [weak self] observed, _ in
+            let status = observed.status
+            let durRaw = observed.duration.seconds
+            Task { @MainActor [weak self] in
+                guard let self, self.player?.currentItem === observed else { return }
+                switch status {
+                case .readyToPlay:
+                    let dur = (durRaw.isFinite && durRaw > 0) ? durRaw : 0
+                    if dur > 0 {
+                        if self.activeModeIsListening {
+                            self.listeningDurationSec = dur
+                        } else {
+                            self.readerDurationSec = dur
+                        }
+                    }
+                    if self.pendingInitialSeekSec > 0 {
+                        let target = self.pendingInitialSeekSec
+                        self.pendingInitialSeekSec = 0
+                        self.player?.seek(
+                            to: CMTime(seconds: target, preferredTimescale: 600),
+                            toleranceBefore: .zero,
+                            toleranceAfter: .zero
+                        )
+                    }
+                    self.updateNowPlaying()
+                case .failed:
+                    self.handleItemFailed()
+                default:
+                    break
+                }
+            }
+        }
+
+        timeControlObservation = av.observe(\.timeControlStatus, options: [.new]) { [weak self] observed, _ in
+            let status = observed.timeControlStatus
+            Task { @MainActor [weak self] in
+                guard let self, self.player === observed else { return }
+                switch status {
+                case .playing:
+                    if self.activeModeIsListening {
+                        self.listeningIsBuffering = false
+                        self.listeningHasError = false
+                        self.listeningIsPlaying = true
+                    } else {
+                        self.readerIsBuffering = false
+                        self.readerHasError = false
+                        self.readerIsPlaying = true
+                    }
+                    self.syncAmbientPlayback()
+                    self.updateNowPlaying()
+                case .waitingToPlayAtSpecifiedRate:
+                    if self.activeModeIsListening {
+                        if !self.listeningHasError { self.listeningIsBuffering = true }
+                    } else {
+                        if !self.readerHasError { self.readerIsBuffering = true }
+                    }
+                case .paused:
+                    if self.activeModeIsListening {
+                        self.listeningIsBuffering = false
+                        if observed.rate == 0 { self.listeningIsPlaying = false }
+                    } else {
+                        self.readerIsBuffering = false
+                        if observed.rate == 0 && !self.isPlayingPitchRepeat { self.readerIsPlaying = false }
+                    }
+                    self.syncAmbientPlayback()
+                    self.updateNowPlaying()
+                @unknown default:
+                    break
+                }
+            }
         }
 
         let interval = CMTime(seconds: 0.25, preferredTimescale: 600)
@@ -655,13 +826,17 @@ final class QuranAudioStore {
                 let dur = (durRaw.isFinite && durRaw > 0) ? durRaw : 0
                 if self.activeModeIsListening {
                     self.listeningPositionSec = sec
+                    let durationJustLoaded = self.listeningDurationSec <= 0 && dur > 0
                     if dur > 0 { self.listeningDurationSec = dur }
                     if activePlayer.timeControlStatus == .playing {
                         self.listeningIsBuffering = false
                     }
+                    if durationJustLoaded { self.updateNowPlaying() }
                 } else {
                     self.readerPositionSec = sec
+                    let durationJustLoaded = self.readerDurationSec <= 0 && dur > 0
                     if dur > 0 { self.readerDurationSec = dur }
+                    if durationJustLoaded { self.updateNowPlaying() }
                     if !self.activeSurahTimings.isEmpty && self.readerIsPlaying {
                         let posMs = Int64(sec * 1000)
                         if let seg = BundledReciterTimings.ayah(atMs: posMs, in: self.activeSurahTimings),
@@ -702,7 +877,7 @@ final class QuranAudioStore {
             }
         }
 
-        av.playImmediately(atRate: rate)
+        av.play()
     }
 
     private func handleItemEnded() {
@@ -713,7 +888,8 @@ final class QuranAudioStore {
             }
             if listeningRepeat == .one {
                 seekListening(toSeconds: 0)
-                player?.playImmediately(atRate: listeningSpeed)
+                player?.defaultRate = listeningSpeed
+                player?.play()
                 listeningIsPlaying = true
                 return
             }
@@ -758,7 +934,8 @@ final class QuranAudioStore {
         if readerRepeatTarget == 0 || readerRepeatDone < readerRepeatTarget {
             pendingRepeatPitch = Reciter.byId(readerReciterId).repeatPitch
             seekReader(toSeconds: 0)
-            player?.playImmediately(atRate: readerSpeed)
+            player?.defaultRate = readerSpeed
+            player?.play()
             readerIsPlaying = true
             return
         }
@@ -902,6 +1079,7 @@ final class QuranAudioStore {
                !triedFallbackForTrackId.contains(track.id),
                let mirrorURL = URL(string: mirror) {
                 triedFallbackForTrackId.insert(track.id)
+                listeningIsBuffering = true
                 startAVPlayer(url: mirrorURL, rate: listeningSpeed, initialSeekSec: listeningPositionSec)
                 return
             }
@@ -909,7 +1087,18 @@ final class QuranAudioStore {
             listeningIsPlaying = false
             listeningIsBuffering = false
         } else {
+            if !ReciterAudioURLs.hasReaderAyahAudio(readerReciterId) && !triedReaderFallback {
+                let urls = ReciterAudioURLs.listeningSurahURLs(reciterId: readerReciterId, surah: readerSurah)
+                if urls.count > 1, let mirrorURL = URL(string: urls[1]) {
+                    triedReaderFallback = true
+                    readerIsBuffering = true
+                    startAVPlayer(url: mirrorURL, rate: readerSpeed, initialSeekSec: readerPositionSec)
+                    return
+                }
+            }
             readerIsPlaying = false
+            readerIsBuffering = false
+            readerHasError = true
         }
         syncAmbientPlayback()
         updateNowPlaying()
