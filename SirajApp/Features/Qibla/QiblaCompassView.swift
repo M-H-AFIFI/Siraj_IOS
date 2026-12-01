@@ -379,7 +379,7 @@ private struct QiblaAstrolabeDial: View {
         let dialA11y = theme.t("tools_qibla_dial_a11y", theme.digits(String(Int(qiblaBearing.rounded()))))
 
         ZStack {
-            TimelineView(.animation(minimumInterval: isAligned && theme.motionEnabled ? 1.0 / 30.0 : 1.0)) { timeline in
+            TimelineView(.animation(paused: !(isAligned && theme.motionEnabled))) { timeline in
                 let pulse: Double = {
                     guard isAligned else { return 0.85 }
                     guard theme.motionEnabled else { return 0.85 }
@@ -656,7 +656,7 @@ private struct CalibrateFigureEightGuide: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            TimelineView(.animation(minimumInterval: theme.motionEnabled ? 1.0 / 30.0 : 1.0)) { timeline in
+            TimelineView(.animation(paused: !theme.motionEnabled)) { timeline in
                 let phase = theme.motionEnabled
                     ? (timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4) * 2.0 * .pi
                     : 0.0

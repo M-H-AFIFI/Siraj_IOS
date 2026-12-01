@@ -1,0 +1,1450 @@
+{
+  "en": [
+    {
+      "id": "fajr_wake_q01",
+      "prompt": "How many prayers are obligatory each day?",
+      "answer": "Five",
+      "wrong": [
+        "Three",
+        "Seven"
+      ]
+    },
+    {
+      "id": "fajr_wake_q02",
+      "prompt": "Which prayer is prayed before sunrise?",
+      "answer": "Fajr",
+      "wrong": [
+        "Maghrib",
+        "Isha"
+      ]
+    },
+    {
+      "id": "fajr_wake_q03",
+      "prompt": "How many rak'ahs is the obligatory Fajr prayer?",
+      "answer": "Two",
+      "wrong": [
+        "Four",
+        "Three"
+      ]
+    },
+    {
+      "id": "fajr_wake_q04",
+      "prompt": "How many rak'ahs is the obligatory Maghrib prayer?",
+      "answer": "Three",
+      "wrong": [
+        "Two",
+        "Four"
+      ]
+    },
+    {
+      "id": "fajr_wake_q05",
+      "prompt": "How many rak'ahs is the obligatory Dhuhr prayer?",
+      "answer": "Four",
+      "wrong": [
+        "Two",
+        "Three"
+      ]
+    },
+    {
+      "id": "fajr_wake_q06",
+      "prompt": "How many rak'ahs is the obligatory Isha prayer?",
+      "answer": "Four",
+      "wrong": [
+        "Three",
+        "Two"
+      ]
+    },
+    {
+      "id": "fajr_wake_q07",
+      "prompt": "Which prayer is prayed just after sunset?",
+      "answer": "Maghrib",
+      "wrong": [
+        "Asr",
+        "Fajr"
+      ]
+    },
+    {
+      "id": "fajr_wake_q08",
+      "prompt": "Which surah opens the Quran?",
+      "answer": "Al-Fatihah",
+      "wrong": [
+        "Al-Baqarah",
+        "Al-Ikhlas"
+      ]
+    },
+    {
+      "id": "fajr_wake_q09",
+      "prompt": "Which is the longest surah of the Quran?",
+      "answer": "Al-Baqarah",
+      "wrong": [
+        "Al-Kawthar",
+        "Al-Ikhlas"
+      ]
+    },
+    {
+      "id": "fajr_wake_q10",
+      "prompt": "Which is the shortest surah of the Quran?",
+      "answer": "Al-Kawthar",
+      "wrong": [
+        "Al-Baqarah",
+        "Al-Kahf"
+      ]
+    },
+    {
+      "id": "fajr_wake_q11",
+      "prompt": "How many surahs are in the Quran?",
+      "answer": "114",
+      "wrong": [
+        "99",
+        "120"
+      ]
+    },
+    {
+      "id": "fajr_wake_q12",
+      "prompt": "In which month is fasting obligatory?",
+      "answer": "Ramadan",
+      "wrong": [
+        "Shawwal",
+        "Muharram"
+      ]
+    },
+    {
+      "id": "fajr_wake_q13",
+      "prompt": "Which way do Muslims face in prayer today?",
+      "answer": "Towards the Kaaba",
+      "wrong": [
+        "Towards Mount Uhud",
+        "Towards Mount Sinai"
+      ]
+    },
+    {
+      "id": "fajr_wake_q14",
+      "prompt": "Who is the last of the prophets?",
+      "answer": "Muhammad ﷺ",
+      "wrong": [
+        "Musa (Moses)",
+        "Isa (Jesus)"
+      ]
+    },
+    {
+      "id": "fajr_wake_q15",
+      "prompt": "Which prophet built the ark?",
+      "answer": "Nuh (Noah)",
+      "wrong": [
+        "Ibrahim (Abraham)",
+        "Yunus (Jonah)"
+      ]
+    },
+    {
+      "id": "fajr_wake_q16",
+      "prompt": "Which prophet was swallowed by a great fish?",
+      "answer": "Yunus (Jonah)",
+      "wrong": [
+        "Nuh (Noah)",
+        "Hud"
+      ]
+    },
+    {
+      "id": "fajr_wake_q17",
+      "prompt": "How many pillars does Islam have?",
+      "answer": "Five",
+      "wrong": [
+        "Six",
+        "Four"
+      ]
+    },
+    {
+      "id": "fajr_wake_q18",
+      "prompt": "How many pillars of faith (iman) are there?",
+      "answer": "Six",
+      "wrong": [
+        "Five",
+        "Three"
+      ]
+    },
+    {
+      "id": "fajr_wake_q19",
+      "prompt": "In which city was the Prophet ﷺ born?",
+      "answer": "Makkah",
+      "wrong": [
+        "Madinah",
+        "Ta'if"
+      ]
+    },
+    {
+      "id": "fajr_wake_q20",
+      "prompt": "To which city did the Prophet ﷺ migrate?",
+      "answer": "Madinah",
+      "wrong": [
+        "Ta'if",
+        "Damascus"
+      ]
+    },
+    {
+      "id": "fajr_wake_q21",
+      "prompt": "What do we say before eating?",
+      "answer": "Bismillah",
+      "wrong": [
+        "Allahu akbar",
+        "Subhanallah"
+      ]
+    },
+    {
+      "id": "fajr_wake_q22",
+      "prompt": "What does a Muslim say after sneezing?",
+      "answer": "Alhamdulillah",
+      "wrong": [
+        "Bismillah",
+        "Allahu akbar"
+      ]
+    },
+    {
+      "id": "fajr_wake_q23",
+      "prompt": "Which night is better than a thousand months?",
+      "answer": "Laylat al-Qadr",
+      "wrong": [
+        "The night of Eid",
+        "The first night of Muharram"
+      ]
+    },
+    {
+      "id": "fajr_wake_q24",
+      "prompt": "Which prayer replaces Dhuhr on Friday?",
+      "answer": "Jumu'ah",
+      "wrong": [
+        "The Eid prayer",
+        "Tarawih"
+      ]
+    },
+    {
+      "id": "fajr_wake_q25",
+      "prompt": "What is the call to prayer called?",
+      "answer": "The adhan",
+      "wrong": [
+        "The dua",
+        "The tasbih"
+      ]
+    },
+    {
+      "id": "fajr_wake_q26",
+      "prompt": "In which adhan is \"prayer is better than sleep\" said?",
+      "answer": "Fajr",
+      "wrong": [
+        "Isha",
+        "Dhuhr"
+      ]
+    },
+    {
+      "id": "fajr_wake_q27",
+      "prompt": "What is the Prophet's ﷺ night journey called?",
+      "answer": "Al-Isra wal-Mi'raj",
+      "wrong": [
+        "The Hijrah",
+        "The Hajj"
+      ]
+    },
+    {
+      "id": "fajr_wake_q28",
+      "prompt": "Which surah equals a third of the Quran?",
+      "answer": "Al-Ikhlas",
+      "wrong": [
+        "Al-Fatihah",
+        "An-Nas"
+      ]
+    },
+    {
+      "id": "fajr_wake_q29",
+      "prompt": "In which month is the Hajj performed?",
+      "answer": "Dhul-Hijjah",
+      "wrong": [
+        "Ramadan",
+        "Rajab"
+      ]
+    },
+    {
+      "id": "fajr_wake_q30",
+      "prompt": "With what did the Prophet ﷺ like to break his fast?",
+      "answer": "Dates",
+      "wrong": [
+        "Bread",
+        "Cheese"
+      ]
+    },
+    {
+      "id": "fajr_wake_q31",
+      "prompt": "Which angel brought the revelation?",
+      "answer": "Jibril (Gabriel)",
+      "wrong": [
+        "Mika'il (Michael)",
+        "Israfil"
+      ]
+    },
+    {
+      "id": "fajr_wake_q32",
+      "prompt": "What was the first word of the Quran to be revealed?",
+      "answer": "Iqra' (Read)",
+      "wrong": [
+        "Qul (Say)",
+        "Bismillah"
+      ]
+    },
+    {
+      "id": "fajr_wake_q33",
+      "prompt": "What is the greeting of Muslims?",
+      "answer": "As-salamu alaykum",
+      "wrong": [
+        "Good luck",
+        "See you later"
+      ]
+    },
+    {
+      "id": "fajr_wake_q34",
+      "prompt": "What is the great mosque around the Kaaba called?",
+      "answer": "Al-Masjid al-Haram",
+      "wrong": [
+        "Al-Masjid al-Aqsa",
+        "Masjid Quba"
+      ]
+    },
+    {
+      "id": "fajr_wake_q35",
+      "prompt": "Which month comes after Ramadan?",
+      "answer": "Shawwal",
+      "wrong": [
+        "Sha'ban",
+        "Rajab"
+      ]
+    },
+    {
+      "id": "fajr_wake_q36",
+      "prompt": "Which Eid comes after Ramadan?",
+      "answer": "Eid al-Fitr",
+      "wrong": [
+        "Eid al-Adha",
+        "The day of Ashura"
+      ]
+    },
+    {
+      "id": "fajr_wake_q37",
+      "prompt": "Who was the first caliph after the Prophet ﷺ?",
+      "answer": "Abu Bakr",
+      "wrong": [
+        "Umar",
+        "Uthman"
+      ]
+    },
+    {
+      "id": "fajr_wake_q38",
+      "prompt": "Which prophet is called the friend of Allah (Khalilullah)?",
+      "answer": "Ibrahim (Abraham)",
+      "wrong": [
+        "Musa (Moses)",
+        "Nuh (Noah)"
+      ]
+    },
+    {
+      "id": "fajr_wake_q39",
+      "prompt": "Which prophet raised the Kaaba with his son Isma'il?",
+      "answer": "Ibrahim (Abraham)",
+      "wrong": [
+        "Nuh (Noah)",
+        "Dawud (David)"
+      ]
+    },
+    {
+      "id": "fajr_wake_q40",
+      "prompt": "What do we do before prayer to be clean?",
+      "answer": "Wudu",
+      "wrong": [
+        "Tawaf",
+        "I'tikaf"
+      ]
+    }
+  ],
+  "ar": [
+    {
+      "id": "fajr_wake_q01",
+      "prompt": "كم عدد الصلوات المفروضة في اليوم؟",
+      "answer": "خمس",
+      "wrong": [
+        "ثلاث",
+        "سبع"
+      ]
+    },
+    {
+      "id": "fajr_wake_q02",
+      "prompt": "ما الصلاة التي تُصلّى قبل طلوع الشمس؟",
+      "answer": "الفجر",
+      "wrong": [
+        "المغرب",
+        "العشاء"
+      ]
+    },
+    {
+      "id": "fajr_wake_q03",
+      "prompt": "كم ركعة فرض صلاة الفجر؟",
+      "answer": "ركعتان",
+      "wrong": [
+        "أربع ركعات",
+        "ثلاث ركعات"
+      ]
+    },
+    {
+      "id": "fajr_wake_q04",
+      "prompt": "كم ركعة فرض صلاة المغرب؟",
+      "answer": "ثلاث ركعات",
+      "wrong": [
+        "ركعتان",
+        "أربع ركعات"
+      ]
+    },
+    {
+      "id": "fajr_wake_q05",
+      "prompt": "كم ركعة فرض صلاة الظهر؟",
+      "answer": "أربع ركعات",
+      "wrong": [
+        "ركعتان",
+        "ثلاث ركعات"
+      ]
+    },
+    {
+      "id": "fajr_wake_q06",
+      "prompt": "كم ركعة فرض صلاة العشاء؟",
+      "answer": "أربع ركعات",
+      "wrong": [
+        "ثلاث ركعات",
+        "ركعتان"
+      ]
+    },
+    {
+      "id": "fajr_wake_q07",
+      "prompt": "أي صلاة تُصلّى بعد غروب الشمس مباشرة؟",
+      "answer": "المغرب",
+      "wrong": [
+        "العصر",
+        "الفجر"
+      ]
+    },
+    {
+      "id": "fajr_wake_q08",
+      "prompt": "ما السورة التي يُفتتح بها القرآن؟",
+      "answer": "الفاتحة",
+      "wrong": [
+        "البقرة",
+        "الإخلاص"
+      ]
+    },
+    {
+      "id": "fajr_wake_q09",
+      "prompt": "ما أطول سورة في القرآن؟",
+      "answer": "البقرة",
+      "wrong": [
+        "الكوثر",
+        "الإخلاص"
+      ]
+    },
+    {
+      "id": "fajr_wake_q10",
+      "prompt": "ما أقصر سورة في القرآن؟",
+      "answer": "الكوثر",
+      "wrong": [
+        "البقرة",
+        "الكهف"
+      ]
+    },
+    {
+      "id": "fajr_wake_q11",
+      "prompt": "كم عدد سور القرآن؟",
+      "answer": "114",
+      "wrong": [
+        "99",
+        "120"
+      ]
+    },
+    {
+      "id": "fajr_wake_q12",
+      "prompt": "في أي شهر يجب الصيام؟",
+      "answer": "رمضان",
+      "wrong": [
+        "شوال",
+        "محرم"
+      ]
+    },
+    {
+      "id": "fajr_wake_q13",
+      "prompt": "إلى أين يتّجه المسلمون في صلاتهم اليوم؟",
+      "answer": "إلى الكعبة",
+      "wrong": [
+        "إلى جبل أحد",
+        "إلى جبل الطور"
+      ]
+    },
+    {
+      "id": "fajr_wake_q14",
+      "prompt": "من خاتم الأنبياء؟",
+      "answer": "محمد ﷺ",
+      "wrong": [
+        "موسى عليه السلام",
+        "عيسى عليه السلام"
+      ]
+    },
+    {
+      "id": "fajr_wake_q15",
+      "prompt": "أي نبي صنع السفينة؟",
+      "answer": "نوح عليه السلام",
+      "wrong": [
+        "إبراهيم عليه السلام",
+        "يونس عليه السلام"
+      ]
+    },
+    {
+      "id": "fajr_wake_q16",
+      "prompt": "أي نبي التقمه الحوت؟",
+      "answer": "يونس عليه السلام",
+      "wrong": [
+        "نوح عليه السلام",
+        "هود عليه السلام"
+      ]
+    },
+    {
+      "id": "fajr_wake_q17",
+      "prompt": "كم عدد أركان الإسلام؟",
+      "answer": "خمسة",
+      "wrong": [
+        "ستة",
+        "أربعة"
+      ]
+    },
+    {
+      "id": "fajr_wake_q18",
+      "prompt": "كم عدد أركان الإيمان؟",
+      "answer": "ستة",
+      "wrong": [
+        "خمسة",
+        "ثلاثة"
+      ]
+    },
+    {
+      "id": "fajr_wake_q19",
+      "prompt": "في أي مدينة وُلد النبي ﷺ؟",
+      "answer": "مكة",
+      "wrong": [
+        "المدينة",
+        "الطائف"
+      ]
+    },
+    {
+      "id": "fajr_wake_q20",
+      "prompt": "إلى أي مدينة هاجر النبي ﷺ؟",
+      "answer": "المدينة",
+      "wrong": [
+        "الطائف",
+        "دمشق"
+      ]
+    },
+    {
+      "id": "fajr_wake_q21",
+      "prompt": "ماذا نقول قبل الأكل؟",
+      "answer": "بسم الله",
+      "wrong": [
+        "الله أكبر",
+        "سبحان الله"
+      ]
+    },
+    {
+      "id": "fajr_wake_q22",
+      "prompt": "ماذا يقول المسلم إذا عطس؟",
+      "answer": "الحمد لله",
+      "wrong": [
+        "بسم الله",
+        "الله أكبر"
+      ]
+    },
+    {
+      "id": "fajr_wake_q23",
+      "prompt": "أي ليلة خير من ألف شهر؟",
+      "answer": "ليلة القدر",
+      "wrong": [
+        "ليلة العيد",
+        "أول ليلة من محرم"
+      ]
+    },
+    {
+      "id": "fajr_wake_q24",
+      "prompt": "ما الصلاة التي تحلّ محلّ الظهر يوم الجمعة؟",
+      "answer": "صلاة الجمعة",
+      "wrong": [
+        "صلاة العيد",
+        "صلاة التراويح"
+      ]
+    },
+    {
+      "id": "fajr_wake_q25",
+      "prompt": "ماذا يُسمّى النداء إلى الصلاة؟",
+      "answer": "الأذان",
+      "wrong": [
+        "الدعاء",
+        "التسبيح"
+      ]
+    },
+    {
+      "id": "fajr_wake_q26",
+      "prompt": "في أي أذان يُقال: الصلاة خير من النوم؟",
+      "answer": "الفجر",
+      "wrong": [
+        "العشاء",
+        "الظهر"
+      ]
+    },
+    {
+      "id": "fajr_wake_q27",
+      "prompt": "ماذا تُسمّى رحلة النبي ﷺ الليلية؟",
+      "answer": "الإسراء والمعراج",
+      "wrong": [
+        "الهجرة",
+        "الحج"
+      ]
+    },
+    {
+      "id": "fajr_wake_q28",
+      "prompt": "أي سورة تعدل ثلث القرآن؟",
+      "answer": "الإخلاص",
+      "wrong": [
+        "الفاتحة",
+        "الناس"
+      ]
+    },
+    {
+      "id": "fajr_wake_q29",
+      "prompt": "في أي شهر يكون الحج؟",
+      "answer": "ذو الحجة",
+      "wrong": [
+        "رمضان",
+        "رجب"
+      ]
+    },
+    {
+      "id": "fajr_wake_q30",
+      "prompt": "بماذا كان النبي ﷺ يحبّ أن يفطر؟",
+      "answer": "التمر",
+      "wrong": [
+        "الخبز",
+        "الجبن"
+      ]
+    },
+    {
+      "id": "fajr_wake_q31",
+      "prompt": "أي ملك نزل بالوحي؟",
+      "answer": "جبريل عليه السلام",
+      "wrong": [
+        "ميكائيل عليه السلام",
+        "إسرافيل عليه السلام"
+      ]
+    },
+    {
+      "id": "fajr_wake_q32",
+      "prompt": "ما أول كلمة نزلت من القرآن؟",
+      "answer": "اقرأ",
+      "wrong": [
+        "قل",
+        "بسم الله"
+      ]
+    },
+    {
+      "id": "fajr_wake_q33",
+      "prompt": "ما تحية المسلمين؟",
+      "answer": "السلام عليكم",
+      "wrong": [
+        "حظًا سعيدًا",
+        "إلى اللقاء"
+      ]
+    },
+    {
+      "id": "fajr_wake_q34",
+      "prompt": "ما اسم المسجد الذي حول الكعبة؟",
+      "answer": "المسجد الحرام",
+      "wrong": [
+        "المسجد الأقصى",
+        "مسجد قباء"
+      ]
+    },
+    {
+      "id": "fajr_wake_q35",
+      "prompt": "ما الشهر الذي يأتي بعد رمضان؟",
+      "answer": "شوال",
+      "wrong": [
+        "شعبان",
+        "رجب"
+      ]
+    },
+    {
+      "id": "fajr_wake_q36",
+      "prompt": "أي عيد يأتي بعد رمضان؟",
+      "answer": "عيد الفطر",
+      "wrong": [
+        "عيد الأضحى",
+        "يوم عاشوراء"
+      ]
+    },
+    {
+      "id": "fajr_wake_q37",
+      "prompt": "من أول خليفة بعد النبي ﷺ؟",
+      "answer": "أبو بكر الصديق",
+      "wrong": [
+        "عمر بن الخطاب",
+        "عثمان بن عفان"
+      ]
+    },
+    {
+      "id": "fajr_wake_q38",
+      "prompt": "أي نبي لُقّب بخليل الله؟",
+      "answer": "إبراهيم عليه السلام",
+      "wrong": [
+        "موسى عليه السلام",
+        "نوح عليه السلام"
+      ]
+    },
+    {
+      "id": "fajr_wake_q39",
+      "prompt": "أي نبي رفع قواعد الكعبة مع ابنه إسماعيل؟",
+      "answer": "إبراهيم عليه السلام",
+      "wrong": [
+        "نوح عليه السلام",
+        "داود عليه السلام"
+      ]
+    },
+    {
+      "id": "fajr_wake_q40",
+      "prompt": "ماذا نفعل قبل الصلاة لنتطهّر؟",
+      "answer": "الوضوء",
+      "wrong": [
+        "الطواف",
+        "الاعتكاف"
+      ]
+    }
+  ],
+  "tr": [
+    {
+      "id": "fajr_wake_q01",
+      "prompt": "Günde kaç vakit namaz farzdır?",
+      "answer": "Beş",
+      "wrong": [
+        "Üç",
+        "Yedi"
+      ]
+    },
+    {
+      "id": "fajr_wake_q02",
+      "prompt": "Hangi namaz güneş doğmadan önce kılınır?",
+      "answer": "Sabah",
+      "wrong": [
+        "Akşam",
+        "Yatsı"
+      ]
+    },
+    {
+      "id": "fajr_wake_q03",
+      "prompt": "Sabah namazının farzı kaç rekâttır?",
+      "answer": "İki",
+      "wrong": [
+        "Dört",
+        "Üç"
+      ]
+    },
+    {
+      "id": "fajr_wake_q04",
+      "prompt": "Akşam namazının farzı kaç rekâttır?",
+      "answer": "Üç",
+      "wrong": [
+        "İki",
+        "Dört"
+      ]
+    },
+    {
+      "id": "fajr_wake_q05",
+      "prompt": "Öğle namazının farzı kaç rekâttır?",
+      "answer": "Dört",
+      "wrong": [
+        "İki",
+        "Üç"
+      ]
+    },
+    {
+      "id": "fajr_wake_q06",
+      "prompt": "Yatsı namazının farzı kaç rekâttır?",
+      "answer": "Dört",
+      "wrong": [
+        "Üç",
+        "İki"
+      ]
+    },
+    {
+      "id": "fajr_wake_q07",
+      "prompt": "Güneş batınca hangi namaz kılınır?",
+      "answer": "Akşam",
+      "wrong": [
+        "İkindi",
+        "Sabah"
+      ]
+    },
+    {
+      "id": "fajr_wake_q08",
+      "prompt": "Kur'an hangi sureyle başlar?",
+      "answer": "Fâtiha",
+      "wrong": [
+        "Bakara",
+        "İhlâs"
+      ]
+    },
+    {
+      "id": "fajr_wake_q09",
+      "prompt": "Kur'an'ın en uzun suresi hangisidir?",
+      "answer": "Bakara",
+      "wrong": [
+        "Kevser",
+        "İhlâs"
+      ]
+    },
+    {
+      "id": "fajr_wake_q10",
+      "prompt": "Kur'an'ın en kısa suresi hangisidir?",
+      "answer": "Kevser",
+      "wrong": [
+        "Bakara",
+        "Kehf"
+      ]
+    },
+    {
+      "id": "fajr_wake_q11",
+      "prompt": "Kur'an'da kaç sure vardır?",
+      "answer": "114",
+      "wrong": [
+        "99",
+        "120"
+      ]
+    },
+    {
+      "id": "fajr_wake_q12",
+      "prompt": "Hangi ayda oruç tutmak farzdır?",
+      "answer": "Ramazan",
+      "wrong": [
+        "Şevval",
+        "Muharrem"
+      ]
+    },
+    {
+      "id": "fajr_wake_q13",
+      "prompt": "Müslümanlar bugün namazda hangi yöne döner?",
+      "answer": "Kâbe'ye",
+      "wrong": [
+        "Uhud Dağı'na",
+        "Tur Dağı'na"
+      ]
+    },
+    {
+      "id": "fajr_wake_q14",
+      "prompt": "Peygamberlerin sonuncusu kimdir?",
+      "answer": "Hz. Muhammed ﷺ",
+      "wrong": [
+        "Hz. Musa",
+        "Hz. İsa"
+      ]
+    },
+    {
+      "id": "fajr_wake_q15",
+      "prompt": "Gemiyi hangi peygamber yaptı?",
+      "answer": "Hz. Nuh",
+      "wrong": [
+        "Hz. İbrahim",
+        "Hz. Yunus"
+      ]
+    },
+    {
+      "id": "fajr_wake_q16",
+      "prompt": "Hangi peygamberi büyük bir balık yuttu?",
+      "answer": "Hz. Yunus",
+      "wrong": [
+        "Hz. Nuh",
+        "Hz. Hud"
+      ]
+    },
+    {
+      "id": "fajr_wake_q17",
+      "prompt": "İslam'ın şartı kaçtır?",
+      "answer": "Beş",
+      "wrong": [
+        "Altı",
+        "Dört"
+      ]
+    },
+    {
+      "id": "fajr_wake_q18",
+      "prompt": "İmanın şartı kaçtır?",
+      "answer": "Altı",
+      "wrong": [
+        "Beş",
+        "Üç"
+      ]
+    },
+    {
+      "id": "fajr_wake_q19",
+      "prompt": "Peygamberimiz ﷺ hangi şehirde doğdu?",
+      "answer": "Mekke",
+      "wrong": [
+        "Medine",
+        "Taif"
+      ]
+    },
+    {
+      "id": "fajr_wake_q20",
+      "prompt": "Peygamberimiz ﷺ hangi şehre hicret etti?",
+      "answer": "Medine",
+      "wrong": [
+        "Taif",
+        "Şam"
+      ]
+    },
+    {
+      "id": "fajr_wake_q21",
+      "prompt": "Yemeğe başlarken ne deriz?",
+      "answer": "Bismillah",
+      "wrong": [
+        "Allahu ekber",
+        "Sübhanallah"
+      ]
+    },
+    {
+      "id": "fajr_wake_q22",
+      "prompt": "Müslüman hapşırınca ne der?",
+      "answer": "Elhamdülillah",
+      "wrong": [
+        "Bismillah",
+        "Allahu ekber"
+      ]
+    },
+    {
+      "id": "fajr_wake_q23",
+      "prompt": "Hangi gece bin aydan hayırlıdır?",
+      "answer": "Kadir Gecesi",
+      "wrong": [
+        "Bayram gecesi",
+        "Muharrem'in ilk gecesi"
+      ]
+    },
+    {
+      "id": "fajr_wake_q24",
+      "prompt": "Cuma günü öğle namazının yerine hangi namaz kılınır?",
+      "answer": "Cuma namazı",
+      "wrong": [
+        "Bayram namazı",
+        "Teravih"
+      ]
+    },
+    {
+      "id": "fajr_wake_q25",
+      "prompt": "Namaza çağrıya ne denir?",
+      "answer": "Ezan",
+      "wrong": [
+        "Dua",
+        "Tesbih"
+      ]
+    },
+    {
+      "id": "fajr_wake_q26",
+      "prompt": "\"Namaz uykudan hayırlıdır\" hangi ezanda okunur?",
+      "answer": "Sabah",
+      "wrong": [
+        "Yatsı",
+        "Öğle"
+      ]
+    },
+    {
+      "id": "fajr_wake_q27",
+      "prompt": "Peygamberimizin ﷺ gece yolculuğuna ne denir?",
+      "answer": "İsrâ ve Mi'rac",
+      "wrong": [
+        "Hicret",
+        "Hac"
+      ]
+    },
+    {
+      "id": "fajr_wake_q28",
+      "prompt": "Hangi sure Kur'an'ın üçte birine denktir?",
+      "answer": "İhlâs",
+      "wrong": [
+        "Fâtiha",
+        "Nâs"
+      ]
+    },
+    {
+      "id": "fajr_wake_q29",
+      "prompt": "Hac hangi ayda yapılır?",
+      "answer": "Zilhicce",
+      "wrong": [
+        "Ramazan",
+        "Recep"
+      ]
+    },
+    {
+      "id": "fajr_wake_q30",
+      "prompt": "Peygamberimiz ﷺ orucunu neyle açmayı severdi?",
+      "answer": "Hurma",
+      "wrong": [
+        "Ekmek",
+        "Peynir"
+      ]
+    },
+    {
+      "id": "fajr_wake_q31",
+      "prompt": "Vahyi hangi melek getirdi?",
+      "answer": "Cebrail",
+      "wrong": [
+        "Mikail",
+        "İsrafil"
+      ]
+    },
+    {
+      "id": "fajr_wake_q32",
+      "prompt": "Kur'an'ın ilk inen kelimesi nedir?",
+      "answer": "İkra (Oku)",
+      "wrong": [
+        "Kul (De)",
+        "Bismillah"
+      ]
+    },
+    {
+      "id": "fajr_wake_q33",
+      "prompt": "Müslümanların selamı nedir?",
+      "answer": "Esselâmü aleyküm",
+      "wrong": [
+        "İyi şanslar",
+        "Görüşürüz"
+      ]
+    },
+    {
+      "id": "fajr_wake_q34",
+      "prompt": "Kâbe'nin etrafındaki büyük mescidin adı nedir?",
+      "answer": "Mescid-i Haram",
+      "wrong": [
+        "Mescid-i Aksa",
+        "Kuba Mescidi"
+      ]
+    },
+    {
+      "id": "fajr_wake_q35",
+      "prompt": "Ramazan'dan sonra hangi ay gelir?",
+      "answer": "Şevval",
+      "wrong": [
+        "Şaban",
+        "Recep"
+      ]
+    },
+    {
+      "id": "fajr_wake_q36",
+      "prompt": "Ramazan'dan sonra hangi bayram gelir?",
+      "answer": "Ramazan Bayramı",
+      "wrong": [
+        "Kurban Bayramı",
+        "Aşure Günü"
+      ]
+    },
+    {
+      "id": "fajr_wake_q37",
+      "prompt": "Peygamberimizden ﷺ sonraki ilk halife kimdir?",
+      "answer": "Hz. Ebu Bekir",
+      "wrong": [
+        "Hz. Ömer",
+        "Hz. Osman"
+      ]
+    },
+    {
+      "id": "fajr_wake_q38",
+      "prompt": "Halilullah (Allah'ın dostu) diye anılan peygamber kimdir?",
+      "answer": "Hz. İbrahim",
+      "wrong": [
+        "Hz. Musa",
+        "Hz. Nuh"
+      ]
+    },
+    {
+      "id": "fajr_wake_q39",
+      "prompt": "Kâbe'yi oğlu İsmail ile birlikte hangi peygamber yükseltti?",
+      "answer": "Hz. İbrahim",
+      "wrong": [
+        "Hz. Nuh",
+        "Hz. Davud"
+      ]
+    },
+    {
+      "id": "fajr_wake_q40",
+      "prompt": "Namazdan önce temizlenmek için ne yaparız?",
+      "answer": "Abdest alırız",
+      "wrong": [
+        "Tavaf ederiz",
+        "İtikâfa gireriz"
+      ]
+    }
+  ],
+  "ur": [
+    {
+      "id": "fajr_wake_q01",
+      "prompt": "دن میں کتنی نمازیں فرض ہیں؟",
+      "answer": "پانچ",
+      "wrong": [
+        "تین",
+        "سات"
+      ]
+    },
+    {
+      "id": "fajr_wake_q02",
+      "prompt": "کون سی نماز سورج نکلنے سے پہلے پڑھی جاتی ہے؟",
+      "answer": "فجر",
+      "wrong": [
+        "مغرب",
+        "عشاء"
+      ]
+    },
+    {
+      "id": "fajr_wake_q03",
+      "prompt": "فجر کے فرض کتنی رکعتیں ہیں؟",
+      "answer": "دو",
+      "wrong": [
+        "چار",
+        "تین"
+      ]
+    },
+    {
+      "id": "fajr_wake_q04",
+      "prompt": "مغرب کے فرض کتنی رکعتیں ہیں؟",
+      "answer": "تین",
+      "wrong": [
+        "دو",
+        "چار"
+      ]
+    },
+    {
+      "id": "fajr_wake_q05",
+      "prompt": "ظہر کے فرض کتنی رکعتیں ہیں؟",
+      "answer": "چار",
+      "wrong": [
+        "دو",
+        "تین"
+      ]
+    },
+    {
+      "id": "fajr_wake_q06",
+      "prompt": "عشاء کے فرض کتنی رکعتیں ہیں؟",
+      "answer": "چار",
+      "wrong": [
+        "تین",
+        "دو"
+      ]
+    },
+    {
+      "id": "fajr_wake_q07",
+      "prompt": "سورج ڈوبنے کے فوراً بعد کون سی نماز پڑھی جاتی ہے؟",
+      "answer": "مغرب",
+      "wrong": [
+        "عصر",
+        "فجر"
+      ]
+    },
+    {
+      "id": "fajr_wake_q08",
+      "prompt": "قرآن مجید کس سورت سے شروع ہوتا ہے؟",
+      "answer": "سورۃ الفاتحہ",
+      "wrong": [
+        "سورۃ البقرہ",
+        "سورۃ الاخلاص"
+      ]
+    },
+    {
+      "id": "fajr_wake_q09",
+      "prompt": "قرآن کی سب سے لمبی سورت کون سی ہے؟",
+      "answer": "سورۃ البقرہ",
+      "wrong": [
+        "سورۃ الکوثر",
+        "سورۃ الاخلاص"
+      ]
+    },
+    {
+      "id": "fajr_wake_q10",
+      "prompt": "قرآن کی سب سے چھوٹی سورت کون سی ہے؟",
+      "answer": "سورۃ الکوثر",
+      "wrong": [
+        "سورۃ البقرہ",
+        "سورۃ الکہف"
+      ]
+    },
+    {
+      "id": "fajr_wake_q11",
+      "prompt": "قرآن مجید میں کتنی سورتیں ہیں؟",
+      "answer": "114",
+      "wrong": [
+        "99",
+        "120"
+      ]
+    },
+    {
+      "id": "fajr_wake_q12",
+      "prompt": "کس مہینے میں روزے فرض ہیں؟",
+      "answer": "رمضان",
+      "wrong": [
+        "شوال",
+        "محرم"
+      ]
+    },
+    {
+      "id": "fajr_wake_q13",
+      "prompt": "آج مسلمان نماز میں کس طرف رخ کرتے ہیں؟",
+      "answer": "کعبہ کی طرف",
+      "wrong": [
+        "جبلِ احد کی طرف",
+        "کوہِ طور کی طرف"
+      ]
+    },
+    {
+      "id": "fajr_wake_q14",
+      "prompt": "آخری نبی کون ہیں؟",
+      "answer": "حضرت محمد ﷺ",
+      "wrong": [
+        "حضرت موسیٰؑ",
+        "حضرت عیسیٰؑ"
+      ]
+    },
+    {
+      "id": "fajr_wake_q15",
+      "prompt": "کشتی کس نبی نے بنائی؟",
+      "answer": "حضرت نوحؑ",
+      "wrong": [
+        "حضرت ابراہیمؑ",
+        "حضرت یونسؑ"
+      ]
+    },
+    {
+      "id": "fajr_wake_q16",
+      "prompt": "کس نبی کو مچھلی نے نگل لیا تھا؟",
+      "answer": "حضرت یونسؑ",
+      "wrong": [
+        "حضرت نوحؑ",
+        "حضرت ہودؑ"
+      ]
+    },
+    {
+      "id": "fajr_wake_q17",
+      "prompt": "اسلام کے کتنے ارکان ہیں؟",
+      "answer": "پانچ",
+      "wrong": [
+        "چھ",
+        "چار"
+      ]
+    },
+    {
+      "id": "fajr_wake_q18",
+      "prompt": "ایمان کے کتنے ارکان ہیں؟",
+      "answer": "چھ",
+      "wrong": [
+        "پانچ",
+        "تین"
+      ]
+    },
+    {
+      "id": "fajr_wake_q19",
+      "prompt": "نبی کریم ﷺ کس شہر میں پیدا ہوئے؟",
+      "answer": "مکہ",
+      "wrong": [
+        "مدینہ",
+        "طائف"
+      ]
+    },
+    {
+      "id": "fajr_wake_q20",
+      "prompt": "نبی کریم ﷺ نے کس شہر کی طرف ہجرت کی؟",
+      "answer": "مدینہ",
+      "wrong": [
+        "طائف",
+        "دمشق"
+      ]
+    },
+    {
+      "id": "fajr_wake_q21",
+      "prompt": "کھانے سے پہلے کیا کہتے ہیں؟",
+      "answer": "بسم اللہ",
+      "wrong": [
+        "اللہ اکبر",
+        "سبحان اللہ"
+      ]
+    },
+    {
+      "id": "fajr_wake_q22",
+      "prompt": "چھینک آنے پر مسلمان کیا کہتا ہے؟",
+      "answer": "الحمد للہ",
+      "wrong": [
+        "بسم اللہ",
+        "اللہ اکبر"
+      ]
+    },
+    {
+      "id": "fajr_wake_q23",
+      "prompt": "کون سی رات ہزار مہینوں سے بہتر ہے؟",
+      "answer": "شبِ قدر",
+      "wrong": [
+        "عید کی رات",
+        "محرم کی پہلی رات"
+      ]
+    },
+    {
+      "id": "fajr_wake_q24",
+      "prompt": "جمعہ کے دن ظہر کی جگہ کون سی نماز ہوتی ہے؟",
+      "answer": "نمازِ جمعہ",
+      "wrong": [
+        "نمازِ عید",
+        "تراویح"
+      ]
+    },
+    {
+      "id": "fajr_wake_q25",
+      "prompt": "نماز کے لیے بلانے کو کیا کہتے ہیں؟",
+      "answer": "اذان",
+      "wrong": [
+        "دعا",
+        "تسبیح"
+      ]
+    },
+    {
+      "id": "fajr_wake_q26",
+      "prompt": "«الصلاۃ خیر من النوم» کس اذان میں کہا جاتا ہے؟",
+      "answer": "فجر",
+      "wrong": [
+        "عشاء",
+        "ظہر"
+      ]
+    },
+    {
+      "id": "fajr_wake_q27",
+      "prompt": "نبی کریم ﷺ کے رات کے سفر کو کیا کہتے ہیں؟",
+      "answer": "اسراء و معراج",
+      "wrong": [
+        "ہجرت",
+        "حج"
+      ]
+    },
+    {
+      "id": "fajr_wake_q28",
+      "prompt": "کون سی سورت تہائی قرآن کے برابر ہے؟",
+      "answer": "سورۃ الاخلاص",
+      "wrong": [
+        "سورۃ الفاتحہ",
+        "سورۃ الناس"
+      ]
+    },
+    {
+      "id": "fajr_wake_q29",
+      "prompt": "حج کس مہینے میں ہوتا ہے؟",
+      "answer": "ذوالحجہ",
+      "wrong": [
+        "رمضان",
+        "رجب"
+      ]
+    },
+    {
+      "id": "fajr_wake_q30",
+      "prompt": "نبی کریم ﷺ روزہ کس چیز سے افطار کرنا پسند فرماتے تھے؟",
+      "answer": "کھجور",
+      "wrong": [
+        "روٹی",
+        "پنیر"
+      ]
+    },
+    {
+      "id": "fajr_wake_q31",
+      "prompt": "وحی کون سا فرشتہ لاتا تھا؟",
+      "answer": "حضرت جبرائیلؑ",
+      "wrong": [
+        "حضرت میکائیلؑ",
+        "حضرت اسرافیلؑ"
+      ]
+    },
+    {
+      "id": "fajr_wake_q32",
+      "prompt": "قرآن کا سب سے پہلے نازل ہونے والا لفظ کیا تھا؟",
+      "answer": "اقرأ (پڑھ)",
+      "wrong": [
+        "قل (کہہ)",
+        "بسم اللہ"
+      ]
+    },
+    {
+      "id": "fajr_wake_q33",
+      "prompt": "مسلمانوں کا سلام کیا ہے؟",
+      "answer": "السلام علیکم",
+      "wrong": [
+        "خدا حافظ",
+        "پھر ملیں گے"
+      ]
+    },
+    {
+      "id": "fajr_wake_q34",
+      "prompt": "کعبہ کے گرد بڑی مسجد کا نام کیا ہے؟",
+      "answer": "مسجدِ حرام",
+      "wrong": [
+        "مسجدِ اقصیٰ",
+        "مسجدِ قبا"
+      ]
+    },
+    {
+      "id": "fajr_wake_q35",
+      "prompt": "رمضان کے بعد کون سا مہینہ آتا ہے؟",
+      "answer": "شوال",
+      "wrong": [
+        "شعبان",
+        "رجب"
+      ]
+    },
+    {
+      "id": "fajr_wake_q36",
+      "prompt": "رمضان کے بعد کون سی عید آتی ہے؟",
+      "answer": "عید الفطر",
+      "wrong": [
+        "عید الاضحیٰ",
+        "یومِ عاشور"
+      ]
+    },
+    {
+      "id": "fajr_wake_q37",
+      "prompt": "نبی کریم ﷺ کے بعد پہلے خلیفہ کون تھے؟",
+      "answer": "حضرت ابوبکرؓ",
+      "wrong": [
+        "حضرت عمرؓ",
+        "حضرت عثمانؓ"
+      ]
+    },
+    {
+      "id": "fajr_wake_q38",
+      "prompt": "کس نبی کو خلیل اللہ کہا جاتا ہے؟",
+      "answer": "حضرت ابراہیمؑ",
+      "wrong": [
+        "حضرت موسیٰؑ",
+        "حضرت نوحؑ"
+      ]
+    },
+    {
+      "id": "fajr_wake_q39",
+      "prompt": "کس نبی نے اپنے بیٹے اسماعیلؑ کے ساتھ کعبہ کی بنیادیں اٹھائیں؟",
+      "answer": "حضرت ابراہیمؑ",
+      "wrong": [
+        "حضرت نوحؑ",
+        "حضرت داؤدؑ"
+      ]
+    },
+    {
+      "id": "fajr_wake_q40",
+      "prompt": "نماز سے پہلے پاکی کے لیے کیا کرتے ہیں؟",
+      "answer": "وضو",
+      "wrong": [
+        "طواف",
+        "اعتکاف"
+      ]
+    }
+  ]
+}

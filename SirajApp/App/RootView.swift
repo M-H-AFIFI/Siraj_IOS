@@ -9,8 +9,18 @@ struct RootView: View {
     let scheduler: AdhanNotificationScheduler
 
     var body: some View {
+        let backdropCovered = appState.activeReader != nil
+            || appState.activeAdhanAlert != nil
+            || appState.showListenPlayer
+            || appState.showRadioPlayer
+        let dockCollapsed = theme.settings.isNavAlwaysCompact
+            || (theme.settings.isNavShrinkEnabled && appState.isTabBarCollapsed)
+
         ZStack(alignment: .bottom) {
-            SirajRootBackdrop(activePrayer: appState.prayerDay.next?.type)
+            SirajRootBackdrop(
+                activePrayer: appState.prayerDay.next?.type,
+                isPaused: backdropCovered
+            )
 
             if !appState.onboardingComplete {
                 OnboardingView(
@@ -101,6 +111,8 @@ struct RootView: View {
                             radioStore: appState.radioStore,
                             onOpenPlayer: { appState.showRadioPlayer = true }
                         )
+                        .padding(.horizontal, dockCollapsed ? 42 : 0)
+                        .animation(theme.motionEnabled ? .spring(response: 0.32, dampingFraction: 0.84) : nil, value: dockCollapsed)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     } else if appState.audioStore.hasAnyMiniPlayer {
                         QuranMiniPlayer(
@@ -117,6 +129,8 @@ struct RootView: View {
                                 appState.showListenPlayer = true
                             }
                         )
+                        .padding(.horizontal, dockCollapsed ? 42 : 0)
+                        .animation(theme.motionEnabled ? .spring(response: 0.32, dampingFraction: 0.84) : nil, value: dockCollapsed)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
 

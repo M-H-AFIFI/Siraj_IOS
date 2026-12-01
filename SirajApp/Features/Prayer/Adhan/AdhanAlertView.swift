@@ -169,7 +169,7 @@ private struct AdhanAtmosphericBackdrop: View {
     var body: some View {
         let stops = buildSkyStops()
 
-        TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: !animate)) { timeline in
+        TimelineView(.animation(paused: !animate)) { timeline in
             let elapsed = animate ? timeline.date.timeIntervalSinceReferenceDate : 3.2
             let twinkle = animate ? (0.5 - 0.5 * cos(elapsed * (.pi / 7.5))) : 0.5
             let motePhase = animate ? LiveSceneToolkit.positiveMod(elapsed / 18.0, 1.0) : 0.3
@@ -373,7 +373,7 @@ private struct AdhanCelestialCenterpiece: View {
         }()
 
         ZStack {
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !(animate && sounding))) { timeline in
+            TimelineView(.animation(paused: !(animate && sounding))) { timeline in
                 let elapsed = (animate && sounding) ? timeline.date.timeIntervalSinceReferenceDate : 0.0
                 let waveT: Double? = (animate && sounding) ? LiveSceneToolkit.positiveMod(elapsed / 3.6, 1.0) : nil
                 let breath: Double = (animate && sounding) ? (0.5 - 0.5 * cos(elapsed * (.pi / 3.2))) : 0.5

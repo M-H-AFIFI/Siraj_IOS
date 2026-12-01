@@ -29,41 +29,41 @@ struct SirajGlassSpec {
 
         if isBlack {
             return SirajGlassSpec(
-                cardTint: Color.white.opacity(pick(0.065, 0.085, 0.105)),
-                elevatedTint: Color(argbHex: 0xFF141824).opacity(pick(0.76, 0.82, 0.88)),
-                pillTint: Color(argbHex: 0xFF181D29).opacity(pick(0.68, 0.76, 0.84)),
-                topRim: Color.white.opacity(pick(0.42, 0.34, 0.24)),
-                bottomRim: theme.primary.opacity(pick(0.28, 0.22, 0.16)),
-                innerSheen: Color.white.opacity(pick(0.14, 0.11, 0.07)),
-                ambientPrimary: theme.primary.opacity(0.16),
-                ambientSecondary: theme.gold.opacity(0.10),
-                dropShadow: Color.black.opacity(0.55),
+                cardTint: Color.white.opacity(pick(0.05, 0.075, 0.105)),
+                elevatedTint: Color(argbHex: 0xFF141824).opacity(pick(0.62, 0.74, 0.84)),
+                pillTint: Color(argbHex: 0xFF181D29).opacity(pick(0.56, 0.68, 0.80)),
+                topRim: Color.white.opacity(pick(0.48, 0.36, 0.26)),
+                bottomRim: theme.primary.opacity(pick(0.32, 0.24, 0.16)),
+                innerSheen: Color.white.opacity(pick(0.16, 0.11, 0.07)),
+                ambientPrimary: theme.primary.opacity(0.18),
+                ambientSecondary: theme.gold.opacity(0.11),
+                dropShadow: Color.black.opacity(0.52),
                 usesMaterial: !perf
             )
         } else if isDark {
             return SirajGlassSpec(
-                cardTint: Color.white.opacity(pick(0.08, 0.10, 0.13)),
-                elevatedTint: theme.surface.opacity(pick(0.72, 0.80, 0.86)),
-                pillTint: theme.surfaceVariant.opacity(pick(0.68, 0.76, 0.84)),
-                topRim: Color.white.opacity(pick(0.38, 0.30, 0.22)),
-                bottomRim: theme.primary.opacity(pick(0.26, 0.20, 0.15)),
-                innerSheen: Color.white.opacity(pick(0.13, 0.10, 0.06)),
-                ambientPrimary: theme.primary.opacity(0.22),
+                cardTint: Color.white.opacity(pick(0.06, 0.09, 0.13)),
+                elevatedTint: theme.surface.opacity(pick(0.58, 0.72, 0.82)),
+                pillTint: theme.surfaceVariant.opacity(pick(0.54, 0.68, 0.80)),
+                topRim: Color.white.opacity(pick(0.44, 0.32, 0.22)),
+                bottomRim: theme.primary.opacity(pick(0.30, 0.22, 0.15)),
+                innerSheen: Color.white.opacity(pick(0.15, 0.10, 0.06)),
+                ambientPrimary: theme.primary.opacity(0.24),
                 ambientSecondary: theme.secondary.opacity(0.16),
-                dropShadow: Color.black.opacity(0.42),
+                dropShadow: Color.black.opacity(0.38),
                 usesMaterial: !perf
             )
         } else {
             return SirajGlassSpec(
-                cardTint: Color.white.opacity(pick(0.54, 0.66, 0.78)),
-                elevatedTint: Color.white.opacity(pick(0.72, 0.82, 0.90)),
-                pillTint: Color.white.opacity(pick(0.66, 0.76, 0.86)),
-                topRim: Color.white.opacity(pick(0.92, 0.82, 0.70)),
-                bottomRim: theme.primary.opacity(pick(0.22, 0.18, 0.14)),
-                innerSheen: Color.white.opacity(pick(0.48, 0.36, 0.24)),
-                ambientPrimary: theme.primary.opacity(0.18),
+                cardTint: Color.white.opacity(pick(0.42, 0.58, 0.74)),
+                elevatedTint: Color.white.opacity(pick(0.58, 0.74, 0.86)),
+                pillTint: Color.white.opacity(pick(0.54, 0.70, 0.82)),
+                topRim: Color.white.opacity(pick(0.95, 0.84, 0.72)),
+                bottomRim: theme.primary.opacity(pick(0.26, 0.20, 0.14)),
+                innerSheen: Color.white.opacity(pick(0.52, 0.38, 0.24)),
+                ambientPrimary: theme.primary.opacity(0.20),
                 ambientSecondary: theme.gold.opacity(0.14),
-                dropShadow: Color.black.opacity(0.10),
+                dropShadow: Color.black.opacity(0.09),
                 usesMaterial: !perf
             )
         }
@@ -141,6 +141,7 @@ extension View {
 struct SirajRootBackdrop: View {
     @Environment(\.sirajTheme) private var theme
     var activePrayer: PrayerType? = nil
+    var isPaused: Bool = false
 
     var body: some View {
         ZStack {
@@ -151,7 +152,8 @@ struct SirajRootBackdrop: View {
                     themeId: theme.settings.liveTheme,
                     intensity: theme.settings.liveBackgroundIntensity,
                     isTimeSyncEnabled: theme.settings.isWeatherBackgroundEnabled,
-                    activePrayer: activePrayer
+                    activePrayer: activePrayer,
+                    isPaused: isPaused
                 )
                 .ignoresSafeArea()
             } else if theme.isGlass {

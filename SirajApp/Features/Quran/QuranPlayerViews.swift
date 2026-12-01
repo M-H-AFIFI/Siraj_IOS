@@ -78,7 +78,7 @@ struct SirajEqualizerBars: View {
     var body: some View {
         let tint = color ?? theme.primary
         if isPlaying && theme.motionEnabled {
-            TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { context in
+            TimelineView(.animation) { context in
                 let t = context.date.timeIntervalSinceReferenceDate
                 bars(tint: tint, levels: [
                     0.35 + 0.65 * abs(sin(t * 5.2)),
@@ -123,7 +123,7 @@ struct WavyProgressBar: View {
             let midY = geo.size.height / 2
             let splitX = w * CGFloat(shown)
 
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying || !theme.motionEnabled)) { ctx in
+            TimelineView(.animation(paused: !isPlaying || !theme.motionEnabled)) { ctx in
                 let phase = (isPlaying && theme.motionEnabled) ? ctx.date.timeIntervalSinceReferenceDate * 4.2 : 0
                 Canvas { canvas, size in
                     let amp: CGFloat = (isPlaying && theme.motionEnabled) ? amplitude : 0

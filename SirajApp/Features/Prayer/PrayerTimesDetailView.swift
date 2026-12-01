@@ -12,16 +12,16 @@ struct PrayerTimesDetailView: View {
     var body: some View {
         let isPinned = appState.pinnedSkyTime != nil
         let paused = isPinned || !theme.motionEnabled || scenePhase != .active
+        let day = appState.prayerDay
+        let moon = MoonPhase.at(appState.currentTime)
 
-        TimelineView(.animation(minimumInterval: isPinned ? 60 : (1.0 / 10.0), paused: paused)) { timeline in
+        TimelineView(.animation(paused: paused)) { timeline in
             let now = appState.pinnedSkyTime ?? timeline.date
-            let day = PrayerCalculator.today(place: appState.activePlace, settings: appState.settings.calculationSettings, now: now)
             let state = PrayerState.at(day: day, now: now)
             let skyMoment = SkyTimeline.at(now, prayers: day.entries)
             let skyColors = SkyPalette.tint(skyMoment.colors, accent: theme.scheme.primary)
-            let displayed = state?.prayer ?? day.next ?? day[.fajr]
+            let displayed = state?.prayer ?? day.entries.first(where: { $0.time > now }) ?? day.next ?? day[.fajr]
             let arc = SolarArc.at(now, prayers: day.entries, next: displayed)
-            let moon = MoonPhase.at(now)
             let animT = isPinned ? 4.2 : timeline.date.timeIntervalSinceReferenceDate
 
             ScrollView {

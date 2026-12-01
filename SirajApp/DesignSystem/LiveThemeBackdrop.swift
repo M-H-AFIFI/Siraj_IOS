@@ -396,7 +396,7 @@ struct LiveSceneArtwork: View {
     var intensity: LiveBackgroundIntensity = .balanced
     var isTimeSyncEnabled: Bool = false
     var animate: Bool = true
-    var fps: Double = 30.0
+    var fps: Double? = nil
     var speedScale: Double = 1.0
 
     var body: some View {
@@ -412,8 +412,13 @@ struct LiveSceneArtwork: View {
         let syncedStars = (isTimeSyncEnabled && !ownsStars)
             ? LiveSkyTimeResolver.starVisibility(minutesOfDay: minutes) * (colors.isDark ? 0.55 : 0.10)
             : 0.0
+        let schedule: AnimationTimelineSchedule = if let fps {
+            .animation(minimumInterval: 1.0 / max(5.0, fps), paused: paused)
+        } else {
+            .animation(paused: paused)
+        }
 
-        TimelineView(.animation(minimumInterval: 1.0 / max(5.0, fps), paused: paused)) { timeline in
+        TimelineView(schedule) { timeline in
             let t = paused
                 ? LiveSceneToolkit.restSeconds
                 : (timeline.date.timeIntervalSinceReferenceDate * intensity.motionScale * speedScale)
@@ -503,6 +508,7 @@ struct LiveThemeBackdrop: View {
     let intensity: LiveBackgroundIntensity
     var isTimeSyncEnabled: Bool = false
     var activePrayer: PrayerType? = nil
+    var isPaused: Bool = false
 
     var body: some View {
         let colors = LiveSceneDrawColors.resolve(
@@ -527,8 +533,8 @@ struct LiveThemeBackdrop: View {
                 themeId: themeId,
                 intensity: intensity,
                 isTimeSyncEnabled: isTimeSyncEnabled,
-                animate: true,
-                fps: 30.0
+                animate: !isPaused,
+                fps: nil
             )
             LinearGradient(
                 stops: [
