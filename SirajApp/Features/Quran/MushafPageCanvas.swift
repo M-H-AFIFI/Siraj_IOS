@@ -30,11 +30,11 @@ private struct RenderedLine {
 final class PreparedMushafLayout: @unchecked Sendable {
     let page: MushafPage
     let edition: MushafEdition
-    let setting: PageSettingKind
+    fileprivate let setting: PageSettingKind
     let pageFace: QcfFaceMetrics
     let basmalahFace: QcfFaceMetrics?
     let bannerFace: QcfFaceMetrics?
-    let lines: [RenderedLine]
+    fileprivate let lines: [RenderedLine]
     let columnEm: CGFloat
     let minColumnEm: CGFloat
     let firstLineNumber: Int
@@ -52,7 +52,7 @@ final class PreparedMushafLayout: @unchecked Sendable {
     let basmalahText: String?
     let usesShamarlyTitles: Bool
 
-    init(
+    fileprivate init(
         page: MushafPage,
         edition: MushafEdition,
         setting: PageSettingKind,
@@ -532,7 +532,7 @@ enum MushafLayoutBuilder {
         return trimmed.unicodeScalars.allSatisfy { ($0.value >= 0x0660 && $0.value <= 0x0669) || $0.value == 0x06DD }
     }
 
-    static func place(layout: PreparedMushafLayout, width: CGFloat, height: CGFloat, sideMargin: CGFloat) -> PlacedMushafPage? {
+    fileprivate static func place(layout: PreparedMushafLayout, width: CGFloat, height: CGFloat, sideMargin: CGFloat) -> PlacedMushafPage? {
         guard width > 0, height > 0 else { return nil }
         let column = width - 2 * sideMargin
         guard column > 0 else { return nil }
