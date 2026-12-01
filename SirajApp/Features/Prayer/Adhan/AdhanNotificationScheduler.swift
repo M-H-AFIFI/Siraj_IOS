@@ -302,6 +302,7 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
                 content.body = "\(localizer.string("azan_time_now", lang: lang))\(sep)\(clock)"
                 content.categoryIdentifier = Self.categoryId
                 content.userInfo = [
+                    "kind": "prayer",
                     "prayer": prayer.rawValue,
                     "prayerTimeMs": Int64(alert.fireDate.timeIntervalSince1970 * 1000)
                 ]
@@ -339,9 +340,10 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
                 if isFajrBilalNotice {
                     content.categoryIdentifier = Self.preFajrCategoryId
                     let fajrMs = Int64((alert.prayerTime ?? alert.fireDate).timeIntervalSince1970 * 1000)
-                    content.userInfo = ["prayer": prayer.rawValue, "prayerTimeMs": fajrMs]
+                    content.userInfo = ["kind": "pre_prayer", "prayer": prayer.rawValue, "prayerTimeMs": fajrMs]
                     content.sound = settings.prePrayerReminderMinutes == 0 ? nil : (isSilent ? nil : .default)
                 } else {
+                    content.userInfo = ["kind": "pre_prayer", "prayer": prayer.rawValue]
                     content.sound = isSilent ? nil : .default
                 }
 
@@ -449,9 +451,10 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         let info = notification.request.content.userInfo
+        let isPrePrayer = (info["kind"] as? String) == "pre_prayer"
         let rawPrayer = info["prayer"] as? String
         let isTest = info["isTest"] as? Bool ?? false
-        if let rawPrayer, let prayer = PrayerType(rawValue: rawPrayer), prayer != .sunrise {
+        if !isPrePrayer, let rawPrayer, let prayer = PrayerType(rawValue: rawPrayer), prayer != .sunrise {
             let openScreen = await MainActor.run {
                 self.resolvedShouldOpen(for: prayer, isTest: isTest, explicitOpenAction: false)
             }
@@ -484,7 +487,8 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
             await MainActor.run { self.persistFajrAwake(fajrMs) }
             return
         }
-        if let rawPrayer = info["prayer"] as? String,
+        let isPrePrayer = (info["kind"] as? String) == "pre_prayer"
+        if !isPrePrayer, let rawPrayer = info["prayer"] as? String,
            let prayer = PrayerType(rawValue: rawPrayer), prayer != .sunrise {
             let isTest = info["isTest"] as? Bool ?? false
             let explicitOpen = response.actionIdentifier == Self.openActionId || response.actionIdentifier == UNNotificationDefaultActionIdentifier
