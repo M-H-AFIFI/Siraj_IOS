@@ -567,12 +567,22 @@ private struct MihrabCalendarView: View {
         month = m
     }
 
+    @MainActor private static var monthFormatters: [String: DateFormatter] = [:]
+
     private func monthTitle(_ date: CivilDate) -> String {
-        let df = DateFormatter()
-        df.calendar = Calendar(identifier: .gregorian)
-        df.timeZone = TimeZone(secondsFromGMT: 0)
-        df.locale = Locale(identifier: SirajLocalizer.baseLanguage(theme.language))
-        df.dateFormat = "MMM yyyy"
+        let lang = SirajLocalizer.baseLanguage(theme.language)
+        let df: DateFormatter
+        if let cached = Self.monthFormatters[lang] {
+            df = cached
+        } else {
+            let created = DateFormatter()
+            created.calendar = Calendar(identifier: .gregorian)
+            created.timeZone = TimeZone(secondsFromGMT: 0)
+            created.locale = Locale(identifier: lang)
+            created.dateFormat = "MMM yyyy"
+            Self.monthFormatters[lang] = created
+            df = created
+        }
         return theme.digits(DigitFormatter.toWestern(df.string(from: date.utcMidnight)))
     }
 
@@ -585,11 +595,16 @@ private struct MihrabCalendarView: View {
         }
     }
 
-    private static func monthLength(year: Int, month: Int) -> Int {
+    private static let utcGregorianCalendar: Calendar = {
         var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        cal.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+        return cal
+    }()
+
+    private static func monthLength(year: Int, month: Int) -> Int {
         let comps = DateComponents(year: year, month: month, day: 1)
-        guard let date = cal.date(from: comps), let range = cal.range(of: .day, in: .month, for: date) else {
+        guard let date = utcGregorianCalendar.date(from: comps),
+              let range = utcGregorianCalendar.range(of: .day, in: .month, for: date) else {
             return 30
         }
         return range.count

@@ -579,12 +579,22 @@ struct IslamicCalendarView: View {
         }
     }
 
+    @MainActor private static var spanFormatters: [String: DateFormatter] = [:]
+
     private func gregorianSpanText(start: CivilDate, end: CivilDate) -> String {
-        let df = DateFormatter()
-        df.calendar = Calendar(identifier: .gregorian)
-        df.timeZone = TimeZone(secondsFromGMT: 0)
-        df.locale = Locale(identifier: SirajLocalizer.baseLanguage(theme.language))
-        df.dateFormat = "MMM yyyy"
+        let lang = SirajLocalizer.baseLanguage(theme.language)
+        let df: DateFormatter
+        if let cached = Self.spanFormatters[lang] {
+            df = cached
+        } else {
+            let created = DateFormatter()
+            created.calendar = Calendar(identifier: .gregorian)
+            created.timeZone = TimeZone(secondsFromGMT: 0)
+            created.locale = Locale(identifier: lang)
+            created.dateFormat = "MMM yyyy"
+            Self.spanFormatters[lang] = created
+            df = created
+        }
         let a = df.string(from: start.utcMidnight)
         let b = df.string(from: end.utcMidnight)
         let raw = a == b ? a : "\(a) / \(b)"

@@ -31,6 +31,12 @@ public final class UserDataStore: @unchecked Sendable {
     public let isUsingFallbackContainer: Bool
 
     private let lock = NSLock()
+    private let decoder = JSONDecoder()
+    private let encoder: JSONEncoder = {
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return enc
+    }()
     private let settingsURL: URL
     private let progressURL: URL
     private let readingPositionURL: URL
@@ -324,7 +330,7 @@ public final class UserDataStore: @unchecked Sendable {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         do {
             let data = try Data(contentsOf: url)
-            return try JSONDecoder().decode(type, from: data)
+            return try decoder.decode(type, from: data)
         } catch {
             let badURL = url.deletingPathExtension().appendingPathExtension("bad.json")
             try? FileManager.default.removeItem(at: badURL)
@@ -336,8 +342,6 @@ public final class UserDataStore: @unchecked Sendable {
     private func writeJSON<T: Encodable>(_ value: T, to url: URL) {
         let fm = FileManager.default
         try? fm.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         guard let data = try? encoder.encode(value) else { return }
         try? data.write(to: url, options: .atomic)
     }

@@ -33,16 +33,14 @@ struct RootView: View {
                 OnboardingView(
                     appState: appState,
                     locationService: locationService,
-                    onPreviewVoice: { voiceId in
-                        audioEngine.playPreview(voiceId: voiceId, volume: appState.settings.adhanVolume)
-                    },
-                    onStopPreview: {
-                        audioEngine.stop()
-                    },
-                    onRequestNotifications: {
-                        _ = await scheduler.requestAuthorization()
+                    audioEngine: audioEngine,
+                    scheduler: scheduler,
+                    onOpenWidgets: {
+                        appState.selectedTab = .settings
+                        appState.requestedRoute = "widgets"
                     }
                 )
+                .environment(\.sirajBackdropPaused, backdropCovered)
             } else {
                 Group {
                     switch appState.selectedTab {

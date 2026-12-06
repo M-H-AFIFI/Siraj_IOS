@@ -9,36 +9,49 @@ private struct LocaleBundlePayload: Codable {
 public final class SirajLocalizer: @unchecked Sendable {
     public static let supportedLanguages: [String] = ["en", "ar", "tr", "ur"]
 
-    private let tables: [String: [String: String]]
-    private let plurals: [String: [String: [String: String]]]
-    private let arrays: [String: [String: [String]]]
+    private let lock = NSLock()
+    private let bundle: Bundle?
+    private let subdirectory: String?
+    private var loadedLanguages: Set<String>
+    private var tables: [String: [String: String]]
+    private var plurals: [String: [String: [String: String]]]
+    private var arrays: [String: [String: [String]]]
 
     public init(
         tables: [String: [String: String]],
         plurals: [String: [String: [String: String]]] = [:],
         arrays: [String: [String: [String]]] = [:]
     ) {
+        self.bundle = nil
+        self.subdirectory = nil
+        self.loadedLanguages = Set(Self.supportedLanguages)
         self.tables = tables
         self.plurals = plurals
         self.arrays = arrays
     }
 
-    public convenience init(bundle: Bundle, subdirectory: String? = "Data") {
-        var loadedStrings: [String: [String: String]] = [:]
-        var loadedPlurals: [String: [String: [String: String]]] = [:]
-        var loadedArrays: [String: [String: [String]]] = [:]
+    public init(bundle: Bundle, subdirectory: String? = "Data") {
+        // Load each language bundle lazily on first lookup so cold launch skips decoding unused locales.
+        self.bundle = bundle
+        self.subdirectory = subdirectory
+        self.loadedLanguages = []
+        self.tables = [:]
+        self.plurals = [:]
+        self.arrays = [:]
+    }
 
-        for lang in Self.supportedLanguages {
-            let url = bundle.url(forResource: lang, withExtension: "json", subdirectory: subdirectory)
-                ?? bundle.url(forResource: lang, withExtension: "json")
-            if let url, let data = try? Data(contentsOf: url),
-               let payload = try? JSONDecoder().decode(LocaleBundlePayload.self, from: data) {
-                loadedStrings[lang] = payload.strings
-                loadedPlurals[lang] = payload.plurals ?? [:]
-                loadedArrays[lang] = payload.arrays ?? [:]
-            }
+    private func ensureLoadedLocked(_ lang: String) {
+        guard !loadedLanguages.contains(lang) else { return }
+        loadedLanguages.insert(lang)
+        guard let bundle else { return }
+        let url = bundle.url(forResource: lang, withExtension: "json", subdirectory: subdirectory)
+            ?? bundle.url(forResource: lang, withExtension: "json")
+        if let url, let data = try? Data(contentsOf: url),
+           let payload = try? JSONDecoder().decode(LocaleBundlePayload.self, from: data) {
+            tables[lang] = payload.strings
+            plurals[lang] = payload.plurals ?? [:]
+            arrays[lang] = payload.arrays ?? [:]
         }
-        self.init(tables: loadedStrings, plurals: loadedPlurals, arrays: loadedArrays)
     }
 
     public static func baseLanguage(_ language: String) -> String {
@@ -57,8 +70,14 @@ public final class SirajLocalizer: @unchecked Sendable {
 
     public func string(_ key: String, lang: String) -> String {
         let base = Self.baseLanguage(lang)
+        lock.lock()
+        defer { lock.unlock() }
+        ensureLoadedLocked(base)
         if let value = tables[base]?[key] { return value }
-        if let fallback = tables["en"]?[key] { return fallback }
+        if base != "en" {
+            ensureLoadedLocked("en")
+            if let fallback = tables["en"]?[key] { return fallback }
+        }
         return key
     }
 
@@ -77,16 +96,39 @@ public final class SirajLocalizer: @unchecked Sendable {
 
     public func pluralArray(_ key: String, count: Int, lang: String, args: [Any]) -> String {
         let base = Self.baseLanguage(lang)
-        let forms = plurals[base]?[key] ?? plurals["en"]?[key] ?? [:]
-        let quantity = Self.pluralQuantity(count: count, lang: base)
-        let template = forms[quantity] ?? forms["other"] ?? string(key, lang: lang)
+        let template: String = {
+            lock.lock()
+            defer { lock.unlock() }
+            ensureLoadedLocked(base)
+            let quantity = Self.pluralQuantity(count: count, lang: base)
+            if let forms = plurals[base]?[key], let hit = forms[quantity] ?? forms["other"] {
+                return hit
+            }
+            if base != "en" {
+                ensureLoadedLocked("en")
+                if let forms = plurals["en"]?[key], let hit = forms[quantity] ?? forms["other"] {
+                    return hit
+                }
+            }
+            if let value = tables[base]?[key] { return value }
+            if base != "en", let fallback = tables["en"]?[key] { return fallback }
+            return key
+        }()
         let allArgs = args.isEmpty ? [count] : args
         return formatTemplate(template, args: allArgs)
     }
 
     public func array(_ key: String, lang: String) -> [String] {
         let base = Self.baseLanguage(lang)
-        return arrays[base]?[key] ?? arrays["en"]?[key] ?? []
+        lock.lock()
+        defer { lock.unlock() }
+        ensureLoadedLocked(base)
+        if let hit = arrays[base]?[key] { return hit }
+        if base != "en" {
+            ensureLoadedLocked("en")
+            if let fallback = arrays["en"]?[key] { return fallback }
+        }
+        return []
     }
 
     public func formatTemplate(_ template: String, args: [Any]) -> String {
