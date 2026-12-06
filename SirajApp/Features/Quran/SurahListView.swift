@@ -48,7 +48,7 @@ struct SurahListView: View {
                     mainIndexBody
                 }
             }
-            .background(Color.clear)
+            .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
             .navigationTitle(theme.t("nav_quran"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -104,6 +104,12 @@ struct SurahListView: View {
             }
             .task { consumeRequestedQuranRoute() }
             .onChange(of: appState.requestedQuranRoute) { _, _ in consumeRequestedQuranRoute() }
+        }
+        .onAppear {
+            appState.setDetailDepth(path.count, for: .quran)
+        }
+        .onChange(of: path.count) { _, count in
+            appState.setDetailDepth(count, for: .quran)
         }
     }
 

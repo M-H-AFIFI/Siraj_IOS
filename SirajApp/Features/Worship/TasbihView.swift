@@ -109,10 +109,11 @@ struct TasbihView: View {
                 Spacer(minLength: 16)
 
                 bottomControls
-                    .padding(.bottom, 112)
+                    .padding(.bottom, 28)
             }
             .padding(.horizontal, 24)
         }
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("tasbih_title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

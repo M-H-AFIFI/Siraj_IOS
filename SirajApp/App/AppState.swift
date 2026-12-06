@@ -19,6 +19,7 @@ final class AppState {
     var onboardingComplete: Bool
     var selectedTab: SirajTab = .prayer
     var isTabBarCollapsed: Bool = false
+    var detailDepthByTab: [SirajTab: Int] = [:]
     var pinnedSkyTime: Date?
     var activeAdhanAlert: PrayerType?
     var isAdhanAlertTest = false
@@ -107,6 +108,20 @@ final class AppState {
 
     var activePlace: Place {
         settings.cachedLocation ?? .cairoDefault
+    }
+
+    var isShowingDetailScreen: Bool {
+        (detailDepthByTab[selectedTab] ?? 0) > 0
+    }
+
+    func setDetailDepth(_ depth: Int, for tab: SirajTab) {
+        let clamped = max(0, depth)
+        if detailDepthByTab[tab] != clamped {
+            detailDepthByTab[tab] = clamped
+        }
+        if tab == selectedTab && clamped > 0 && isTabBarCollapsed {
+            isTabBarCollapsed = false
+        }
     }
 
     var hijriCalendar: SirajHijriCalendar {

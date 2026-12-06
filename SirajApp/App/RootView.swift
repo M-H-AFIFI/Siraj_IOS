@@ -13,14 +13,21 @@ struct RootView: View {
             || appState.activeAdhanAlert != nil
             || appState.showListenPlayer
             || appState.showRadioPlayer
-        let dockCollapsed = theme.settings.isNavAlwaysCompact
-            || (theme.settings.isNavShrinkEnabled && appState.isTabBarCollapsed)
+        let showTabBar = !appState.isShowingDetailScreen
+        let dockCollapsed = showTabBar && (
+            theme.settings.isNavAlwaysCompact
+                || (theme.settings.isNavShrinkEnabled && appState.isTabBarCollapsed)
+        )
 
         ZStack(alignment: .bottom) {
-            SirajRootBackdrop(
-                activePrayer: appState.prayerDay.next?.type,
-                isPaused: backdropCovered
-            )
+            if !appState.onboardingComplete {
+                SirajRootBackdrop(
+                    activePrayer: appState.prayerDay.next?.type,
+                    isPaused: backdropCovered
+                )
+            } else {
+                theme.background.ignoresSafeArea()
+            }
 
             if !appState.onboardingComplete {
                 OnboardingView(
@@ -104,6 +111,7 @@ struct RootView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .environment(\.sirajBackdropPaused, backdropCovered)
 
                 VStack(spacing: 8) {
                     if appState.radioStore.hasMiniPlayer && (appState.radioStore.isPlaying || appState.radioStore.isBuffering || !appState.audioStore.hasAnyMiniPlayer) {
@@ -111,7 +119,8 @@ struct RootView: View {
                             radioStore: appState.radioStore,
                             onOpenPlayer: { appState.showRadioPlayer = true }
                         )
-                        .padding(.horizontal, dockCollapsed ? 42 : 0)
+                        .padding(.horizontal, dockCollapsed ? 22 : 0)
+                        .padding(.bottom, showTabBar ? 0 : 8)
                         .animation(theme.motionEnabled ? .spring(response: 0.32, dampingFraction: 0.84) : nil, value: dockCollapsed)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     } else if appState.audioStore.hasAnyMiniPlayer {
@@ -129,15 +138,20 @@ struct RootView: View {
                                 appState.showListenPlayer = true
                             }
                         )
-                        .padding(.horizontal, dockCollapsed ? 42 : 0)
+                        .padding(.horizontal, dockCollapsed ? 22 : 0)
+                        .padding(.bottom, showTabBar ? 0 : 8)
                         .animation(theme.motionEnabled ? .spring(response: 0.32, dampingFraction: 0.84) : nil, value: dockCollapsed)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
 
-                    FloatingTabBar(selectedTab: $appState.selectedTab, isCollapsed: appState.isTabBarCollapsed)
-                        .onChange(of: appState.selectedTab) { _, _ in
-                            appState.isTabBarCollapsed = false
-                        }
+                    if showTabBar {
+                        FloatingTabBar(selectedTab: $appState.selectedTab, isCollapsed: appState.isTabBarCollapsed)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
+                .animation(theme.motionEnabled ? .spring(response: 0.30, dampingFraction: 0.86) : nil, value: showTabBar)
+                .onChange(of: appState.selectedTab) { _, _ in
+                    appState.isTabBarCollapsed = false
                 }
             }
         }

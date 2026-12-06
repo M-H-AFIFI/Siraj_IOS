@@ -160,7 +160,7 @@ struct SettingsHubView: View {
                     set: { appState.isTabBarCollapsed = $0 }
                 )
             )
-            .background(Color.clear)
+            .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
             .navigationTitle(theme.t("settings_title"))
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: SettingsRoute.self) { route in
@@ -216,6 +216,12 @@ struct SettingsHubView: View {
         }
         .task {
             consumeRequestedRoute()
+        }
+        .onAppear {
+            appState.setDetailDepth(path.count, for: .settings)
+        }
+        .onChange(of: path.count) { _, count in
+            appState.setDetailDepth(count, for: .settings)
         }
         .onChange(of: appState.requestedRoute) { _, _ in
             consumeRequestedRoute()
@@ -411,7 +417,7 @@ struct SettingsHubView: View {
                                 themeId: activeScene.id,
                                 intensity: appState.settings.liveBackgroundIntensity,
                                 isTimeSyncEnabled: appState.settings.isWeatherBackgroundEnabled,
-                                animate: true,
+                                animate: path.isEmpty,
                                 fps: 20.0,
                                 speedScale: 0.85
                             )

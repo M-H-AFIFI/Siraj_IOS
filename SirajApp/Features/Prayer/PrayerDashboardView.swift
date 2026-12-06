@@ -127,18 +127,15 @@ struct PrayerDashboardView: View {
                 .padding(.bottom, 118)
             }
             .scrollIndicators(.hidden)
-            .modifier(ScrollCollapseTracker { delta in
-                guard appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact else {
-                    if appState.isTabBarCollapsed { appState.isTabBarCollapsed = false }
-                    return
-                }
-                if delta > 0 {
-                    appState.isTabBarCollapsed = true
-                } else {
-                    appState.isTabBarCollapsed = false
-                }
-            })
-            .background(Color.clear)
+            .scrollCollapseTracker(
+                enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact,
+                isCollapsed: Binding(
+                    get: { appState.isTabBarCollapsed },
+                    set: { appState.isTabBarCollapsed = $0 }
+                )
+            )
+            .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: PrayerRoute.self) { route in
                 switch route {
                 case .detail:
@@ -156,6 +153,12 @@ struct PrayerDashboardView: View {
             .sheet(isPresented: $showHijriSheet) {
                 HijriDateSheetView(appState: appState)
             }
+        }
+        .onAppear {
+            appState.setDetailDepth(path.count, for: .prayer)
+        }
+        .onChange(of: path.count) { _, count in
+            appState.setDetailDepth(count, for: .prayer)
         }
     }
 }

@@ -149,8 +149,8 @@ struct WorshipHubView: View {
                     set: { appState.isTabBarCollapsed = $0 }
                 )
             )
-            .background(Color.clear)
-            .navigationBarHidden(true)
+            .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: WorshipRoute.self) { route in
                 switch route {
                 case .azkar(let key):
@@ -187,6 +187,10 @@ struct WorshipHubView: View {
         .onAppear {
             worshipStore.refreshForToday()
             consumeRequestedRoute()
+            appState.setDetailDepth(path.count, for: .azkar)
+        }
+        .onChange(of: path.count) { _, count in
+            appState.setDetailDepth(count, for: .azkar)
         }
         .onChange(of: appState.requestedWorshipRoute) { _, _ in
             consumeRequestedRoute()
@@ -548,9 +552,8 @@ struct WorshipHubView: View {
                         }
 
                         Text(
-                            active != nil
-                                ? (radio.nowPlaying ?? active!.localizedDescription(language: theme.language))
-                                : theme.t("radio_tap_to_browse_channels")
+                            active.map { radio.nowPlaying ?? $0.localizedDescription(language: theme.language) }
+                                ?? theme.t("radio_tap_to_browse_channels")
                         )
                         .font(theme.scaledFont(size: 12))
                         .foregroundStyle(theme.outline)
