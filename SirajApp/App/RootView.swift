@@ -20,14 +20,10 @@ struct RootView: View {
         )
 
         ZStack(alignment: .bottom) {
-            if !appState.onboardingComplete {
-                SirajRootBackdrop(
-                    activePrayer: appState.prayerDay.next?.type,
-                    isPaused: backdropCovered
-                )
-            } else {
-                theme.background.ignoresSafeArea()
-            }
+            SirajRootBackdrop(
+                activePrayer: appState.prayerDay.next?.type,
+                isPaused: appState.onboardingComplete || backdropCovered
+            )
 
             if !appState.onboardingComplete {
                 OnboardingView(

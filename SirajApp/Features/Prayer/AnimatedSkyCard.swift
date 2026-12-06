@@ -10,7 +10,7 @@ struct AnimatedSkyCard: View {
     let onTapHijri: () -> Void
     let onTapCard: () -> Void
 
-    @State private var isVisible = false
+    @State private var isVisible = true
 
     private static let countdownSlot = "{countdown}"
     private static let hijriGold = Color(argbHex: 0xFFE5B558)
@@ -45,6 +45,7 @@ struct AnimatedSkyCard: View {
                 t: animT
             )
         }
+        .id(paused)
         .onAppear { isVisible = true }
         .onDisappear { isVisible = false }
     }

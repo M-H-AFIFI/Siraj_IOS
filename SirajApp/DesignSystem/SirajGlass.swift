@@ -146,19 +146,23 @@ extension EnvironmentValues {
 struct SirajScreenBackdropModifier: ViewModifier {
     @Environment(\.sirajBackdropPaused) private var externallyPaused
     let activePrayer: PrayerType?
-    @State private var isVisible = false
+    @State private var isVisible = true
 
     func body(content: Content) -> some View {
-        content
-            .background {
-                SirajRootBackdrop(
-                    activePrayer: activePrayer,
-                    isPaused: externallyPaused || !isVisible
-                )
-                .ignoresSafeArea()
-            }
-            .onAppear { isVisible = true }
-            .onDisappear { isVisible = false }
+        ZStack {
+            SirajRootBackdrop(
+                activePrayer: activePrayer,
+                isPaused: externallyPaused || !isVisible
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+
+            content
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear { isVisible = true }
+        .onDisappear { isVisible = false }
     }
 }
 

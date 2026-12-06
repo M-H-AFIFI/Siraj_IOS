@@ -72,13 +72,7 @@ struct FloatingTabBar: View {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     }
                     guard selectedTab != tab else { return }
-                    if theme.motionEnabled {
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.80)) {
-                            selectedTab = tab
-                        }
-                    } else {
-                        selectedTab = tab
-                    }
+                    selectedTab = tab
                 } label: {
                     VStack(spacing: collapsed ? 0 : 2) {
                         ZStack {
@@ -173,6 +167,7 @@ struct FloatingTabBar: View {
             }
         }
         .animation(theme.motionEnabled ? .spring(response: 0.30, dampingFraction: 0.82) : nil, value: collapsed)
+        .animation(theme.motionEnabled ? .spring(response: 0.30, dampingFraction: 0.80) : nil, value: selectedTab)
     }
 
     @ViewBuilder

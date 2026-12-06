@@ -432,6 +432,7 @@ struct LiveSceneArtwork: View {
                 drawScene(ctx: &ctx, size: size, id: def.id, colors: colors, t: t, detail: intensity.detailAlphaScale)
             }
         }
+        .id(paused)
     }
 
     private func drawSky(
