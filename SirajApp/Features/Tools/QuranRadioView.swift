@@ -423,29 +423,43 @@ struct QuranRadioPlayerView: View {
         let station = radioStore.activeStation ?? radioStore.lastStation ?? QuranRadioStation.stations[0]
         let isPinned = radioStore.isPinned(station.id)
         let isBusy = radioStore.isBuffering || radioStore.isReconnecting
+        let dragScale = 1.0 - min(0.04, max(0, dismissDragY) / 2600.0)
 
         GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
-            let artSize = min(max(164, w - 72), min(296, h * 0.35))
+            let artSize = min(max(176, w - 64), min(320, h * 0.38))
 
             ZStack {
                 theme.background.ignoresSafeArea()
 
-                Image(station.artworkAsset)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: w, height: h)
-                    .clipped()
-                    .blur(radius: 64)
-                    .opacity(theme.isDark ? 0.30 : 0.18)
+                if !theme.isBlack {
+                    Image(station.artworkAsset)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: w, height: h)
+                        .scaleEffect(1.22)
+                        .clipped()
+                        .saturation(theme.isDark ? 1.55 : 1.35)
+                        .blur(radius: 72)
+                        .opacity(theme.isDark ? 0.42 : 0.24)
+                        .ignoresSafeArea()
+                        .animation(theme.motionEnabled ? .easeInOut(duration: 0.45) : nil, value: station.id)
+
+                    RadialGradient(
+                        colors: [theme.primary.opacity(theme.isDark ? 0.22 : 0.14), .clear],
+                        center: UnitPoint(x: 0.16, y: 0.14),
+                        startRadius: 10,
+                        endRadius: max(w, h) * 0.62
+                    )
                     .ignoresSafeArea()
+                }
 
                 LinearGradient(
-                    colors: [
-                        theme.background.opacity(theme.isDark ? 0.35 : 0.45),
-                        theme.background.opacity(theme.isDark ? 0.85 : 0.90),
-                        theme.background.opacity(0.96)
+                    stops: [
+                        .init(color: theme.background.opacity(theme.isDark ? 0.28 : 0.36), location: 0.0),
+                        .init(color: theme.background.opacity(theme.isDark ? 0.68 : 0.78), location: 0.54),
+                        .init(color: theme.background.opacity(theme.isDark ? 0.94 : 0.96), location: 1.0)
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -453,62 +467,84 @@ struct QuranRadioPlayerView: View {
                 .ignoresSafeArea()
 
                 VStack(spacing: 0) {
-                    VStack(spacing: 8) {
+                    VStack(spacing: 0) {
                         Capsule()
                             .fill(theme.onSurface.opacity(0.24))
-                            .frame(width: 38, height: 5)
+                            .frame(width: 36, height: 5)
                             .padding(.top, 8)
+                            .padding(.bottom, 8)
                         topBar(station: station)
+
+                        Spacer(minLength: 12)
+
+                        ZStack(alignment: .topTrailing) {
+                            QuranRadioArtwork(station: station, size: artSize, cornerRadius: 24)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                        .strokeBorder(
+                                            LinearGradient(
+                                                colors: [
+                                                    Color.white.opacity(theme.isDark ? 0.24 : 0.60),
+                                                    Color.white.opacity(theme.isDark ? 0.06 : 0.12)
+                                                ],
+                                                startPoint: .topLeading,
+                                                endPoint: .bottomTrailing
+                                            ),
+                                            lineWidth: 0.9
+                                        )
+                                )
+
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(radioStore.isPlaying ? Color(argbHex: 0xFF34D399) : theme.gold)
+                                    .frame(width: 7, height: 7)
+                                Text(theme.t("radio_live_badge"))
+                                    .font(theme.scaledFont(size: 10.5, weight: .black))
+                                    .foregroundStyle(.white)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background {
+                                Capsule().fill(.ultraThinMaterial)
+                                Capsule().fill(Color.black.opacity(0.42))
+                            }
+                            .padding(12)
+                        }
+                        .shadow(
+                            color: Color.black.opacity(theme.isDark ? 0.54 : 0.24),
+                            radius: radioStore.isPlaying ? 30 : 16,
+                            y: radioStore.isPlaying ? 18 : 8
+                        )
+                        .scaleEffect(radioStore.isPlaying ? 1.0 : 0.86)
+                        .animation(theme.motionEnabled ? .spring(response: 0.48, dampingFraction: 0.76) : nil, value: radioStore.isPlaying)
+
+                        Spacer(minLength: 14)
                     }
                     .contentShape(Rectangle())
                     .gesture(
-                        DragGesture(minimumDistance: 12)
+                        DragGesture(minimumDistance: 14)
                             .onChanged { val in
                                 if val.translation.height > 0 { dismissDragY = val.translation.height }
                             }
                             .onEnded { val in
-                                if val.translation.height > 90 || val.predictedEndTranslation.height > 200 {
+                                if val.translation.height > 92 || val.predictedEndTranslation.height > 210 {
                                     dismiss()
                                 } else {
-                                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+                                    withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
                                         dismissDragY = 0
                                     }
                                 }
                             }
                     )
 
-                    Spacer(minLength: 10)
-
-                    ZStack(alignment: .topTrailing) {
-                        QuranRadioArtwork(station: station, size: artSize, cornerRadius: 26)
-
-                        HStack(spacing: 5) {
-                            Circle()
-                                .fill(radioStore.isPlaying ? Color(argbHex: 0xFF34D399) : theme.gold)
-                                .frame(width: 7, height: 7)
-                            Text(theme.t("radio_live_badge"))
-                                .font(theme.scaledFont(size: 11, weight: .black))
-                                .foregroundStyle(.white)
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Capsule().fill(Color.black.opacity(0.62)))
-                        .padding(12)
-                    }
-                    .shadow(color: Color.black.opacity(theme.isDark ? 0.48 : 0.22), radius: radioStore.isPlaying ? 26 : 16, y: 14)
-                    .scaleEffect(radioStore.isPlaying ? 1.0 : 0.90)
-                    .animation(theme.motionEnabled ? .spring(response: 0.45, dampingFraction: 0.78) : nil, value: radioStore.isPlaying)
-
-                    Spacer(minLength: 14)
-
                     HStack(alignment: .center, spacing: 12) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(station.localizedName(language: theme.language))
-                                .font(theme.scaledFont(size: 21, weight: .bold))
+                                .font(theme.scaledFont(size: 22, weight: .bold))
                                 .foregroundStyle(theme.onSurface)
                                 .lineLimit(2)
                             Text(station.localizedDescription(language: theme.language))
-                                .font(theme.scaledFont(size: 13.5))
+                                .font(theme.scaledFont(size: 14.5, weight: .medium))
                                 .foregroundStyle(theme.onSurfaceVariant)
                                 .lineLimit(1)
                         }
@@ -520,51 +556,15 @@ struct QuranRadioPlayerView: View {
                             radioStore.togglePin(station.id)
                         } label: {
                             Image(systemName: isPinned ? "pin.fill" : "pin")
-                                .font(.system(size: 17, weight: .semibold))
-                                .foregroundStyle(isPinned ? theme.primary : theme.onSurfaceVariant)
-                                .frame(width: 40, height: 40)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(isPinned ? theme.primary : theme.onSurface)
+                                .frame(width: 36, height: 36)
                                 .background(.ultraThinMaterial, in: Circle())
-                                .overlay(Circle().strokeBorder(theme.onSurface.opacity(0.08), lineWidth: 0.75))
+                                .overlay(Circle().strokeBorder(theme.onSurface.opacity(0.09), lineWidth: 0.75))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(ScalePressButtonStyle(scale: 0.90))
                         .accessibilityLabel(theme.t(isPinned ? "radio_unpin" : "radio_pin"))
                     }
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            HStack(spacing: 6) {
-                                Circle()
-                                    .fill(theme.primary)
-                                    .frame(width: 7, height: 7)
-                                Text(radioStore.nowPlaying ?? theme.t(radioStore.isReconnecting ? "radio_reconnecting" : "radio_now_on_air"))
-                                    .font(theme.scaledFont(size: 11.5, weight: .semibold))
-                                    .foregroundStyle(theme.primary)
-                                    .lineLimit(1)
-                            }
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 5)
-                            .background(theme.primary.opacity(0.14), in: Capsule())
-
-                            Button { showSleepSheet = true } label: {
-                                HStack(spacing: 5) {
-                                    Image(systemName: "moon.zzz")
-                                        .font(.system(size: 11.5, weight: .semibold))
-                                    Text(sleepChipText)
-                                        .font(theme.scaledFont(size: 11.5, weight: .semibold))
-                                        .lineLimit(1)
-                                }
-                                .foregroundStyle(radioStore.hasSleepTimer ? theme.primary : theme.onSurfaceVariant)
-                                .padding(.horizontal, 11)
-                                .padding(.vertical, 5)
-                                .background(
-                                    (radioStore.hasSleepTimer ? theme.primary.opacity(0.14) : theme.surfaceVariant.opacity(0.55)),
-                                    in: Capsule()
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.top, 10)
 
                     if radioStore.hasError {
                         HStack(spacing: 10) {
@@ -584,40 +584,55 @@ struct QuranRadioPlayerView: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 9)
                         .background(theme.error.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .padding(.top, 8)
+                        .padding(.top, 10)
                     }
 
-                    VStack(spacing: 4) {
-                        WavyProgressBar(
-                            progress: radioStore.isPlaying ? 1.0 : 0.0,
-                            isPlaying: radioStore.isPlaying,
-                            onSeek: nil,
-                            height: 24
-                        )
-                        HStack {
-                            Text(theme.t("radio_live_now"))
-                                .font(theme.scaledFont(size: 11.5, weight: .bold))
-                                .foregroundStyle(theme.primary)
+                    // Sleek Apple Live broadcast indicator bar (0% idle GPU)
+                    VStack(spacing: 8) {
+                        Capsule()
+                            .fill(
+                                LinearGradient(
+                                    colors: radioStore.isPlaying
+                                        ? [theme.primary.opacity(0.45), theme.primary, theme.gold.opacity(0.85)]
+                                        : [theme.onSurface.opacity(0.14), theme.onSurface.opacity(0.14)],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                            .frame(height: 5)
+                            .shadow(color: radioStore.isPlaying ? theme.primary.opacity(0.35) : .clear, radius: 6)
+
+                        HStack(spacing: 8) {
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(radioStore.isPlaying ? theme.primary : theme.gold)
+                                    .frame(width: 6, height: 6)
+                                Text(radioStore.nowPlaying ?? theme.t(radioStore.isReconnecting ? "radio_reconnecting" : "radio_live_now"))
+                                    .font(theme.scaledFont(size: 11.5, weight: .bold))
+                                    .foregroundStyle(theme.primary)
+                                    .lineLimit(1)
+                            }
                             Spacer()
                             Text(station.localizedLocation(language: theme.language))
                                 .font(theme.scaledFont(size: 11.5, weight: .medium))
                                 .foregroundStyle(theme.onSurfaceVariant)
+                                .lineLimit(1)
                         }
                     }
-                    .padding(.top, 12)
+                    .padding(.top, 16)
 
                     // Primary transport
-                    HStack(spacing: 32) {
+                    HStack(spacing: 36) {
                         Button {
                             if appState.settings.isHapticEnabled { UISelectionFeedbackGenerator().selectionChanged() }
                             radioStore.skip(delta: -1)
                         } label: {
-                            Image(systemName: theme.isRTL ? "forward.end.fill" : "backward.end.fill")
-                                .font(.system(size: 25))
+                            Image(systemName: theme.isRTL ? "forward.fill" : "backward.fill")
+                                .font(.system(size: 27))
                                 .foregroundStyle(theme.onSurface)
                                 .frame(width: 52, height: 52)
                         }
-                        .buttonStyle(ScalePressButtonStyle(scale: 0.88))
+                        .buttonStyle(ScalePressButtonStyle(scale: 0.86))
                         .accessibilityLabel(theme.t("player_previous_station"))
 
                         Button {
@@ -627,35 +642,48 @@ struct QuranRadioPlayerView: View {
                             ZStack {
                                 Circle()
                                     .fill(theme.primary)
-                                    .frame(width: 70, height: 70)
-                                    .shadow(color: theme.primary.opacity(0.32), radius: 14, y: 6)
+                                    .frame(width: 74, height: 74)
+                                    .overlay(
+                                        Circle()
+                                            .strokeBorder(
+                                                LinearGradient(
+                                                    colors: [Color.white.opacity(0.32), .clear],
+                                                    startPoint: .topLeading,
+                                                    endPoint: .bottomTrailing
+                                                ),
+                                                lineWidth: 1
+                                            )
+                                    )
+                                    .shadow(color: theme.primary.opacity(0.36), radius: 18, y: 8)
                                 if isBusy {
                                     ProgressView()
                                         .tint(theme.onPrimary)
                                 } else {
                                     Image(systemName: radioStore.isPlaying ? "pause.fill" : "play.fill")
-                                        .font(.system(size: 27, weight: .bold))
+                                        .font(.system(size: 28, weight: .bold))
                                         .foregroundStyle(theme.onPrimary)
+                                        .offset(x: radioStore.isPlaying ? 0 : 2)
                                         .contentTransition(.symbolEffect(.replace))
                                 }
                             }
                         }
-                        .buttonStyle(ScalePressButtonStyle(scale: 0.92))
+                        .buttonStyle(ScalePressButtonStyle(scale: 0.90))
 
                         Button {
                             if appState.settings.isHapticEnabled { UISelectionFeedbackGenerator().selectionChanged() }
                             radioStore.skip(delta: 1)
                         } label: {
-                            Image(systemName: theme.isRTL ? "backward.end.fill" : "forward.end.fill")
-                                .font(.system(size: 25))
+                            Image(systemName: theme.isRTL ? "backward.fill" : "forward.fill")
+                                .font(.system(size: 27))
                                 .foregroundStyle(theme.onSurface)
                                 .frame(width: 52, height: 52)
                         }
-                        .buttonStyle(ScalePressButtonStyle(scale: 0.88))
+                        .buttonStyle(ScalePressButtonStyle(scale: 0.86))
                         .accessibilityLabel(theme.t("player_next_station"))
                     }
-                    .padding(.top, 10)
+                    .padding(.top, 16)
 
+                    // Bottom frosted utility dock
                     HStack(spacing: 10) {
                         Button {
                             dismiss()
@@ -666,14 +694,25 @@ struct QuranRadioPlayerView: View {
                                 Image(systemName: "list.bullet")
                                 Text(theme.t("player_all_stations"))
                                     .font(theme.scaledFont(size: 13, weight: .bold))
+                                    .lineLimit(1)
                             }
                             .foregroundStyle(theme.onSurface)
                             .frame(maxWidth: .infinity)
                             .frame(height: 42)
                             .background(.ultraThinMaterial, in: Capsule())
-                            .overlay(Capsule().strokeBorder(theme.onSurface.opacity(0.08), lineWidth: 0.75))
+                            .overlay(Capsule().strokeBorder(theme.onSurface.opacity(0.10), lineWidth: 0.75))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(ScalePressButtonStyle(scale: 0.96))
+
+                        Button { showSleepSheet = true } label: {
+                            Image(systemName: radioStore.hasSleepTimer ? "moon.zzz.fill" : "moon.zzz")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(radioStore.hasSleepTimer ? theme.primary : theme.onSurface)
+                                .frame(width: 42, height: 42)
+                                .background(.ultraThinMaterial, in: Circle())
+                                .overlay(Circle().strokeBorder(theme.onSurface.opacity(0.10), lineWidth: 0.75))
+                        }
+                        .buttonStyle(ScalePressButtonStyle(scale: 0.90))
 
                         SirajAirPlayButton(
                             tintColor: UIColor(theme.onSurface),
@@ -681,35 +720,33 @@ struct QuranRadioPlayerView: View {
                         )
                         .frame(width: 42, height: 42)
                         .background(.ultraThinMaterial, in: Circle())
-                        .overlay(Circle().strokeBorder(theme.onSurface.opacity(0.08), lineWidth: 0.75))
+                        .overlay(Circle().strokeBorder(theme.onSurface.opacity(0.10), lineWidth: 0.75))
 
                         Button {
                             radioStore.stop()
                             dismiss()
                         } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "stop.fill")
-                                Text(theme.t("radio_stop"))
-                                    .font(theme.scaledFont(size: 13, weight: .bold))
-                            }
-                            .foregroundStyle(theme.error)
-                            .padding(.horizontal, 16)
-                            .frame(height: 42)
-                            .background(.ultraThinMaterial, in: Capsule())
-                            .overlay(Capsule().strokeBorder(theme.error.opacity(0.24), lineWidth: 0.75))
+                            Image(systemName: "stop.fill")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(theme.error)
+                                .frame(width: 42, height: 42)
+                                .background(.ultraThinMaterial, in: Circle())
+                                .overlay(Circle().strokeBorder(theme.error.opacity(0.28), lineWidth: 0.75))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(ScalePressButtonStyle(scale: 0.90))
+                        .accessibilityLabel(theme.t("radio_stop"))
                     }
-                    .padding(.top, 14)
+                    .padding(.top, 18)
 
                     if let next = radioStore.upNextStation {
                         upNextCard(next)
-                            .padding(.top, 10)
+                            .padding(.top, 12)
                     }
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 16)
                 .frame(width: w, height: h)
+                .scaleEffect(dragScale)
                 .offset(y: max(0, dismissDragY * 0.45))
             }
         }
@@ -773,13 +810,6 @@ struct QuranRadioPlayerView: View {
             .sirajCardSurface(cornerRadius: 18)
         }
         .buttonStyle(.plain)
-    }
-
-    private var sleepChipText: String {
-        if let mins = radioStore.sleepRemainingMinutes() {
-            return theme.t("player_sleep_remaining", theme.digits(String(mins)))
-        }
-        return theme.t("player_sleep_timer")
     }
 
     private var radioSleepSheet: some View {

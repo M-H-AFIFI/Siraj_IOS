@@ -20,6 +20,79 @@ struct SirajAirPlayButton: UIViewRepresentable {
     }
 }
 
+private struct AppleMediaScrubber: View {
+    @Environment(\.sirajTheme) private var theme
+    let progress: Double
+    let isInteractive: Bool
+    var isHapticEnabled: Bool = true
+    var onDragChange: ((Double?) -> Void)? = nil
+    var onSeek: ((Double) -> Void)? = nil
+
+    @State private var dragFraction: Double?
+    @State private var isDragging = false
+
+    var body: some View {
+        let shown = min(1.0, max(0.0, dragFraction ?? progress))
+        let trackHeight: CGFloat = isDragging ? 11 : 6
+
+        GeometryReader { geo in
+            let w = max(1, geo.size.width)
+            let fillW = max(trackHeight, w * CGFloat(shown))
+
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(theme.onSurface.opacity(theme.isDark ? 0.16 : 0.12))
+                    .frame(height: trackHeight)
+
+                Capsule()
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                theme.primary.opacity(isDragging ? 1.0 : 0.88),
+                                theme.primary
+                            ],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .frame(width: shown > 0.001 ? min(w, fillW) : 0, height: trackHeight)
+                    .shadow(color: isDragging ? theme.primary.opacity(0.42) : .clear, radius: 6)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .animation(theme.motionEnabled ? .spring(response: 0.24, dampingFraction: 0.80) : nil, value: isDragging)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { val in
+                        guard isInteractive, onSeek != nil else { return }
+                        if !isDragging {
+                            isDragging = true
+                            if isHapticEnabled {
+                                UISelectionFeedbackGenerator().selectionChanged()
+                            }
+                        }
+                        let frac = min(1.0, max(0.0, Double(val.location.x / w)))
+                        dragFraction = frac
+                        onDragChange?(frac)
+                    }
+                    .onEnded { val in
+                        guard isInteractive, let onSeek else { return }
+                        let frac = min(1.0, max(0.0, Double(val.location.x / w)))
+                        isDragging = false
+                        dragFraction = nil
+                        onDragChange?(nil)
+                        if isHapticEnabled {
+                            UISelectionFeedbackGenerator().selectionChanged()
+                        }
+                        onSeek(frac)
+                    }
+            )
+        }
+        .frame(height: 28)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
 struct ListenPlayerView: View {
     @Environment(\.sirajTheme) private var theme
     @Environment(\.dismiss) private var dismiss
@@ -39,146 +112,73 @@ struct ListenPlayerView: View {
         let track = audioStore.currentListeningTrack
         let duration = audioStore.listeningDurationSec
         let position = dragFraction.map { $0 * duration } ?? audioStore.listeningPositionSec
+        let dragScale = 1.0 - min(0.04, max(0, dismissDragY) / 2600.0)
 
         GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
-            let artSize = min(max(164, w - 68), min(312, h * 0.37))
+            let artSize = min(max(176, w - 60), min(334, h * 0.40))
 
             ZStack {
-                theme.background.ignoresSafeArea()
-
-                if let asset = track?.artworkAsset {
-                    Image(asset)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: w, height: h)
-                        .clipped()
-                        .blur(radius: 64)
-                        .opacity(theme.isDark ? 0.32 : 0.18)
-                        .ignoresSafeArea()
-                }
-
-                LinearGradient(
-                    colors: [
-                        theme.background.opacity(theme.isDark ? 0.35 : 0.45),
-                        theme.background.opacity(theme.isDark ? 0.84 : 0.88),
-                        theme.background.opacity(0.96)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea()
+                playerBackdrop(artworkAsset: track?.artworkAsset, width: w, height: h)
 
                 if let track {
                     VStack(spacing: 0) {
-                        // Grabber pill + top bar
-                        VStack(spacing: 8) {
+                        // Top grabber + navigation header + artwork share interactive drag-to-dismiss
+                        VStack(spacing: 0) {
                             Capsule()
                                 .fill(theme.onSurface.opacity(0.24))
-                                .frame(width: 38, height: 5)
+                                .frame(width: 36, height: 5)
                                 .padding(.top, 8)
+                                .padding(.bottom, 8)
+
                             topBar(artist: track.artist)
+
+                            Spacer(minLength: 12)
+
+                            heroArtwork(track: track, artSize: artSize)
+
+                            Spacer(minLength: 14)
                         }
                         .contentShape(Rectangle())
                         .gesture(
-                            DragGesture(minimumDistance: 12)
+                            DragGesture(minimumDistance: 14)
                                 .onChanged { val in
                                     if val.translation.height > 0 {
                                         dismissDragY = val.translation.height
                                     }
                                 }
                                 .onEnded { val in
-                                    if val.translation.height > 90 || val.predictedEndTranslation.height > 200 {
+                                    if val.translation.height > 92 || val.predictedEndTranslation.height > 210 {
                                         dismiss()
                                     } else {
-                                        withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+                                        withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
                                             dismissDragY = 0
                                         }
                                     }
                                 }
                         )
 
-                        Spacer(minLength: 10)
-
-                        // Artwork card with Apple Music elevation & subtle playing scale
-                        ZStack {
-                            if let asset = track.artworkAsset {
-                                Image(asset)
-                                    .resizable()
-                                    .scaledToFill()
-                                    .frame(width: artSize, height: artSize)
-                                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 26, style: .continuous)
-                                            .strokeBorder(Color.white.opacity(theme.isDark ? 0.14 : 0.45), lineWidth: 0.75)
-                                    )
-                            } else {
-                                ReciterAvatarView(
-                                    reciterId: track.sourceId,
-                                    name: track.artist,
-                                    size: artSize * 0.86,
-                                    isSelected: true,
-                                    isPlaying: audioStore.listeningIsPlaying
-                                )
-                            }
-                        }
-                        .shadow(color: Color.black.opacity(theme.isDark ? 0.48 : 0.22), radius: audioStore.listeningIsPlaying ? 28 : 16, y: audioStore.listeningIsPlaying ? 16 : 8)
-                        .scaleEffect(audioStore.listeningIsPlaying ? 1.0 : 0.90)
-                        .animation(theme.motionEnabled ? .spring(response: 0.46, dampingFraction: 0.76) : nil, value: audioStore.listeningIsPlaying)
-
-                        Spacer(minLength: 14)
-
-                        // Title, artist & download action
+                        // Title, reciter & live circular offline download button
                         HStack(alignment: .center, spacing: 12) {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(track.title)
-                                    .font(theme.scaledFont(size: 21, weight: .bold))
+                                    .font(theme.scaledFont(size: 22, weight: .bold))
                                     .foregroundStyle(theme.onSurface)
                                     .lineLimit(1)
                                 Text(track.artist)
-                                    .font(theme.scaledFont(size: 15, weight: .medium))
+                                    .font(theme.scaledFont(size: 15.5, weight: .medium))
                                     .foregroundStyle(theme.onSurfaceVariant)
                                     .lineLimit(1)
                             }
+                            .id(track.id)
+                            .transition(.opacity)
+                            .animation(theme.motionEnabled ? .easeInOut(duration: 0.22) : nil, value: track.id)
+
                             Spacer(minLength: 8)
+
                             currentTrackDownloadButton(track)
                         }
-
-                        // Compact status chips
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                statusPill(
-                                    icon: audioStore.listeningIsLocal ? "checkmark.icloud.fill" : "waveform",
-                                    label: theme.t(audioStore.listeningIsLocal ? "listen_state_offline" : "listen_streaming")
-                                )
-                                if audioStore.hasSleepTimer {
-                                    Button { showSleepSheet = true } label: {
-                                        statusPill(icon: "moon.zzz.fill", label: sleepLabel, tinted: true)
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                                if let amb = audioStore.activeAmbient {
-                                    Button { showAmbientSheet = true } label: {
-                                        HStack(spacing: 5) {
-                                            Image(amb.iconAssetName)
-                                                .renderingMode(.template)
-                                                .resizable()
-                                                .scaledToFit()
-                                                .frame(width: 13, height: 13)
-                                            Text(theme.t(amb.labelKey))
-                                                .font(theme.scaledFont(size: 11.5, weight: .semibold))
-                                        }
-                                        .foregroundStyle(theme.primary)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 5)
-                                        .background(theme.primary.opacity(0.14), in: Capsule())
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                        }
-                        .padding(.top, 10)
 
                         if audioStore.listeningHasError {
                             HStack(spacing: 10) {
@@ -198,41 +198,48 @@ struct ListenPlayerView: View {
                             .padding(.horizontal, 12)
                             .padding(.vertical, 9)
                             .background(theme.error.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .padding(.top, 8)
+                            .padding(.top, 10)
                         }
 
-                        // Scrubber (no parent ScrollView so drag never conflicts)
-                        VStack(spacing: 4) {
-                            WavyProgressBar(
+                        // Apple Music expanding capsule scrubber + centered source badge
+                        VStack(spacing: 5) {
+                            AppleMediaScrubber(
                                 progress: duration > 0 ? (dragFraction ?? (position / duration)) : 0,
-                                isPlaying: audioStore.listeningIsPlaying,
-                                onSeek: duration > 0 ? { frac in audioStore.seekListening(toSeconds: frac * duration) } : nil,
+                                isInteractive: duration > 0,
+                                isHapticEnabled: appState.settings.isHapticEnabled,
                                 onDragChange: { dragFraction = $0 },
-                                height: 28
+                                onSeek: duration > 0 ? { frac in audioStore.seekListening(toSeconds: frac * duration) } : nil
                             )
-                            HStack {
-                                Text(formatClock(position))
-                                Spacer()
-                                Text(duration > 0 ? "-\(formatClock(max(0, duration - position)))" : "--:--")
+
+                            ZStack {
+                                HStack {
+                                    Text(formatClock(position))
+                                        .contentTransition(.numericText())
+                                    Spacer()
+                                    Text(duration > 0 ? "-\(formatClock(max(0, duration - position)))" : "--:--")
+                                        .contentTransition(.numericText())
+                                }
+                                .font(theme.scaledFont(size: 11.5, weight: .semibold).monospacedDigit())
+                                .foregroundStyle(theme.onSurfaceVariant)
+
+                                sourceBadgePill
                             }
-                            .font(theme.scaledFont(size: 11.5, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(theme.onSurfaceVariant)
                         }
                         .environment(\.layoutDirection, .leftToRight)
                         .padding(.top, 14)
 
-                        // Primary transport
+                        // Primary Apple transport cluster
                         HStack {
                             Button {
                                 hapticSelect()
-                                audioStore.toggleListeningShuffle()
+                                audioStore.seekListening(deltaSeconds: -10)
                             } label: {
-                                Image(systemName: "shuffle")
-                                    .font(.system(size: 18, weight: .semibold))
-                                    .foregroundStyle(audioStore.listeningShuffle ? theme.primary : theme.onSurfaceVariant)
+                                Image(systemName: "gobackward.10")
+                                    .font(.system(size: 20, weight: .semibold))
+                                    .foregroundStyle(theme.onSurfaceVariant)
                                     .frame(width: 44, height: 44)
                             }
-                            .buttonStyle(ScalePressButtonStyle(scale: 0.90))
+                            .buttonStyle(ScalePressButtonStyle(scale: 0.88))
 
                             Spacer()
 
@@ -240,12 +247,12 @@ struct ListenPlayerView: View {
                                 hapticSelect()
                                 audioStore.previousListeningTrack()
                             } label: {
-                                Image(systemName: theme.isRTL ? "forward.end.fill" : "backward.end.fill")
-                                    .font(.system(size: 25))
+                                Image(systemName: theme.isRTL ? "forward.fill" : "backward.fill")
+                                    .font(.system(size: 27))
                                     .foregroundStyle(theme.onSurface)
-                                    .frame(width: 48, height: 48)
+                                    .frame(width: 50, height: 50)
                             }
-                            .buttonStyle(ScalePressButtonStyle(scale: 0.88))
+                            .buttonStyle(ScalePressButtonStyle(scale: 0.86))
 
                             Spacer()
 
@@ -256,20 +263,32 @@ struct ListenPlayerView: View {
                                 ZStack {
                                     Circle()
                                         .fill(theme.primary)
-                                        .frame(width: 68, height: 68)
-                                        .shadow(color: theme.primary.opacity(0.32), radius: 14, y: 6)
+                                        .frame(width: 74, height: 74)
+                                        .overlay(
+                                            Circle()
+                                                .strokeBorder(
+                                                    LinearGradient(
+                                                        colors: [Color.white.opacity(0.32), .clear],
+                                                        startPoint: .topLeading,
+                                                        endPoint: .bottomTrailing
+                                                    ),
+                                                    lineWidth: 1
+                                                )
+                                        )
+                                        .shadow(color: theme.primary.opacity(0.36), radius: 18, y: 8)
                                     if audioStore.listeningIsBuffering {
                                         ProgressView()
                                             .tint(theme.onPrimary)
                                     } else {
                                         Image(systemName: audioStore.listeningIsPlaying ? "pause.fill" : "play.fill")
-                                            .font(.system(size: 26, weight: .bold))
+                                            .font(.system(size: 28, weight: .bold))
                                             .foregroundStyle(theme.onPrimary)
+                                            .offset(x: audioStore.listeningIsPlaying ? 0 : 2)
                                             .contentTransition(.symbolEffect(.replace))
                                     }
                                 }
                             }
-                            .buttonStyle(ScalePressButtonStyle(scale: 0.92))
+                            .buttonStyle(ScalePressButtonStyle(scale: 0.90))
 
                             Spacer()
 
@@ -277,37 +296,30 @@ struct ListenPlayerView: View {
                                 hapticSelect()
                                 audioStore.nextListeningTrack()
                             } label: {
-                                Image(systemName: theme.isRTL ? "backward.end.fill" : "forward.end.fill")
-                                    .font(.system(size: 25))
+                                Image(systemName: theme.isRTL ? "backward.fill" : "forward.fill")
+                                    .font(.system(size: 27))
                                     .foregroundStyle(theme.onSurface)
-                                    .frame(width: 48, height: 48)
+                                    .frame(width: 50, height: 50)
                             }
-                            .buttonStyle(ScalePressButtonStyle(scale: 0.88))
+                            .buttonStyle(ScalePressButtonStyle(scale: 0.86))
 
                             Spacer()
 
                             Button {
                                 hapticSelect()
-                                audioStore.cycleListeningRepeat()
+                                audioStore.seekListening(deltaSeconds: 10)
                             } label: {
-                                Image(systemName: audioStore.listeningRepeat == .one ? "repeat.1" : "repeat")
-                                    .font(.system(size: 18, weight: .semibold))
-                                    .foregroundStyle(audioStore.listeningRepeat == .off ? theme.onSurfaceVariant : theme.primary)
+                                Image(systemName: "goforward.10")
+                                    .font(.system(size: 20, weight: .semibold))
+                                    .foregroundStyle(theme.onSurfaceVariant)
                                     .frame(width: 44, height: 44)
                             }
-                            .buttonStyle(ScalePressButtonStyle(scale: 0.90))
+                            .buttonStyle(ScalePressButtonStyle(scale: 0.88))
                         }
-                        .padding(.top, 10)
+                        .padding(.top, 16)
 
-                        // Utility bar: -10s, Speed, Sleep, AirPlay, Queue, +10s
+                        // Bottom Apple utility dock
                         HStack(spacing: 0) {
-                            utilityIconButton(icon: "gobackward.10") {
-                                hapticSelect()
-                                audioStore.seekListening(deltaSeconds: -10)
-                            }
-
-                            Spacer(minLength: 4)
-
                             Menu {
                                 ForEach(speeds, id: \.self) { sp in
                                     Button {
@@ -322,23 +334,22 @@ struct ListenPlayerView: View {
                                     }
                                 }
                             } label: {
+                                let customSpeed = abs(audioStore.listeningSpeed - 1.0) > 0.01
                                 Text(speedString(audioStore.listeningSpeed))
-                                    .font(theme.scaledFont(size: 13.5, weight: .bold).monospacedDigit())
-                                    .foregroundStyle(abs(audioStore.listeningSpeed - 1.0) > 0.01 ? theme.primary : theme.onSurfaceVariant)
+                                    .font(theme.scaledFont(size: 13, weight: .bold).monospacedDigit())
+                                    .foregroundStyle(customSpeed ? theme.primary : theme.onSurfaceVariant)
                                     .frame(minWidth: 42, minHeight: 40)
-                                    .background(
-                                        abs(audioStore.listeningSpeed - 1.0) > 0.01 ? theme.primary.opacity(0.14) : Color.clear,
-                                        in: Capsule()
-                                    )
+                                    .background(customSpeed ? theme.primary.opacity(0.15) : Color.clear, in: Capsule())
                             }
 
                             Spacer(minLength: 4)
 
                             utilityIconButton(
-                                icon: audioStore.hasSleepTimer ? "moon.zzz.fill" : "moon.zzz",
-                                active: audioStore.hasSleepTimer
+                                icon: "shuffle",
+                                active: audioStore.listeningShuffle
                             ) {
-                                showSleepSheet = true
+                                hapticSelect()
+                                audioStore.toggleListeningShuffle()
                             }
 
                             Spacer(minLength: 4)
@@ -352,30 +363,42 @@ struct ListenPlayerView: View {
                             Spacer(minLength: 4)
 
                             utilityIconButton(
+                                icon: audioStore.listeningRepeat == .one ? "repeat.1" : "repeat",
+                                active: audioStore.listeningRepeat != .off
+                            ) {
+                                hapticSelect()
+                                audioStore.cycleListeningRepeat()
+                            }
+
+                            Spacer(minLength: 4)
+
+                            utilityIconButton(
+                                icon: audioStore.hasSleepTimer ? "moon.zzz.fill" : "moon.zzz",
+                                active: audioStore.hasSleepTimer
+                            ) {
+                                showSleepSheet = true
+                            }
+
+                            Spacer(minLength: 4)
+
+                            utilityIconButton(
                                 icon: "list.bullet",
                                 active: showQueueSheet
                             ) {
                                 showQueueSheet = true
                             }
-
-                            Spacer(minLength: 4)
-
-                            utilityIconButton(icon: "goforward.10") {
-                                hapticSelect()
-                                audioStore.seekListening(deltaSeconds: 10)
-                            }
                         }
-                        .padding(.horizontal, 6)
-                        .padding(.top, 14)
+                        .padding(.horizontal, 4)
+                        .padding(.top, 18)
 
-                        // Up Next bar (opens Queue sheet)
+                        // Frosted Up Next bar
                         if let next = audioStore.upcomingListeningTrack {
                             Button {
                                 showQueueSheet = true
                             } label: {
                                 HStack(spacing: 10) {
                                     Text(theme.t("player_up_next_label"))
-                                        .font(theme.scaledFont(size: 11, weight: .black))
+                                        .font(theme.scaledFont(size: 10.5, weight: .black))
                                         .foregroundStyle(theme.primary)
                                         .textCase(.uppercase)
                                     Text(next.title)
@@ -389,23 +412,24 @@ struct ListenPlayerView: View {
                                 }
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 11)
-                                .background {
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .fill(.ultraThinMaterial)
-                                }
+                                .background(.ultraThinMaterial, in: Capsule())
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .strokeBorder(theme.onSurface.opacity(0.08), lineWidth: 0.75)
+                                    Capsule()
+                                        .strokeBorder(theme.onSurface.opacity(theme.isDark ? 0.12 : 0.08), lineWidth: 0.75)
                                 )
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(ScalePressButtonStyle(scale: 0.98))
                             .padding(.top, 12)
                         }
                     }
                     .padding(.horizontal, 24)
                     .padding(.bottom, 16)
                     .frame(width: w, height: h)
+                    .scaleEffect(dragScale)
                     .offset(y: max(0, dismissDragY * 0.45))
+                    .onChange(of: track.id) { _, _ in
+                        dragFraction = nil
+                    }
                 } else {
                     VStack {
                         Button(theme.t("close")) { dismiss() }
@@ -426,27 +450,182 @@ struct ListenPlayerView: View {
         }
     }
 
+    @ViewBuilder
+    private func playerBackdrop(artworkAsset: String?, width w: CGFloat, height h: CGFloat) -> some View {
+        ZStack {
+            theme.background.ignoresSafeArea()
+
+            if !theme.isBlack, let asset = artworkAsset {
+                Image(asset)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: w, height: h)
+                    .scaleEffect(1.22)
+                    .clipped()
+                    .saturation(theme.isDark ? 1.55 : 1.35)
+                    .blur(radius: 72)
+                    .opacity(theme.isDark ? 0.44 : 0.24)
+                    .ignoresSafeArea()
+                    .animation(theme.motionEnabled ? .easeInOut(duration: 0.45) : nil, value: artworkAsset)
+            }
+
+            if !theme.isBlack {
+                RadialGradient(
+                    colors: [theme.primary.opacity(theme.isDark ? 0.24 : 0.14), .clear],
+                    center: UnitPoint(x: 0.15, y: 0.12),
+                    startRadius: 10,
+                    endRadius: max(w, h) * 0.65
+                )
+                .ignoresSafeArea()
+
+                RadialGradient(
+                    colors: [theme.gold.opacity(theme.isDark ? 0.14 : 0.10), .clear],
+                    center: UnitPoint(x: 0.88, y: 0.72),
+                    startRadius: 10,
+                    endRadius: max(w, h) * 0.55
+                )
+                .ignoresSafeArea()
+            }
+
+            LinearGradient(
+                stops: [
+                    .init(color: theme.background.opacity(theme.isDark ? 0.28 : 0.36), location: 0.0),
+                    .init(color: theme.background.opacity(theme.isDark ? 0.68 : 0.76), location: 0.54),
+                    .init(color: theme.background.opacity(theme.isDark ? 0.94 : 0.96), location: 1.0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
+        }
+    }
+
+    private func heroArtwork(track: ListeningTrack, artSize: CGFloat) -> some View {
+        let corner: CGFloat = 24
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        return ZStack {
+            if let asset = track.artworkAsset {
+                Image(asset)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: artSize, height: artSize)
+                    .clipShape(shape)
+            } else {
+                ZStack {
+                    shape.fill(
+                        LinearGradient(
+                            colors: [theme.primaryContainer, theme.surfaceContainerHigh],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    ReciterAvatarView(
+                        reciterId: track.sourceId,
+                        name: track.artist,
+                        size: artSize * 0.56,
+                        isSelected: true,
+                        isPlaying: audioStore.listeningIsPlaying
+                    )
+                }
+                .frame(width: artSize, height: artSize)
+            }
+        }
+        .overlay(
+            shape.strokeBorder(
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(theme.isDark ? 0.24 : 0.62),
+                        Color.white.opacity(theme.isDark ? 0.06 : 0.12)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                lineWidth: 0.9
+            )
+        )
+        .shadow(
+            color: Color.black.opacity(theme.isDark ? 0.54 : 0.24),
+            radius: audioStore.listeningIsPlaying ? 32 : 16,
+            y: audioStore.listeningIsPlaying ? 18 : 8
+        )
+        .scaleEffect(audioStore.listeningIsPlaying ? 1.0 : 0.85)
+        .id(track.id)
+        .animation(theme.motionEnabled ? .spring(response: 0.48, dampingFraction: 0.75) : nil, value: audioStore.listeningIsPlaying)
+    }
+
+    @ViewBuilder
+    private var sourceBadgePill: some View {
+        if let amb = audioStore.activeAmbient {
+            Button { showAmbientSheet = true } label: {
+                HStack(spacing: 4) {
+                    Image(amb.iconAssetName)
+                        .renderingMode(.template)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 11, height: 11)
+                    Text(theme.t(amb.labelKey))
+                        .font(theme.scaledFont(size: 10.5, weight: .bold))
+                }
+                .foregroundStyle(theme.primary)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 3)
+                .background(theme.primary.opacity(0.14), in: Capsule())
+            }
+            .buttonStyle(.plain)
+        } else if audioStore.hasSleepTimer {
+            Button { showSleepSheet = true } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "moon.zzz.fill")
+                        .font(.system(size: 10))
+                    Text(sleepLabel)
+                        .font(theme.scaledFont(size: 10.5, weight: .bold))
+                }
+                .foregroundStyle(theme.primary)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 3)
+                .background(theme.primary.opacity(0.14), in: Capsule())
+            }
+            .buttonStyle(.plain)
+        } else {
+            HStack(spacing: 4) {
+                Image(systemName: audioStore.listeningIsLocal ? "checkmark.icloud.fill" : "waveform")
+                    .font(.system(size: 10, weight: .semibold))
+                Text(theme.t(audioStore.listeningIsLocal ? "listen_state_offline" : "listen_streaming"))
+                    .font(theme.scaledFont(size: 10.5, weight: .bold))
+            }
+            .foregroundStyle(audioStore.listeningIsLocal ? theme.primary : theme.onSurfaceVariant)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 3)
+            .background(
+                (audioStore.listeningIsLocal ? theme.primary.opacity(0.14) : theme.onSurface.opacity(theme.isDark ? 0.10 : 0.07)),
+                in: Capsule()
+            )
+        }
+    }
+
     private func topBar(artist: String) -> some View {
         HStack {
             Button { dismiss() } label: {
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(theme.onSurface)
-                    .frame(width: 38, height: 38)
+                    .frame(width: 36, height: 36)
                     .background(.ultraThinMaterial, in: Circle())
-                    .overlay(Circle().strokeBorder(theme.onSurface.opacity(0.08), lineWidth: 0.75))
+                    .overlay(Circle().strokeBorder(theme.onSurface.opacity(0.10), lineWidth: 0.75))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ScalePressButtonStyle(scale: 0.92))
             .accessibilityLabel(theme.t("player_minimise"))
 
             Spacer()
 
             VStack(spacing: 1) {
                 Text(theme.t("listen_playing_from"))
-                    .font(theme.scaledFont(size: 10.5, weight: .semibold))
+                    .font(theme.scaledFont(size: 10, weight: .bold))
+                    .textCase(.uppercase)
+                    .tracking(0.6)
                     .foregroundStyle(theme.onSurfaceVariant)
                 Text(artist)
-                    .font(theme.scaledFont(size: 13, weight: .bold))
+                    .font(theme.scaledFont(size: 13, weight: .semibold))
                     .foregroundStyle(theme.onSurface)
                     .lineLimit(1)
             }
@@ -459,11 +638,11 @@ struct ListenPlayerView: View {
                         .renderingMode(.template)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 19, height: 19)
+                        .frame(width: 18, height: 18)
                         .foregroundStyle(audioStore.activeAmbient != nil ? theme.primary : theme.onSurface)
-                        .frame(width: 38, height: 38)
+                        .frame(width: 36, height: 36)
                         .background(.ultraThinMaterial, in: Circle())
-                        .overlay(Circle().strokeBorder(theme.onSurface.opacity(0.08), lineWidth: 0.75))
+                        .overlay(Circle().strokeBorder(theme.onSurface.opacity(0.10), lineWidth: 0.75))
                     if audioStore.activeAmbient != nil {
                         Circle()
                             .fill(theme.primary)
@@ -472,7 +651,7 @@ struct ListenPlayerView: View {
                     }
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ScalePressButtonStyle(scale: 0.92))
         }
     }
 
@@ -482,9 +661,9 @@ struct ListenPlayerView: View {
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(active ? theme.primary : theme.onSurfaceVariant)
                 .frame(width: 40, height: 40)
-                .background(active ? theme.primary.opacity(0.14) : Color.clear, in: Circle())
+                .background(active ? theme.primary.opacity(0.15) : Color.clear, in: Circle())
         }
-        .buttonStyle(ScalePressButtonStyle(scale: 0.90))
+        .buttonStyle(ScalePressButtonStyle(scale: 0.88))
     }
 
     private var queueSheet: some View {
@@ -564,10 +743,11 @@ struct ListenPlayerView: View {
         let dlKey = track.kind == .surah
             ? audioStore.downloadKey(reciterId: track.sourceId, surah: track.surahNumber)
             : track.id
-        let isDownloading = audioStore.activeDownloads[dlKey] != nil
+        let dlProgress = audioStore.activeDownloads[dlKey]
 
         Button {
-            if isDownloading {
+            hapticSelect()
+            if dlProgress != nil {
                 audioStore.stopDownload(key: dlKey)
             } else if !isDownloaded {
                 if track.kind == .surah {
@@ -578,31 +758,33 @@ struct ListenPlayerView: View {
                 }
             }
         } label: {
-            if isDownloading {
-                ProgressView()
-                    .tint(theme.primary)
-                    .frame(width: 38, height: 38)
-            } else {
-                Image(systemName: isDownloaded ? "checkmark.circle.fill" : "arrow.down.circle")
-                    .font(.system(size: 22))
-                    .foregroundStyle(isDownloaded ? theme.primary : theme.onSurfaceVariant)
-                    .frame(width: 38, height: 38)
-            }
-        }
-        .buttonStyle(.plain)
-    }
+            ZStack {
+                Circle()
+                    .fill(.ultraThinMaterial)
+                    .overlay(Circle().strokeBorder(theme.onSurface.opacity(0.09), lineWidth: 0.75))
 
-    private func statusPill(icon: String, label: String, tinted: Bool = false) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: icon)
-                .font(.system(size: 11.5))
-            Text(label)
-                .font(theme.scaledFont(size: 11.5, weight: .semibold))
+                if let prog = dlProgress {
+                    Circle()
+                        .stroke(theme.primary.opacity(0.22), lineWidth: 2.5)
+                        .padding(5)
+                    Circle()
+                        .trim(from: 0, to: max(0.06, prog))
+                        .stroke(theme.primary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .padding(5)
+                        .animation(.linear(duration: 0.2), value: prog)
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(theme.primary)
+                        .frame(width: 8, height: 8)
+                } else {
+                    Image(systemName: isDownloaded ? "checkmark.circle.fill" : "arrow.down")
+                        .font(.system(size: isDownloaded ? 19 : 15, weight: .bold))
+                        .foregroundStyle(isDownloaded ? theme.primary : theme.onSurface)
+                }
+            }
+            .frame(width: 36, height: 36)
         }
-        .foregroundStyle(tinted ? theme.primary : theme.onSurfaceVariant)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background((tinted ? theme.primary.opacity(0.14) : theme.surfaceVariant.opacity(0.55)), in: Capsule())
+        .buttonStyle(ScalePressButtonStyle(scale: 0.90))
     }
 
     private var sleepLabel: String {
