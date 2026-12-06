@@ -9,6 +9,7 @@ struct AzkarDetailView: View {
     let categoryKey: String
 
     @State private var showResetAlert = false
+    @State private var scrollTask: Task<Void, Never>?
 
     private var allItems: [AzkarItem] {
         worshipStore.catalog.items(forCategoryKey: categoryKey)
@@ -57,9 +58,10 @@ struct AzkarDetailView: View {
             if appState.settings.isHideCompletedAzkar && displayedItems.isEmpty && total > 0 {
                 Spacer()
                 AllDoneAzkarCard {
-                    worshipStore.resetAzkar(categoryKey: categoryKey)
+                    performReset()
                 }
                 .padding(.horizontal, 24)
+                .transition(.scale(scale: 0.94).combined(with: .opacity))
                 Spacer()
             } else {
                 ScrollViewReader { proxy in
@@ -88,21 +90,28 @@ struct AzkarDetailView: View {
                                     }
                                 )
                                 .id(item.id)
+                                .transition(
+                                    .asymmetric(
+                                        insertion: .opacity,
+                                        removal: .opacity.combined(with: .scale(scale: 0.96, anchor: .top))
+                                    )
+                                )
                             }
 
                             if allDone && !appState.settings.isHideCompletedAzkar {
                                 AllDoneAzkarCard {
-                                    worshipStore.resetAzkar(categoryKey: categoryKey)
+                                    performReset()
                                     if let firstId = allItems.first?.id {
                                         scrollTo(proxy: proxy, id: firstId)
                                     }
                                 }
                                 .id("all_done")
+                                .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
                             }
                         }
                         .padding(.horizontal, 16)
                         .padding(.top, 14)
-                        .padding(.bottom, 128)
+                        .padding(.bottom, 48)
                     }
                     .scrollIndicators(.hidden)
                 }
@@ -165,18 +174,36 @@ struct AzkarDetailView: View {
         .alert(theme.t("adhkar_reset_title"), isPresented: $showResetAlert) {
             Button(theme.t("adhkar_cancel"), role: .cancel) {}
             Button(theme.t("adhkar_reset_confirm"), role: .destructive) {
-                worshipStore.resetAzkar(categoryKey: categoryKey)
+                performReset()
             }
         } message: {
             Text(theme.t("adhkar_reset_message"))
         }
         .onAppear {
+            worshipStore.ensureCatalogLoaded()
             worshipStore.refreshForToday()
+        }
+        .onDisappear {
+            scrollTask?.cancel()
+            scrollTask = nil
+        }
+    }
+
+    private func performReset() {
+        scrollTask?.cancel()
+        scrollTask = nil
+        if theme.motionEnabled {
+            withAnimation(.spring(response: 0.40, dampingFraction: 0.86)) {
+                worshipStore.resetAzkar(categoryKey: categoryKey)
+            }
+        } else {
+            worshipStore.resetAzkar(categoryKey: categoryKey)
         }
     }
 
     private func setProgressHeader(progress: Double) -> some View {
-        VStack(spacing: 6) {
+        let hintOpen: CGFloat = hasProgress ? 0 : 1
+        return VStack(spacing: 0) {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule()
@@ -184,18 +211,22 @@ struct AzkarDetailView: View {
                     Capsule()
                         .fill(allDone ? theme.tertiary : theme.primary)
                         .frame(width: max(0, geo.size.width * progress))
-                        .animation(theme.motionEnabled ? .easeInOut(duration: 0.35) : nil, value: progress)
+                        .animation(theme.motionEnabled ? .spring(response: 0.42, dampingFraction: 0.84) : nil, value: progress)
                 }
             }
             .frame(height: 5)
 
-            if !hasProgress {
+            TopFoldLayout(fraction: hintOpen) {
                 Text(theme.t("adhkar_tap_hint"))
                     .font(theme.scaledFont(size: 12))
                     .foregroundStyle(theme.outline)
                     .multilineTextAlignment(.center)
-                    .transition(.opacity)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 7)
             }
+            .clipped()
+            .opacity(Double(hintOpen * hintOpen))
+            .animation(theme.motionEnabled ? .easeInOut(duration: 0.30) : nil, value: hasProgress)
         }
         .padding(.horizontal, 16)
         .padding(.top, 4)
@@ -203,7 +234,16 @@ struct AzkarDetailView: View {
     }
 
     private func handleCountTap(item: AzkarItem, proxy: ScrollViewProxy) {
-        let result = worshipStore.incrementAzkar(categoryKey: categoryKey, item: item)
+        let hideCompleted = appState.settings.isHideCompletedAzkar
+        let result: (ignored: Bool, justCompleted: Bool)
+        if hideCompleted && theme.motionEnabled {
+            result = withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+                worshipStore.incrementAzkar(categoryKey: categoryKey, item: item)
+            }
+        } else {
+            result = worshipStore.incrementAzkar(categoryKey: categoryKey, item: item)
+        }
+
         if !result.ignored && appState.settings.isHapticEnabled {
             if result.justCompleted {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -218,14 +258,18 @@ struct AzkarDetailView: View {
             let remainingBelow = allItems.dropFirst(idx + 1).first { nextItem in
                 worshipStore.count(for: categoryKey, itemId: nextItem.id) < nextItem.count
             }
+            scrollTask?.cancel()
             if let nextItem = remainingBelow {
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(120))
+                let leadMs = hideCompleted ? 130 : 190
+                scrollTask = Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(leadMs))
+                    guard !Task.isCancelled else { return }
                     scrollTo(proxy: proxy, id: nextItem.id)
                 }
-            } else if allDone && !appState.settings.isHideCompletedAzkar {
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(160))
+            } else if allDone && !hideCompleted {
+                scrollTask = Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(220))
+                    guard !Task.isCancelled else { return }
                     scrollTo(proxy: proxy, id: "all_done")
                 }
             }
@@ -234,12 +278,41 @@ struct AzkarDetailView: View {
 
     private func scrollTo<ID: Hashable>(proxy: ScrollViewProxy, id: ID) {
         if theme.motionEnabled {
-            withAnimation(.easeInOut(duration: 0.42)) {
+            withAnimation(.easeInOut(duration: 0.44)) {
                 proxy.scrollTo(id, anchor: .top)
             }
         } else {
             proxy.scrollTo(id, anchor: .top)
         }
+    }
+}
+
+/// Animatable top-anchored vertical fold so collapsing a dhikr card glides rows below smoothly with zero snap.
+private struct TopFoldLayout: Layout {
+    var fraction: CGFloat
+
+    var animatableData: CGFloat {
+        get { fraction }
+        set { fraction = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let sub = subviews.first else { return .zero }
+        let clamped = min(1, max(0, fraction))
+        if clamped <= 0.001 {
+            return CGSize(width: proposal.width ?? 0, height: 0)
+        }
+        let full = sub.sizeThatFits(proposal)
+        return CGSize(width: full.width, height: (full.height * clamped).rounded())
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let sub = subviews.first, fraction > 0.001 else { return }
+        sub.place(
+            at: bounds.origin,
+            anchor: .topLeading,
+            proposal: ProposedViewSize(width: bounds.width, height: nil)
+        )
     }
 }
 
@@ -256,6 +329,14 @@ private struct AzkarDhikrCard: View {
     let onTapCount: () -> Void
 
     @State private var ringScale: CGFloat = 1.0
+    @State private var cardPressScale: CGFloat = 1.0
+    @State private var foldOpen: CGFloat = 1.0
+    @State private var bounceTask: Task<Void, Never>?
+    @State private var foldTask: Task<Void, Never>?
+
+    private static let verseNumberRegex: NSRegularExpression? = try? NSRegularExpression(
+        pattern: "(?<=^|\\s)([٠-٩]{1,3})(?=\\s|$)"
+    )
 
     private var isArabic: Bool {
         theme.language.hasPrefix("ar")
@@ -316,35 +397,38 @@ private struct AzkarDhikrCard: View {
             dhikrArabicText
                 .opacity(contentAlpha)
 
-            if !isCompleted {
-                VStack(alignment: .leading, spacing: 8) {
-                    if !isArabic {
-                        if showTransliteration, let translit = item.localizedTransliteration(language: theme.language) {
-                            AzkarInfoBlock(
-                                label: labels.pronunciation,
-                                text: translit,
-                                labelColor: theme.primary,
-                                background: theme.primaryContainer.opacity(0.24),
-                                italic: true
-                            )
+            if hasCollapsibleDetails {
+                TopFoldLayout(fraction: foldOpen) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if !isArabic {
+                            if showTransliteration, let translit = item.localizedTransliteration(language: theme.language) {
+                                AzkarInfoBlock(
+                                    label: labels.pronunciation,
+                                    text: translit,
+                                    labelColor: theme.primary,
+                                    background: theme.primaryContainer.opacity(0.24),
+                                    italic: true
+                                )
+                            }
+                            if showTranslation, let translation = item.localizedTranslation(language: theme.language) {
+                                AzkarInfoBlock(
+                                    label: labels.meaning,
+                                    text: translation,
+                                    labelColor: theme.outline,
+                                    background: theme.surfaceVariant.opacity(0.38),
+                                    italic: false
+                                )
+                            }
                         }
-                        if showTranslation, let translation = item.localizedTranslation(language: theme.language) {
-                            AzkarInfoBlock(
-                                label: labels.meaning,
-                                text: translation,
-                                labelColor: theme.outline,
-                                background: theme.surfaceVariant.opacity(0.38),
-                                italic: false
-                            )
-                        }
-                    }
 
-                    if showCommentary && showVirtues, let virtue = item.localizedCommentary(language: theme.language) {
-                        AzkarVirtueBlock(label: labels.virtue, text: virtue)
+                        if showCommentary && showVirtues, let virtue = item.localizedCommentary(language: theme.language) {
+                            AzkarVirtueBlock(label: labels.virtue, text: virtue)
+                        }
                     }
+                    .padding(.top, 12)
                 }
-                .padding(.top, 12)
-                .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+                .clipped()
+                .opacity(Double(foldOpen * foldOpen))
             }
 
             HStack(spacing: 10) {
@@ -396,18 +480,70 @@ private struct AzkarDhikrCard: View {
                 lineWidth: isCompleted ? 1.5 : 0
             )
         )
+        .scaleEffect(cardPressScale)
         .contentShape(shape)
         .onTapGesture {
+            let willCount = !isCompleted || item.count <= 1
             onTapCount()
-            if theme.motionEnabled {
-                withAnimation(.easeOut(duration: 0.08)) { ringScale = 0.9 }
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(80))
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.65)) { ringScale = 1.0 }
+            if willCount && theme.motionEnabled {
+                triggerTapPulse()
+            }
+        }
+        .onAppear {
+            foldOpen = isCompleted ? 0 : 1
+        }
+        .onChange(of: isCompleted) { _, done in
+            foldTask?.cancel()
+            let target: CGFloat = done ? 0 : 1
+            guard theme.motionEnabled else {
+                foldOpen = target
+                return
+            }
+            if done {
+                // Brief beat so the checkmark settles before the card folds cleanly upward.
+                foldTask = Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(90))
+                    guard !Task.isCancelled else { return }
+                    withAnimation(.easeInOut(duration: 0.38)) {
+                        foldOpen = 0
+                    }
+                }
+            } else {
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.84)) {
+                    foldOpen = 1
                 }
             }
         }
-        .animation(theme.motionEnabled ? .easeInOut(duration: 0.36) : nil, value: isCompleted)
+        .onDisappear {
+            bounceTask?.cancel()
+            foldTask?.cancel()
+        }
+        .animation(theme.motionEnabled ? .easeInOut(duration: 0.28) : nil, value: isCompleted)
+    }
+
+    private var hasCollapsibleDetails: Bool {
+        if !isArabic {
+            if showTransliteration, item.localizedTransliteration(language: theme.language) != nil { return true }
+            if showTranslation, item.localizedTranslation(language: theme.language) != nil { return true }
+        }
+        if showCommentary && showVirtues, item.localizedCommentary(language: theme.language) != nil { return true }
+        return false
+    }
+
+    private func triggerTapPulse() {
+        bounceTask?.cancel()
+        withAnimation(.easeOut(duration: 0.07)) {
+            ringScale = 0.88
+            cardPressScale = 0.988
+        }
+        bounceTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(70))
+            guard !Task.isCancelled else { return }
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.62)) {
+                ringScale = 1.0
+                cardPressScale = 1.0
+            }
+        }
     }
 
     private var dhikrArabicText: some View {
@@ -423,15 +559,13 @@ private struct AzkarDhikrCard: View {
     private func buildAttributedDhikr() -> AttributedString {
         var str = AttributedString(item.text)
         str.foregroundColor = theme.onSurface
-        guard item.isQuranic else { return str }
-        if let regex = try? NSRegularExpression(pattern: "(?<=^|\\s)([٠-٩]{1,3})(?=\\s|$)") {
-            let ns = item.text as NSString
-            let matches = regex.matches(in: item.text, range: NSRange(location: 0, length: ns.length))
-            for match in matches {
-                if let range = Range(match.range, in: item.text),
-                   let attrRange = Range(range, in: str) {
-                    str[attrRange].foregroundColor = theme.primary
-                }
+        guard item.isQuranic, let regex = Self.verseNumberRegex else { return str }
+        let ns = item.text as NSString
+        let matches = regex.matches(in: item.text, range: NSRange(location: 0, length: ns.length))
+        for match in matches {
+            if let range = Range(match.range, in: item.text),
+               let attrRange = Range(range, in: str) {
+                str[attrRange].foregroundColor = theme.primary
             }
         }
         return str
@@ -544,14 +678,14 @@ private struct AzkarCounterRing: View {
                     .stroke(theme.primary, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .padding(2)
-                    .animation(theme.motionEnabled ? .easeInOut(duration: 0.25) : nil, value: fraction)
+                    .animation(theme.motionEnabled ? .spring(response: 0.34, dampingFraction: 0.82) : nil, value: fraction)
             }
 
             if isCompleted {
                 Image(systemName: "checkmark")
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(theme.onPrimary)
-                    .transition(.scale.combined(with: .opacity))
+                    .transition(.scale(scale: 0.55).combined(with: .opacity))
             } else if target <= 1 {
                 Image(systemName: "hand.tap")
                     .font(.system(size: 20, weight: .medium))
@@ -559,14 +693,16 @@ private struct AzkarCounterRing: View {
             } else {
                 VStack(spacing: 1) {
                     Text(currentStr)
-                        .font(theme.scaledFont(size: currentStr.count > 2 ? 13 : 16, weight: .black))
+                        .font(theme.scaledFont(size: currentStr.count > 2 ? 13 : 16, weight: .black).monospacedDigit())
                         .foregroundStyle(theme.primary)
                         .lineLimit(1)
+                        .contentTransition(theme.motionEnabled ? .numericText(countsDown: false) : .identity)
+                        .animation(theme.motionEnabled ? .easeInOut(duration: 0.18) : nil, value: current)
                     Rectangle()
                         .fill(theme.primary.opacity(0.4))
                         .frame(width: 16, height: 1)
                     Text(targetStr)
-                        .font(theme.scaledFont(size: 10, weight: .bold))
+                        .font(theme.scaledFont(size: 10, weight: .bold).monospacedDigit())
                         .foregroundStyle(theme.onSurfaceVariant)
                         .lineLimit(1)
                 }
@@ -574,6 +710,7 @@ private struct AzkarCounterRing: View {
         }
         .frame(width: 58, height: 58)
         .scaleEffect(scale)
+        .animation(theme.motionEnabled ? .spring(response: 0.30, dampingFraction: 0.78) : nil, value: isCompleted)
     }
 }
 
@@ -618,12 +755,23 @@ private struct AzkarCommentaryBanner: View {
 private struct AllDoneAzkarCard: View {
     @Environment(\.sirajTheme) private var theme
     let onRestart: () -> Void
+    @State private var sealScale: CGFloat = 0.65
 
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 52))
                 .foregroundStyle(theme.primary)
+                .scaleEffect(sealScale)
+                .onAppear {
+                    if theme.motionEnabled {
+                        withAnimation(.spring(response: 0.44, dampingFraction: 0.62)) {
+                            sealScale = 1.0
+                        }
+                    } else {
+                        sealScale = 1.0
+                    }
+                }
 
             Text(theme.t("azkar_all_done_title"))
                 .font(theme.scaledFont(size: 20, weight: .black))

@@ -99,12 +99,15 @@ struct NamesOfAllahView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 6)
-            .padding(.bottom, 120)
+            .padding(.bottom, 48)
         }
         .scrollIndicators(.hidden)
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("names_of_allah_title"))
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            worshipStore.ensureCatalogLoaded()
+        }
         .sheet(isPresented: Binding(
             get: { selectedNumber != nil },
             set: { if !$0 { selectedNumber = nil } }

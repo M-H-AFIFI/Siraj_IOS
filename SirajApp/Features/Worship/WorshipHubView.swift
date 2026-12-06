@@ -177,6 +177,7 @@ struct WorshipHubView: View {
             }
         }
         .onAppear {
+            worshipStore.ensureCatalogLoaded()
             worshipStore.refreshForToday()
             consumeRequestedRoute()
             appState.setDetailDepth(path.count, for: .azkar)
@@ -267,6 +268,7 @@ struct WorshipHubView: View {
                                     Capsule()
                                         .fill(theme.primary)
                                         .frame(width: max(0, geo.size.width * completion.fraction))
+                                        .animation(theme.motionEnabled ? .spring(response: 0.42, dampingFraction: 0.84) : nil, value: completion.fraction)
                                 }
                             }
                             .frame(height: 6)
@@ -323,7 +325,7 @@ struct WorshipHubView: View {
             }
             .sirajCardSurface(cornerRadius: 28, isElevated: true)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ScalePressButtonStyle(scale: 0.975))
     }
 
     // MARK: - Tools Section
@@ -629,7 +631,7 @@ struct WorshipHubView: View {
             .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
             .sirajCardSurface(cornerRadius: 20)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ScalePressButtonStyle(scale: 0.985))
     }
 
     // MARK: - Search & Pinned Filters
@@ -775,6 +777,7 @@ struct WorshipHubView: View {
                             Capsule()
                                 .fill(theme.primary)
                                 .frame(width: max(0, geo.size.width * completion.fraction))
+                                .animation(theme.motionEnabled ? .spring(response: 0.42, dampingFraction: 0.84) : nil, value: completion.fraction)
                         }
                     }
                     .frame(height: 4)
@@ -788,7 +791,7 @@ struct WorshipHubView: View {
                 shape.strokeBorder(completion.isComplete ? theme.primary.opacity(0.55) : Color.clear, lineWidth: completion.isComplete ? 1.2 : 0)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ScalePressButtonStyle(scale: 0.97))
     }
 
     private func chapterCard(_ chapter: AzkarChapter) -> some View {
@@ -839,7 +842,7 @@ struct WorshipHubView: View {
             .padding(.vertical, 12)
             .sirajCardSurface(cornerRadius: 20)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ScalePressButtonStyle(scale: 0.985))
     }
 
     private var emptyResultsView: some View {

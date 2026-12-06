@@ -7,18 +7,48 @@ import SirajCore
 @MainActor
 @Observable
 final class WorshipStore {
-    let catalog: AzkarCatalog
-    let allahNames: [AllahName]
+    var catalog: AzkarCatalog = .empty
+    var allahNames: [AllahName] = []
 
     var azkarProgress: [String: [Int: Int]] = [:]
     var progressDateISO: String = ""
     var tasbih: TasbihSnapshot = TasbihSnapshot()
 
     private let userStore: UserDataStore
+    private let bundle: Bundle
+    private var hasLoadedCatalog = false
+    private var hasLoadedInitialState = false
+    private static let ioQueue = DispatchQueue(label: "com.siiraj.worship.io", qos: .utility)
 
     init(userStore: UserDataStore, bundle: Bundle = .main) {
         self.userStore = userStore
+        self.bundle = bundle
+        refreshForToday()
+        preloadCatalogInBackground()
+    }
 
+    private func preloadCatalogInBackground() {
+        let bundle = self.bundle
+        Task.detached(priority: .userInitiated) {
+            let loaded = Self.loadCatalogPayload(from: bundle)
+            await MainActor.run { [weak self] in
+                guard let self, !self.hasLoadedCatalog else { return }
+                self.catalog = loaded.catalog
+                self.allahNames = loaded.names
+                self.hasLoadedCatalog = true
+            }
+        }
+    }
+
+    func ensureCatalogLoaded() {
+        guard !hasLoadedCatalog else { return }
+        let loaded = Self.loadCatalogPayload(from: bundle)
+        catalog = loaded.catalog
+        allahNames = loaded.names
+        hasLoadedCatalog = true
+    }
+
+    private nonisolated static func loadCatalogPayload(from bundle: Bundle) -> (catalog: AzkarCatalog, names: [AllahName]) {
         let azkarURL = bundle.url(forResource: "azkar", withExtension: "json", subdirectory: "Data")
             ?? bundle.url(forResource: "azkar", withExtension: "json")
         let hisnURL = bundle.url(forResource: "hisn_chapters", withExtension: "json", subdirectory: "Data")
@@ -26,20 +56,21 @@ final class WorshipStore {
         let namesURL = bundle.url(forResource: "allah_names", withExtension: "json", subdirectory: "Data")
             ?? bundle.url(forResource: "allah_names", withExtension: "json")
 
+        let catalog: AzkarCatalog
         if let azkarURL, let azkarData = try? Data(contentsOf: azkarURL) {
             let hisnData = hisnURL.flatMap { try? Data(contentsOf: $0) }
-            self.catalog = AzkarCatalog.parse(azkarData: azkarData, hisnTitlesData: hisnData)
+            catalog = AzkarCatalog.parse(azkarData: azkarData, hisnTitlesData: hisnData)
         } else {
-            self.catalog = .empty
+            catalog = .empty
         }
 
+        let names: [AllahName]
         if let namesURL, let namesData = try? Data(contentsOf: namesURL) {
-            self.allahNames = AllahNamesCatalog.parse(namesData)
+            names = AllahNamesCatalog.parse(namesData)
         } else {
-            self.allahNames = []
+            names = []
         }
-
-        refreshForToday()
+        return (catalog, names)
     }
 
     static func todayISO(date: Date = Date()) -> String {
@@ -50,17 +81,34 @@ final class WorshipStore {
 
     func refreshForToday() {
         let today = Self.todayISO()
-        if progressDateISO != today {
-            progressDateISO = today
-            azkarProgress = userStore.loadAzkarProgress(for: today)
+        // Fast path: skip disk reads on every tap when today's state is already in memory.
+        if hasLoadedInitialState && progressDateISO == today {
+            return
         }
+        hasLoadedInitialState = true
+        progressDateISO = today
+        azkarProgress = userStore.loadAzkarProgress(for: today)
         var loadedTasbih = userStore.loadTasbihSnapshot()
         if loadedTasbih.lastDateISO != today {
             loadedTasbih.todayTotal = 0
             loadedTasbih.lastDateISO = today
-            userStore.saveTasbihSnapshot(loadedTasbih)
+            persistTasbihAsync(loadedTasbih)
         }
         tasbih = loadedTasbih
+    }
+
+    private func persistAzkarAsync(_ snapshot: [String: [Int: Int]], for dateISO: String) {
+        let store = userStore
+        Self.ioQueue.async {
+            store.saveAzkarProgress(snapshot, for: dateISO)
+        }
+    }
+
+    private func persistTasbihAsync(_ snapshot: TasbihSnapshot) {
+        let store = userStore
+        Self.ioQueue.async {
+            store.saveTasbihSnapshot(snapshot)
+        }
     }
 
     func completion(for category: AzkarCategory) -> AzkarCompletion {
@@ -84,7 +132,7 @@ final class WorshipStore {
             if item.count <= 1 {
                 map.removeValue(forKey: item.id)
                 azkarProgress[categoryKey] = map
-                userStore.saveAzkarProgress(azkarProgress, for: progressDateISO)
+                persistAzkarAsync(azkarProgress, for: progressDateISO)
                 return (false, false)
             }
             return (true, false)
@@ -92,14 +140,14 @@ final class WorshipStore {
         let next = current + 1
         map[item.id] = next
         azkarProgress[categoryKey] = map
-        userStore.saveAzkarProgress(azkarProgress, for: progressDateISO)
+        persistAzkarAsync(azkarProgress, for: progressDateISO)
         return (false, next >= item.count)
     }
 
     func resetAzkar(categoryKey: String) {
         refreshForToday()
         azkarProgress.removeValue(forKey: categoryKey)
-        userStore.saveAzkarProgress(azkarProgress, for: progressDateISO)
+        persistAzkarAsync(azkarProgress, for: progressDateISO)
     }
 
     // MARK: - Tasbih
@@ -134,18 +182,18 @@ final class WorshipStore {
 
         tasbih.count = next
         tasbih.todayTotal += 1
-        tasbih.lastDateISO = Self.todayISO()
-        userStore.saveTasbihSnapshot(tasbih)
+        tasbih.lastDateISO = progressDateISO
+        persistTasbihAsync(tasbih)
     }
 
     func resetTasbihRound() {
         tasbih.count = 0
-        userStore.saveTasbihSnapshot(tasbih)
+        persistTasbihAsync(tasbih)
     }
 
     func setTasbihGoal(_ goal: Int) {
         tasbih.goal = max(1, goal)
-        userStore.saveTasbihSnapshot(tasbih)
+        persistTasbihAsync(tasbih)
     }
 
     func selectTasbihDhikr(at index: Int) {
@@ -155,7 +203,7 @@ final class WorshipStore {
         tasbih.currentDhikrIndex = clamped
         tasbih.count = 0
         tasbih.goal = list[clamped].defaultGoal
-        userStore.saveTasbihSnapshot(tasbih)
+        persistTasbihAsync(tasbih)
     }
 
     func nextTasbihDhikr() {
@@ -174,6 +222,6 @@ final class WorshipStore {
         tasbih.currentDhikrIndex = TasbihDhikr.presets.count + tasbih.customDhikrs.count - 1
         tasbih.count = 0
         tasbih.goal = 33
-        userStore.saveTasbihSnapshot(tasbih)
+        persistTasbihAsync(tasbih)
     }
 }
