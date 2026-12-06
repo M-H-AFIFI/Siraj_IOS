@@ -771,6 +771,14 @@ struct TafsirLibraryView: View {
     }
 }
 
+enum QuranNavigatorTab: Int, CaseIterable, Identifiable, Hashable {
+    case surahs = 0
+    case juz = 1
+    case bookmarks = 2
+
+    var id: Int { rawValue }
+}
+
 struct QuranNavigatorSheet: View {
     @Environment(\.sirajTheme) private var theme
     @Environment(\.dismiss) private var dismiss
@@ -779,11 +787,11 @@ struct QuranNavigatorSheet: View {
     let quranStore: QuranStore
     let currentPage: Int
     let edition: MushafEdition
-    let initialTab: Int
+    let initialTab: QuranNavigatorTab
     let onSelectPage: (Int) -> Void
     let onSelectAyah: (Int, Int, Int) -> Void
 
-    @State private var selectedTab: Int
+    @State private var selectedTab: QuranNavigatorTab
     @State private var query = ""
 
     init(
@@ -791,7 +799,7 @@ struct QuranNavigatorSheet: View {
         quranStore: QuranStore,
         currentPage: Int,
         edition: MushafEdition,
-        initialTab: Int,
+        initialTab: QuranNavigatorTab,
         onSelectPage: @escaping (Int) -> Void,
         onSelectAyah: @escaping (Int, Int, Int) -> Void
     ) {
@@ -864,12 +872,16 @@ struct QuranNavigatorSheet: View {
                 .padding(.horizontal, 18)
 
                 if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Picker("", selection: $selectedTab) {
-                        Text(theme.t("quran_index_tab_surahs")).tag(0)
-                        Text(theme.t("quran_index_tab_juz")).tag(1)
-                        Text(theme.t("quran_index_tab_bookmarks")).tag(2)
+                    SirajSegmentedPills(
+                        options: QuranNavigatorTab.allCases,
+                        selection: $selectedTab
+                    ) { tab in
+                        switch tab {
+                        case .surahs: return theme.t("quran_index_tab_surahs")
+                        case .juz: return theme.t("quran_index_tab_juz")
+                        case .bookmarks: return theme.t("quran_index_tab_bookmarks")
+                        }
                     }
-                    .pickerStyle(.segmented)
                     .padding(.horizontal, 18)
                 }
 
@@ -918,11 +930,11 @@ struct QuranNavigatorSheet: View {
                             ForEach(matches) { surah in
                                 navSurahRow(surah, isCurrent: surah.number == currentSurahNum)
                             }
-                        } else if selectedTab == 0 {
+                        } else if selectedTab == .surahs {
                             ForEach(surahs) { surah in
                                 navSurahRow(surah, isCurrent: surah.number == currentSurahNum)
                             }
-                        } else if selectedTab == 1 {
+                        } else if selectedTab == .juz {
                             ForEach(JuzInfo.all) { info in
                                 navJuzCard(info, isCurrent: info.number == currentJuz)
                             }
@@ -1009,12 +1021,14 @@ struct QuranNavigatorSheet: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .sirajCardSurface(cornerRadius: 16)
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
     }
 
     private func navJuzCard(_ info: JuzInfo, isCurrent: Bool) -> some View {
         let startPage = QuranTables.pageForJuz(info.number, edition: edition)
+        let boundary = JuzBoundaries.starts[info.number - 1]
         let hizb1 = info.number * 2 - 1
         let hizb2 = info.number * 2
         let hizb1Page = QuranTables.pageForHizb(hizb1, edition: edition)
@@ -1022,7 +1036,7 @@ struct QuranNavigatorSheet: View {
 
         return VStack(alignment: .leading, spacing: 8) {
             Button {
-                onSelectPage(startPage)
+                onSelectAyah(boundary.surah, boundary.ayah, startPage)
             } label: {
                 HStack(spacing: 12) {
                     NumberStar(text: theme.digits(String(info.number)), size: 38)
@@ -1039,6 +1053,7 @@ struct QuranNavigatorSheet: View {
                         .font(theme.scaledFont(size: 12.5, weight: .black))
                         .foregroundStyle(theme.primary)
                 }
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 

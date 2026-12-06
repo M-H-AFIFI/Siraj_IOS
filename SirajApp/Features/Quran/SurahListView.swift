@@ -20,6 +20,13 @@ private enum SearchFilterTab: CaseIterable {
     case all, surahs, ayat
 }
 
+private enum QuranIndexMode: String, CaseIterable, Identifiable {
+    case surahs
+    case juz
+
+    var id: String { rawValue }
+}
+
 struct SurahListView: View {
     @Environment(\.sirajTheme) private var theme
     let appState: AppState
@@ -28,7 +35,7 @@ struct SurahListView: View {
 
     @State private var path = NavigationPath()
     @State private var searchQuery = ""
-    @State private var isJuzView = false
+    @State private var indexMode: QuranIndexMode = .surahs
     @State private var filterTab: SearchFilterTab = .all
     @State private var ayahSearchResults: [Ayah] = []
     @State private var isSearchingAyahs = false
@@ -219,7 +226,15 @@ struct SurahListView: View {
                     }
                     .padding(.bottom, 4)
 
-                    if isJuzView {
+                    SirajSegmentedPills(
+                        options: QuranIndexMode.allCases,
+                        selection: $indexMode
+                    ) { mode in
+                        theme.t(mode == .surahs ? "quran_index_tab_surahs" : "quran_index_tab_juz")
+                    }
+                    .padding(.vertical, 2)
+
+                    if indexMode == .juz {
                         ForEach(1...30, id: \.self) { juzNum in
                             let summary = juzSummaries.first { $0.number == juzNum }
                             juzRow(number: juzNum, summary: summary)
@@ -248,54 +263,30 @@ struct SurahListView: View {
     }
 
     private var searchBar: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(searchQuery.isEmpty ? theme.onSurfaceVariant : theme.primary)
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(searchQuery.isEmpty ? theme.onSurfaceVariant : theme.primary)
 
-                TextField(theme.t("quran_index_search_hint"), text: $searchQuery)
-                    .font(theme.scaledFont(size: 14.5))
-                    .foregroundStyle(theme.onSurface)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+            TextField(theme.t("quran_index_search_hint"), text: $searchQuery)
+                .font(theme.scaledFont(size: 14.5))
+                .foregroundStyle(theme.onSurface)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
 
-                if !searchQuery.isEmpty {
-                    Button {
-                        searchQuery = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(theme.onSurfaceVariant)
-                    }
-                    .buttonStyle(.plain)
+            if !searchQuery.isEmpty {
+                Button {
+                    searchQuery = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(theme.onSurfaceVariant)
                 }
+                .buttonStyle(.plain)
             }
-            .padding(.horizontal, 14)
-            .frame(height: 48)
-            .sirajCardSurface(cornerRadius: 20)
-
-            Button {
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    isJuzView.toggle()
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: isJuzView ? "book.pages" : "square.stack.3d.up")
-                        .font(.system(size: 16, weight: .semibold))
-                    Text(theme.t(isJuzView ? "quran_index_tab_juz" : "quran_index_tab_surahs"))
-                        .font(theme.scaledFont(size: 12.5, weight: .bold))
-                        .lineLimit(1)
-                }
-                .foregroundStyle(isJuzView ? theme.onPrimary : theme.primary)
-                .padding(.horizontal, 14)
-                .frame(height: 48)
-                .background(
-                    isJuzView ? theme.primary : theme.primary.opacity(0.12),
-                    in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-                )
-            }
-            .buttonStyle(.plain)
         }
+        .padding(.horizontal, 14)
+        .frame(height: 48)
+        .sirajCardSurface(cornerRadius: 20)
     }
 
     private func continueReadingHero(position: ReadingPosition, surahs: [Surah]) -> some View {
@@ -405,14 +396,16 @@ struct SurahListView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .sirajCardSurface(cornerRadius: 18)
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ScalePressButtonStyle(scale: 0.985))
     }
 
     private func juzRow(number: Int, summary: JuzSummary?) -> some View {
         let isArabicScript = SurahNames.isArabicScript(theme.language)
         let startPage = summary?.startPage ?? QuranTables.pageForJuz(number, edition: edition)
         let boundary = JuzBoundaries.starts[number - 1]
+        let fallbackInfo = JuzInfo.all.first { $0.number == number }
 
         return Button {
             onOpenReader(ReaderDestination(page: startPage, surahNumber: boundary.surah, ayahNumber: boundary.ayah))
@@ -440,6 +433,11 @@ struct SurahListView: View {
                             .font(theme.scaledFont(size: 11.5, weight: .bold))
                             .foregroundStyle(theme.onSurfaceVariant)
                             .lineLimit(1)
+                    } else if let fallbackInfo {
+                        Text(fallbackInfo.surahRange)
+                            .font(theme.scaledFont(size: 11.5, weight: .bold))
+                            .foregroundStyle(theme.onSurfaceVariant)
+                            .lineLimit(1)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -458,8 +456,9 @@ struct SurahListView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .sirajCardSurface(cornerRadius: 18)
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ScalePressButtonStyle(scale: 0.985))
     }
 
     private func searchFilterChips(surahCount: Int, ayahCount: Int) -> some View {

@@ -1214,6 +1214,8 @@ struct MushafPageView: View {
     let highlightAyah: Int?
     let onTapPage: () -> Void
     let onAyahLongPress: (Int, Int) -> Void
+    var onTapSurah: (() -> Void)? = nil
+    var onTapJuz: (() -> Void)? = nil
 
     @State private var loadedPage: MushafPage?
     @State private var prepared: PreparedMushafLayout?
@@ -1312,13 +1314,13 @@ struct MushafPageView: View {
 
         return HStack {
             if isRightPage {
-                Text(juzText)
+                headerLabelButton(juzText, action: onTapJuz)
                 Spacer()
-                Text(displaySurah)
+                headerLabelButton(displaySurah, action: onTapSurah)
             } else {
-                Text(displaySurah)
+                headerLabelButton(displaySurah, action: onTapSurah)
                 Spacer()
-                Text(juzText)
+                headerLabelButton(juzText, action: onTapJuz)
             }
         }
         .font(theme.amiriFont(size: 16, weight: .bold))
@@ -1326,6 +1328,20 @@ struct MushafPageView: View {
         .padding(.leading, 8 + (isRightPage ? 0 : ribbonInset))
         .padding(.trailing, 8 + (isRightPage ? ribbonInset : 0))
         .frame(minHeight: 30)
+    }
+
+    @ViewBuilder
+    private func headerLabelButton(_ text: String, action: (() -> Void)?) -> some View {
+        if let action, !text.isEmpty {
+            Button(action: action) {
+                Text(text)
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        } else {
+            Text(text)
+        }
     }
 
     private func mushafFooterBadge(pageNumber: Int) -> some View {

@@ -202,6 +202,14 @@ struct MushafCurlPager<PageContent: View>: View {
             controller?.pendingStep = nil
             runProgrammaticTurn(delta: step.delta)
         }
+        .onChange(of: currentIndex) { _, _ in
+            if activeDirection != 0 {
+                animToken = UUID()
+                activeDirection = 0
+                turnProgress = 0
+                dragLockedHorizontal = nil
+            }
+        }
     }
 
     private func handleDragChanged(_ value: DragGesture.Value, width: CGFloat, height: CGFloat) {

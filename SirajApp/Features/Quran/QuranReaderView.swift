@@ -14,8 +14,8 @@ struct QuranReaderView: View {
     @State private var currentSurahNumber: Int
     @State private var selectedAyahNumber: Int?
     @State private var isImmersive = false
-    @State private var showNavigator = false
-    @State private var navigatorInitialTab = 0
+    @State private var activeNavigatorTab: QuranNavigatorTab?
+    @State private var jumpToken = UUID()
     @State private var showSettingsSheet = false
     @State private var showAudioOptions = false
     @State private var showReciterPicker = false
@@ -102,7 +102,7 @@ struct QuranReaderView: View {
 
     private var autoScrollHeld: Bool {
         scenePhase != .active
-            || showNavigator
+            || activeNavigatorTab != nil
             || showSettingsSheet
             || showAudioOptions
             || showReciterPicker
@@ -337,25 +337,27 @@ struct QuranReaderView: View {
                 }
             }
         }
-        .sheet(isPresented: $showNavigator) {
+        .sheet(item: $activeNavigatorTab) { tab in
             QuranNavigatorSheet(
                 appState: appState,
                 quranStore: quranStore,
                 currentPage: currentPage,
                 edition: edition,
-                initialTab: navigatorInitialTab,
+                initialTab: tab,
                 onSelectPage: { page in
                     currentPage = min(edition.totalPages, max(1, page))
                     currentSurahNumber = QuranTables.surahForPage(currentPage, edition: edition)
                     selectedAyahNumber = nil
-                    showNavigator = false
+                    jumpToken = UUID()
+                    activeNavigatorTab = nil
                     Task { await reloadSurahAyahs() }
                 },
                 onSelectAyah: { surah, ayah, page in
                     currentSurahNumber = surah
                     selectedAyahNumber = ayah
                     currentPage = min(edition.totalPages, max(1, page))
-                    showNavigator = false
+                    jumpToken = UUID()
+                    activeNavigatorTab = nil
                     Task { await reloadSurahAyahs() }
                 }
             )
@@ -531,6 +533,9 @@ struct QuranReaderView: View {
                 .onAppear {
                     proxy.scrollTo(currentPage, anchor: .top)
                 }
+                .onChange(of: jumpToken) { _, _ in
+                    proxy.scrollTo(currentPage, anchor: .top)
+                }
             }
         } else {
             MushafCurlPager(
@@ -590,6 +595,12 @@ struct QuranReaderView: View {
                     currentSurahNumber = surah
                     ayahForActions = full
                 }
+            },
+            onTapSurah: {
+                activeNavigatorTab = .surahs
+            },
+            onTapJuz: {
+                activeNavigatorTab = .juz
             }
         )
     }
@@ -620,6 +631,14 @@ struct QuranReaderView: View {
                 .padding(.bottom, 110)
             }
             .onAppear {
+                if let target = selectedAyahNumber {
+                    proxy.scrollTo(target, anchor: .top)
+                }
+            }
+            .onChange(of: jumpToken) { _, _ in
+                proxy.scrollTo(selectedAyahNumber ?? 1, anchor: .top)
+            }
+            .onChange(of: surahAyahs.first?.id) { _, _ in
                 if let target = selectedAyahNumber {
                     proxy.scrollTo(target, anchor: .top)
                 }
@@ -812,8 +831,7 @@ struct QuranReaderView: View {
             .buttonStyle(.plain)
 
             Button {
-                navigatorInitialTab = 0
-                showNavigator = true
+                activeNavigatorTab = .surahs
             } label: {
                 HStack(spacing: 8) {
                     Text(theme.digits(String(surahNumber)))
@@ -973,8 +991,7 @@ struct QuranReaderView: View {
 
                 HStack(spacing: 2) {
                     Button {
-                        navigatorInitialTab = 2
-                        showNavigator = true
+                        activeNavigatorTab = .bookmarks
                     } label: {
                         Image(systemName: "bookmark")
                             .font(.system(size: 16, weight: .semibold))
