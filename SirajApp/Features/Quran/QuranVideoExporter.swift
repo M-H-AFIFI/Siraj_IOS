@@ -113,11 +113,15 @@ final class QuranVideoRenderer {
         let rangeHeight: CGFloat
     }
 
+    static let outroDurationUs: Int64 = 2_000_000
+
     let width: Int
     let height: Int
     let script: VideoScript
     let background: QuranVideoBackground
+    private let appIcon: SirajAppIconDefinition
     private let bgImage: CGImage?
+    private let badgeImage: UIImage?
     private let shape: VideoShape
     private let metrics: VideoFrameMetrics
     private let accent = UIColor(red: 0.922, green: 0.831, blue: 0.620, alpha: 1.0)
@@ -127,17 +131,30 @@ final class QuranVideoRenderer {
     private let markAttr: NSAttributedString?
     private let markSizeMeasured: CGSize
     private let markIsRTL: Bool
+    private let outroStartUs: Int64?
+    private let outroTitleAttr: NSAttributedString?
+    private let outroTitleHeight: CGFloat
+    private let outroSubAttr: NSAttributedString?
+    private let outroSubHeight: CGFloat
     private let bandTop: CGFloat
     private let bandBottom: CGFloat
     private let pieces: [PreparedPiece]
 
     private static let maxParts = 8
 
-    init(width: Int, height: Int, script: VideoScript, background: QuranVideoBackground) {
+    init(
+        width: Int,
+        height: Int,
+        script: VideoScript,
+        background: QuranVideoBackground,
+        appName: String = "Siraj",
+        appIcon: SirajAppIconDefinition = SirajAppIconCatalog.all[0]
+    ) {
         self.width = max(1, width)
         self.height = max(1, height)
         self.script = script
         self.background = background
+        self.appIcon = appIcon
         if height > width { self.shape = .story }
         else if height == width { self.shape = .square }
         else { self.shape = .wide }
@@ -159,6 +176,10 @@ final class QuranVideoRenderer {
 
         let short = min(w, h)
         let shadow = Self.makeShadow(short: short)
+        self.badgeImage = Self.renderSirajBadgeImage(
+            pixelSize: max(128, Int((short * 0.24).rounded())),
+            icon: appIcon
+        )
 
         // Pre-measure single-line headings for every passage
         let rawHeadings = [VideoHeading(surahTitle: script.labels.surahTitle, rangeLabel: script.labels.rangeLabel)] + script.labels.laterParts
@@ -229,6 +250,46 @@ final class QuranVideoRenderer {
             self.markIsRTL = false
         }
 
+        if let lastEnd = script.verses.last?.endUs, script.durationUs > lastEnd + 200_000 {
+            self.outroStartUs = lastEnd
+        } else {
+            self.outroStartUs = nil
+        }
+
+        let cleanAppName = appName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !cleanAppName.isEmpty {
+            let outroTitleSize = short * 0.056
+            let outroTitleFont: UIFont = Self.containsRTL(cleanAppName)
+                ? (UIFont(name: "Amiri-Bold", size: outroTitleSize * 1.12)
+                    ?? UIFont(name: "Amiri-Regular", size: outroTitleSize * 1.12)
+                    ?? UIFont.systemFont(ofSize: outroTitleSize, weight: .bold))
+                : UIFont.systemFont(ofSize: outroTitleSize, weight: .bold)
+            self.outroTitleAttr = Self.singleLineAttr(
+                cleanAppName,
+                font: outroTitleFont,
+                color: UIColor(red: 1.0, green: 0.988, blue: 0.957, alpha: 0.98),
+                shadow: shadow
+            )
+            self.outroTitleHeight = ceil(outroTitleFont.lineHeight)
+        } else {
+            self.outroTitleAttr = nil
+            self.outroTitleHeight = 0
+        }
+
+        if !markText.isEmpty {
+            let outroSubFont = UIFont.systemFont(ofSize: short * 0.028, weight: .semibold)
+            self.outroSubAttr = Self.singleLineAttr(
+                markText,
+                font: outroSubFont,
+                color: UIColor.white.withAlphaComponent(0.82),
+                shadow: shadow
+            )
+            self.outroSubHeight = ceil(outroSubFont.lineHeight)
+        } else {
+            self.outroSubAttr = nil
+            self.outroSubHeight = 0
+        }
+
         // Compute strict non-overlapping vertical verse band between header and footer
         let headerGap = m.ayahSize * 0.42
         let validHeadings = builtHeadings.compactMap { $0 }
@@ -282,98 +343,128 @@ final class QuranVideoRenderer {
             drawPhotoVeil(ctx: ctx, w: w, h: h)
         }
 
-        let pieceIdx = pieceIndex(at: timeUs)
-        let activePiece = pieceIdx.map { pieces[$0] }
-
-        // 2. Header (Surah name + ornament rule + verse range)
-        if script.design.showSurahName {
-            let part = activePiece?.part ?? 0
-            if part >= 0 && part < headings.count, let hd = headings[part] {
-                let x = (w - metrics.textWidth) / 2
-                drawAttributed(hd.titleAttr, in: CGRect(x: x, y: metrics.titleTop, width: metrics.textWidth, height: hd.titleHeight + 2), ctx: ctx)
-
-                let ruleY = metrics.titleTop + hd.titleHeight + metrics.titleSize * 0.28
-                let half = metrics.titleSize * 2.0
-                let gap = metrics.titleSize * 0.22
-                let cx = w / 2
-                ctx.saveGState()
-                ctx.setStrokeColor(accent.withAlphaComponent(0.47).cgColor)
-                ctx.setLineWidth(max(0.75, short * 0.0016))
-                ctx.move(to: CGPoint(x: cx - half, y: ruleY))
-                ctx.addLine(to: CGPoint(x: cx - gap * 1.6, y: ruleY))
-                ctx.move(to: CGPoint(x: cx + gap * 1.6, y: ruleY))
-                ctx.addLine(to: CGPoint(x: cx + half, y: ruleY))
-                ctx.strokePath()
-
-                ctx.setFillColor(accent.withAlphaComponent(0.70).cgColor)
-                ctx.translateBy(x: cx, y: ruleY)
-                ctx.rotate(by: .pi / 4)
-                ctx.fill(CGRect(x: -gap * 0.42, y: -gap * 0.42, width: gap * 0.84, height: gap * 0.84))
-                ctx.restoreGState()
-
-                if let rangeAttr = hd.rangeAttr {
-                    drawAttributed(
-                        rangeAttr,
-                        in: CGRect(x: x, y: ruleY + metrics.titleSize * 0.30, width: metrics.textWidth, height: hd.rangeHeight + 2),
-                        ctx: ctx
-                    )
-                }
-            }
+        let contentAlpha: CGFloat
+        let outroProgress: Double
+        if let outroStartUs, timeUs >= outroStartUs {
+            let sinceOutro = Double(timeUs - outroStartUs) / 1_000_000.0
+            contentAlpha = CGFloat(1.0 - smoothstep(sinceOutro / 0.35))
+            outroProgress = smoothstep((sinceOutro - 0.16) / 0.50)
+        } else {
+            contentAlpha = 1.0
+            outroProgress = 0.0
         }
 
-        // 3. Active Verse + optional under-text strictly clipped to the safe middle band
-        if let idx = pieceIdx {
-            let piece = pieces[idx]
-            let sinceStart = Double(timeUs - piece.startUs) / 1_000_000.0
-            let untilEnd = Double(piece.endUs - timeUs) / 1_000_000.0
-            let fadeIn = idx == 0 ? 1.0 : smoothstep(sinceStart / 0.36)
-            let fadeOut = idx == pieces.count - 1 ? 1.0 : smoothstep(untilEnd / 0.26)
-            let alpha = CGFloat(min(fadeIn, fadeOut))
-
-            if alpha > 0.01 && bandBottom > bandTop {
-                let underGap: CGFloat = piece.underAttr != nil ? metrics.ayahSize * 0.45 : 0
-                let totalH = piece.verseHeight + underGap + piece.underHeight
-                let availableH = bandBottom - bandTop
-                let idealTop = metrics.centerY - totalH / 2
-                let clampedTop = max(bandTop, min(bandBottom - totalH, idealTop))
-                let rise = CGFloat(1.0 - fadeIn) * short * 0.012
-                let top = totalH <= availableH ? clampedTop + rise : bandTop
-
+        if contentAlpha > 0.01 {
+            let fadingContent = contentAlpha < 0.99
+            if fadingContent {
                 ctx.saveGState()
-                ctx.clip(to: CGRect(x: 0, y: bandTop, width: w, height: availableH))
-                let needsLayer = alpha < 0.99
-                if needsLayer {
-                    ctx.setAlpha(alpha)
-                    ctx.beginTransparencyLayer(auxiliaryInfo: nil)
-                }
+                ctx.setAlpha(contentAlpha)
+                ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+            }
 
-                let x = (w - metrics.textWidth) / 2
-                drawAttributed(
-                    piece.verseAttr,
-                    in: CGRect(x: x, y: top, width: metrics.textWidth, height: piece.verseHeight + 4),
-                    ctx: ctx
-                )
+            let pieceIdx = pieceIndex(at: timeUs)
+            let activePiece = pieceIdx.map { pieces[$0] }
 
-                if let underAttr = piece.underAttr {
-                    let underTop = top + piece.verseHeight + underGap
-                    let underMaxH = max(0, bandBottom - underTop)
-                    if underMaxH > 2 {
+            // 2. Header (Surah name + ornament rule + verse range)
+            if script.design.showSurahName {
+                let part = activePiece?.part ?? 0
+                if part >= 0 && part < headings.count, let hd = headings[part] {
+                    let x = (w - metrics.textWidth) / 2
+                    drawAttributed(hd.titleAttr, in: CGRect(x: x, y: metrics.titleTop, width: metrics.textWidth, height: hd.titleHeight + 2), ctx: ctx)
+
+                    let ruleY = metrics.titleTop + hd.titleHeight + metrics.titleSize * 0.28
+                    let half = metrics.titleSize * 2.0
+                    let gap = metrics.titleSize * 0.22
+                    let cx = w / 2
+                    ctx.saveGState()
+                    ctx.setStrokeColor(accent.withAlphaComponent(0.47).cgColor)
+                    ctx.setLineWidth(max(0.75, short * 0.0016))
+                    ctx.move(to: CGPoint(x: cx - half, y: ruleY))
+                    ctx.addLine(to: CGPoint(x: cx - gap * 1.6, y: ruleY))
+                    ctx.move(to: CGPoint(x: cx + gap * 1.6, y: ruleY))
+                    ctx.addLine(to: CGPoint(x: cx + half, y: ruleY))
+                    ctx.strokePath()
+
+                    ctx.setFillColor(accent.withAlphaComponent(0.70).cgColor)
+                    ctx.translateBy(x: cx, y: ruleY)
+                    ctx.rotate(by: .pi / 4)
+                    ctx.fill(CGRect(x: -gap * 0.42, y: -gap * 0.42, width: gap * 0.84, height: gap * 0.84))
+                    ctx.restoreGState()
+
+                    if let rangeAttr = hd.rangeAttr {
                         drawAttributed(
-                            underAttr,
-                            in: CGRect(x: x, y: underTop, width: metrics.textWidth, height: min(piece.underHeight + 4, underMaxH)),
+                            rangeAttr,
+                            in: CGRect(x: x, y: ruleY + metrics.titleSize * 0.30, width: metrics.textWidth, height: hd.rangeHeight + 2),
                             ctx: ctx
                         )
                     }
                 }
-                if needsLayer {
-                    ctx.endTransparencyLayer()
+            }
+
+            // 3. Active Verse + optional under-text strictly clipped to the safe middle band
+            if let idx = pieceIdx {
+                let piece = pieces[idx]
+                let sinceStart = Double(timeUs - piece.startUs) / 1_000_000.0
+                let untilEnd = Double(piece.endUs - timeUs) / 1_000_000.0
+                let fadeIn = idx == 0 ? 1.0 : smoothstep(sinceStart / 0.36)
+                let fadeOut = idx == pieces.count - 1 ? 1.0 : smoothstep(untilEnd / 0.26)
+                let alpha = CGFloat(min(fadeIn, fadeOut))
+
+                if alpha > 0.01 && bandBottom > bandTop {
+                    let underGap: CGFloat = piece.underAttr != nil ? metrics.ayahSize * 0.45 : 0
+                    let totalH = piece.verseHeight + underGap + piece.underHeight
+                    let availableH = bandBottom - bandTop
+                    let idealTop = metrics.centerY - totalH / 2
+                    let clampedTop = max(bandTop, min(bandBottom - totalH, idealTop))
+                    let rise = CGFloat(1.0 - fadeIn) * short * 0.012
+                    let top = totalH <= availableH ? clampedTop + rise : bandTop
+
+                    ctx.saveGState()
+                    ctx.clip(to: CGRect(x: 0, y: bandTop, width: w, height: availableH))
+                    let needsLayer = alpha < 0.99
+                    if needsLayer {
+                        ctx.setAlpha(alpha)
+                        ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+                    }
+
+                    let x = (w - metrics.textWidth) / 2
+                    drawAttributed(
+                        piece.verseAttr,
+                        in: CGRect(x: x, y: top, width: metrics.textWidth, height: piece.verseHeight + 4),
+                        ctx: ctx
+                    )
+
+                    if let underAttr = piece.underAttr {
+                        let underTop = top + piece.verseHeight + underGap
+                        let underMaxH = max(0, bandBottom - underTop)
+                        if underMaxH > 2 {
+                            drawAttributed(
+                                underAttr,
+                                in: CGRect(x: x, y: underTop, width: metrics.textWidth, height: min(piece.underHeight + 4, underMaxH)),
+                                ctx: ctx
+                            )
+                        }
+                    }
+                    if needsLayer {
+                        ctx.endTransparencyLayer()
+                    }
+                    ctx.restoreGState()
                 }
+            }
+
+            // 4. Footer (Reciter line strictly above compact bottom watermark lockup)
+            drawFooter(ctx: ctx, w: w)
+
+            if fadingContent {
+                ctx.endTransparencyLayer()
                 ctx.restoreGState()
             }
         }
 
-        // 4. Footer (Reciter line strictly above compact bottom watermark lockup)
-        drawFooter(ctx: ctx, w: w)
+        // 5. Closing Siraj logo card after recitation ends
+        if outroProgress > 0.01 {
+            drawOutro(ctx: ctx, w: w, h: h, short: short, progress: outroProgress)
+        }
 
         ctx.restoreGState()
     }
@@ -400,32 +491,7 @@ final class QuranVideoRenderer {
             let textLeft = markIsRTL ? left : (left + iconSize + spacing)
             let iconRect = CGRect(x: iconLeft, y: metrics.markCenterY - iconSize / 2, width: iconSize, height: iconSize)
 
-            // Subtle rounded Siraj medallion mark beside "Made with Siraj"
-            ctx.saveGState()
-            let corner = iconSize * 0.28
-            let badgePath = UIBezierPath(roundedRect: iconRect, cornerRadius: corner).cgPath
-            ctx.addPath(badgePath)
-            ctx.setFillColor(UIColor(red: 0.067, green: 0.275, blue: 0.216, alpha: 0.90).cgColor)
-            ctx.fillPath()
-
-            ctx.addPath(badgePath)
-            ctx.setStrokeColor(accent.withAlphaComponent(0.65).cgColor)
-            ctx.setLineWidth(max(0.6, iconSize * 0.045))
-            ctx.strokePath()
-
-            // Minimal 8-point lantern star inside the miniature icon
-            let cx = iconRect.midX
-            let cy = iconRect.midY
-            let r = iconSize * 0.26
-            ctx.setFillColor(accent.withAlphaComponent(0.95).cgColor)
-            for rot in [CGFloat(0), CGFloat.pi / 4] {
-                ctx.saveGState()
-                ctx.translateBy(x: cx, y: cy)
-                ctx.rotate(by: rot)
-                ctx.fill(CGRect(x: -r, y: -r, width: r * 2, height: r * 2))
-                ctx.restoreGState()
-            }
-            ctx.restoreGState()
+            drawSirajBadge(in: iconRect, ctx: ctx)
 
             let textRect = CGRect(
                 x: textLeft,
@@ -435,6 +501,220 @@ final class QuranVideoRenderer {
             )
             drawAttributed(markAttr, in: textRect, ctx: ctx)
         }
+    }
+
+    private func drawOutro(ctx: CGContext, w: CGFloat, h: CGFloat, short: CGFloat, progress: Double) {
+        let alpha = CGFloat(progress)
+        let badgeBase = short * 0.22
+        let badgeScale = CGFloat(0.90 + 0.10 * progress)
+        let rise = CGFloat(1.0 - progress) * short * 0.016
+        let gap1 = short * 0.036
+        let gap2 = short * 0.024
+        let ruleGap = short * 0.016
+        let gap3 = short * 0.024
+
+        var totalH = badgeBase
+        if outroTitleAttr != nil { totalH += gap1 + outroTitleHeight }
+        totalH += gap2 + ruleGap
+        if outroSubAttr != nil { totalH += gap3 + outroSubHeight }
+
+        let topY = (h - totalH) * 0.5 + rise
+        let cx = w * 0.5
+        let badgeCenterY = topY + badgeBase * 0.5
+
+        ctx.saveGState()
+        let needsLayer = alpha < 0.99
+        if needsLayer {
+            ctx.setAlpha(alpha)
+            ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+        }
+
+        // Soft ambient glow behind the closing Siraj icon
+        let cs = CGColorSpaceCreateDeviceRGB()
+        let haloColors = [
+            accent.withAlphaComponent(0.28).cgColor,
+            Self.uiColor(argb: appIcon.centerColor).withAlphaComponent(0.24).cgColor,
+            UIColor.clear.cgColor
+        ] as CFArray
+        if let halo = CGGradient(colorsSpace: cs, colors: haloColors, locations: [0, 0.45, 1]) {
+            let center = CGPoint(x: cx, y: badgeCenterY)
+            ctx.drawRadialGradient(
+                halo,
+                startCenter: center,
+                startRadius: 0,
+                endCenter: center,
+                endRadius: badgeBase * 1.45,
+                options: []
+            )
+        }
+
+        let drawnBadge = badgeBase * badgeScale
+        let badgeRect = CGRect(
+            x: cx - drawnBadge * 0.5,
+            y: badgeCenterY - drawnBadge * 0.5,
+            width: drawnBadge,
+            height: drawnBadge
+        )
+        ctx.saveGState()
+        ctx.setShadow(
+            offset: CGSize(width: 0, height: short * 0.010),
+            blur: short * 0.028,
+            color: UIColor.black.withAlphaComponent(0.48).cgColor
+        )
+        drawSirajBadge(in: badgeRect, ctx: ctx)
+        ctx.restoreGState()
+
+        var y = topY + badgeBase
+        if let outroTitleAttr {
+            y += gap1
+            let x = (w - metrics.textWidth) * 0.5
+            drawAttributed(
+                outroTitleAttr,
+                in: CGRect(x: x, y: y, width: metrics.textWidth, height: outroTitleHeight + 4),
+                ctx: ctx
+            )
+            y += outroTitleHeight
+        }
+
+        let ruleY = y + gap2 + ruleGap * 0.5
+        let half = short * 0.14
+        let dGap = short * 0.016
+        ctx.saveGState()
+        ctx.setStrokeColor(accent.withAlphaComponent(0.55).cgColor)
+        ctx.setLineWidth(max(0.85, short * 0.0018))
+        ctx.move(to: CGPoint(x: cx - half, y: ruleY))
+        ctx.addLine(to: CGPoint(x: cx - dGap * 1.5, y: ruleY))
+        ctx.move(to: CGPoint(x: cx + dGap * 1.5, y: ruleY))
+        ctx.addLine(to: CGPoint(x: cx + half, y: ruleY))
+        ctx.strokePath()
+
+        let diamond = short * 0.011
+        ctx.setFillColor(accent.withAlphaComponent(0.82).cgColor)
+        ctx.translateBy(x: cx, y: ruleY)
+        ctx.rotate(by: .pi / 4)
+        ctx.fill(CGRect(x: -diamond * 0.5, y: -diamond * 0.5, width: diamond, height: diamond))
+        ctx.restoreGState()
+
+        y += gap2 + ruleGap
+        if let outroSubAttr {
+            y += gap3
+            let x = (w - metrics.textWidth) * 0.5
+            drawAttributed(
+                outroSubAttr,
+                in: CGRect(x: x, y: y, width: metrics.textWidth, height: outroSubHeight + 4),
+                ctx: ctx
+            )
+        }
+
+        if needsLayer {
+            ctx.endTransparencyLayer()
+        }
+        ctx.restoreGState()
+    }
+
+    private func drawSirajBadge(in rect: CGRect, ctx: CGContext) {
+        if let badgeImage {
+            ctx.saveGState()
+            ctx.interpolationQuality = .high
+            UIGraphicsPushContext(ctx)
+            badgeImage.draw(in: rect)
+            UIGraphicsPopContext()
+            ctx.restoreGState()
+            return
+        }
+        ctx.saveGState()
+        let path = UIBezierPath(roundedRect: rect, cornerRadius: rect.width * 0.225).cgPath
+        ctx.addPath(path)
+        ctx.setFillColor(Self.uiColor(argb: appIcon.centerColor).cgColor)
+        ctx.fillPath()
+        ctx.restoreGState()
+    }
+
+    private static func renderSirajBadgeImage(pixelSize: Int, icon: SirajAppIconDefinition) -> UIImage? {
+        let side = max(32, pixelSize)
+        let size = CGSize(width: side, height: side)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1.0
+        format.opaque = false
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
+        return renderer.image { rendererCtx in
+            let cg = rendererCtx.cgContext
+            let rect = CGRect(origin: .zero, size: size)
+            let corner = CGFloat(side) * 0.225
+            let badgePath = UIBezierPath(roundedRect: rect, cornerRadius: corner).cgPath
+
+            cg.saveGState()
+            cg.addPath(badgePath)
+            cg.clip()
+            let cs = CGColorSpaceCreateDeviceRGB()
+            let colors = [
+                uiColor(argb: icon.centerColor).cgColor,
+                uiColor(argb: icon.midColor).cgColor,
+                uiColor(argb: icon.edgeColor).cgColor
+            ] as CFArray
+            if let grad = CGGradient(colorsSpace: cs, colors: colors, locations: [0, 0.55, 1]) {
+                let center = CGPoint(x: rect.width * 0.5, y: rect.height * 0.46)
+                cg.drawRadialGradient(
+                    grad,
+                    startCenter: center,
+                    startRadius: 0,
+                    endCenter: center,
+                    endRadius: rect.width * 0.68,
+                    options: .drawsAfterEndLocation
+                )
+            }
+            cg.restoreGState()
+
+            let emblemH = CGFloat(side) * 0.62
+            let emblemW = emblemH * 0.96905
+            let emblemRect = CGRect(
+                x: (CGFloat(side) - emblemW) * 0.5,
+                y: (CGFloat(side) - emblemH) * 0.5,
+                width: emblemW,
+                height: emblemH
+            )
+            let emblemColor = uiColor(argb: icon.emblemColor)
+            if let rawEmblem = UIImage(named: "ic_siraj_emblem") {
+                // Draw the SVG alpha silhouette into a layer and tint via sourceIn so the vector stays crisp at any export size.
+                cg.saveGState()
+                cg.beginTransparencyLayer(in: emblemRect, auxiliaryInfo: nil)
+                rawEmblem.withRenderingMode(.alwaysOriginal).draw(in: emblemRect)
+                cg.setBlendMode(.sourceIn)
+                cg.setFillColor(emblemColor.cgColor)
+                cg.fill(emblemRect)
+                cg.endTransparencyLayer()
+                cg.restoreGState()
+            } else {
+                cg.saveGState()
+                cg.setFillColor(emblemColor.cgColor)
+                cg.translateBy(x: emblemRect.midX, y: emblemRect.midY)
+                cg.rotate(by: .pi / 4)
+                let r = emblemH * 0.34
+                cg.fill(CGRect(x: -r, y: -r, width: r * 2, height: r * 2))
+                cg.restoreGState()
+            }
+
+            let strokeWidth = max(1.0, CGFloat(side) * 0.015)
+            let borderRect = rect.insetBy(dx: strokeWidth * 0.5, dy: strokeWidth * 0.5)
+            let borderPath = UIBezierPath(
+                roundedRect: borderRect,
+                cornerRadius: max(1, corner - strokeWidth * 0.5)
+            ).cgPath
+            cg.saveGState()
+            cg.addPath(borderPath)
+            cg.setStrokeColor(UIColor.white.withAlphaComponent(icon.isLightGround ? 0.35 : 0.24).cgColor)
+            cg.setLineWidth(strokeWidth)
+            cg.strokePath()
+            cg.restoreGState()
+        }
+    }
+
+    private static func uiColor(argb: UInt32) -> UIColor {
+        let a = CGFloat((argb >> 24) & 0xFF) / 255.0
+        let r = CGFloat((argb >> 16) & 0xFF) / 255.0
+        let g = CGFloat((argb >> 8) & 0xFF) / 255.0
+        let b = CGFloat(argb & 0xFF) / 255.0
+        return UIColor(red: r, green: g, blue: b, alpha: a)
     }
 
     private func pieceIndex(at timeUs: Int64) -> Int? {
@@ -824,6 +1104,8 @@ enum QuranVideoExportPipeline {
         background: QuranVideoBackground,
         shape: VideoShape,
         quality: VideoQuality,
+        appName: String = "Siraj",
+        appIcon: SirajAppIconDefinition = SirajAppIconCatalog.all[0],
         onProgress: @escaping @Sendable (QuranVideoStatus) -> Void
     ) async throws -> URL {
         let fm = FileManager.default
@@ -878,9 +1160,17 @@ enum QuranVideoExportPipeline {
             throw NSError(domain: "SirajVideo", code: -1, userInfo: [NSLocalizedDescriptionKey: "No verses available"])
         }
 
-        let script = VideoScript(verses: verses, labels: labels, design: design, durationUs: cursorUs)
+        let totalDurationUs = cursorUs + QuranVideoRenderer.outroDurationUs
+        let script = VideoScript(verses: verses, labels: labels, design: design, durationUs: totalDurationUs)
         let dims = shape.pixelSize(quality: quality)
-        let renderer = QuranVideoRenderer(width: dims.width, height: dims.height, script: script, background: background)
+        let renderer = QuranVideoRenderer(
+            width: dims.width,
+            height: dims.height,
+            script: script,
+            background: background,
+            appName: appName,
+            appIcon: appIcon
+        )
 
         // 2. Render video-only H.264 file via AVAssetWriter and mux inside a background task assertion
         return try await SirajBackgroundTask.run(name: "ExportQuranVideo") {
@@ -908,7 +1198,7 @@ enum QuranVideoExportPipeline {
         writer.startSession(atSourceTime: .zero)
 
         let fps = 24
-        let totalSeconds = Double(cursorUs) / 1_000_000.0
+        let totalSeconds = Double(totalDurationUs) / 1_000_000.0
         let totalFrames = max(1, Int(ceil(totalSeconds * Double(fps))))
         let colorSpace = CGColorSpaceCreateDeviceRGB()
 

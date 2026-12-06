@@ -67,9 +67,13 @@ struct QuranVideoView: View {
         )
     }
 
+    private var activeAppIcon: SirajAppIconDefinition {
+        SirajAppIconCatalog.definition(for: appState.settings.selectedAppIcon)
+    }
+
     private var previewScript: VideoScript {
         let parts = previewParts
-        let perPart: Int64 = 4_000_000
+        let perPart: Int64 = 3_500_000
         let verses = parts.enumerated().map { idx, part in
             VideoVerse(
                 startUs: Int64(idx) * perPart,
@@ -80,11 +84,13 @@ struct QuranVideoView: View {
                 part: part.part
             )
         }
+        let versesEndUs = Int64(verses.count) * perPart
+        let totalUs = verses.isEmpty ? perPart : (versesEndUs + QuranVideoRenderer.outroDurationUs)
         return VideoScript(
             verses: verses,
             labels: buildLabels(),
             design: design,
-            durationUs: max(perPart, Int64(verses.count) * perPart)
+            durationUs: totalUs
         )
     }
 
@@ -195,6 +201,8 @@ struct QuranVideoView: View {
                 QuranVideoLivePreviewCanvas(
                     script: previewScript,
                     background: background,
+                    appName: theme.t("app_name"),
+                    appIcon: activeAppIcon,
                     paused: status.isWorking
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -791,6 +799,8 @@ struct QuranVideoView: View {
         let curQuality = quality
         let curReciter = reciterId
         let curUnder = underTexts
+        let curAppName = theme.t("app_name")
+        let curAppIcon = activeAppIcon
 
         status = .fetching(done: 0, total: parts.count)
         exportTask?.cancel()
@@ -804,7 +814,9 @@ struct QuranVideoView: View {
                     design: curDesign,
                     background: curBg,
                     shape: curShape,
-                    quality: curQuality
+                    quality: curQuality,
+                    appName: curAppName,
+                    appIcon: curAppIcon
                 ) { update in
                     Task { @MainActor in
                         self.status = update
@@ -854,17 +866,41 @@ private final class VideoPreviewRendererBox {
     var height: Int = 0
     var script: VideoScript?
     var background: QuranVideoBackground?
+    var appName: String = ""
+    var appIcon: SirajAppIconDefinition?
     var renderer: QuranVideoRenderer?
 
-    func resolve(width: Int, height: Int, script: VideoScript, background: QuranVideoBackground) -> QuranVideoRenderer {
-        if let renderer, self.width == width, self.height == height, self.script == script, self.background == background {
+    func resolve(
+        width: Int,
+        height: Int,
+        script: VideoScript,
+        background: QuranVideoBackground,
+        appName: String,
+        appIcon: SirajAppIconDefinition
+    ) -> QuranVideoRenderer {
+        if let renderer,
+           self.width == width,
+           self.height == height,
+           self.script == script,
+           self.background == background,
+           self.appName == appName,
+           self.appIcon == appIcon {
             return renderer
         }
-        let created = QuranVideoRenderer(width: width, height: height, script: script, background: background)
+        let created = QuranVideoRenderer(
+            width: width,
+            height: height,
+            script: script,
+            background: background,
+            appName: appName,
+            appIcon: appIcon
+        )
         self.width = width
         self.height = height
         self.script = script
         self.background = background
+        self.appName = appName
+        self.appIcon = appIcon
         self.renderer = created
         return created
     }
@@ -875,6 +911,8 @@ private struct QuranVideoLivePreviewCanvas: View {
     @Environment(\.scenePhase) private var scenePhase
     let script: VideoScript
     let background: QuranVideoBackground
+    let appName: String
+    let appIcon: SirajAppIconDefinition
     let paused: Bool
 
     @State private var startDate = Date()
@@ -890,11 +928,19 @@ private struct QuranVideoLivePreviewCanvas: View {
             Canvas { graphics, size in
                 let w = max(1, Int(size.width.rounded()))
                 let h = max(1, Int(size.height.rounded()))
-                let renderer = rendererBox.resolve(width: w, height: h, script: script, background: background)
+                let renderer = rendererBox.resolve(
+                    width: w,
+                    height: h,
+                    script: script,
+                    background: background,
+                    appName: appName,
+                    appIcon: appIcon
+                )
                 graphics.withCGContext { cg in
                     renderer.draw(in: cg, timeUs: timeUs)
                 }
             }
         }
+        .id(shouldPause)
     }
 }
