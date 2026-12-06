@@ -168,7 +168,8 @@ struct RemindersSettingsView: View {
                             Button {
                                 appState.isBilalPreview = false
                                 appState.isAdhanAlertTest = true
-                                appState.activeAdhanAlert = appState.prayerDay.next?.type ?? .fajr
+                                let nextPrayer = appState.prayerDay.next?.type ?? .fajr
+                                appState.activeAdhanAlert = nextPrayer == .sunrise ? .fajr : nextPrayer
                             } label: {
                                 HStack(spacing: 7) {
                                     Image(systemName: "play.fill")
@@ -206,13 +207,14 @@ struct RemindersSettingsView: View {
                             } label: {
                                 HStack(spacing: 6) {
                                     Image(systemName: testNotificationSent ? "checkmark.circle.fill" : "bell.badge.fill")
-                                    Text(testNotificationSent ? theme.digits("5s") : theme.digits("5s"))
-                                        .font(theme.scaledFont(size: 13.5, weight: .bold).monospacedDigit())
+                                    Text(theme.t("quran_video_seconds", theme.digits("5")))
+                                        .font(theme.scaledFont(size: 13, weight: .bold).monospacedDigit())
+                                        .lineLimit(1)
                                 }
-                                .foregroundStyle(theme.primary)
-                                .padding(.horizontal, 16)
+                                .foregroundStyle(testNotificationSent ? theme.onPrimary : theme.primary)
+                                .padding(.horizontal, 14)
                                 .padding(.vertical, 12)
-                                .background(Capsule().fill(theme.primary.opacity(0.13)))
+                                .background(Capsule().fill(testNotificationSent ? theme.primary : theme.primary.opacity(0.13)))
                             }
                             .buttonStyle(ScalePressButtonStyle(scale: 0.96))
                             .accessibilityLabel(theme.t("ios_open_adhan"))

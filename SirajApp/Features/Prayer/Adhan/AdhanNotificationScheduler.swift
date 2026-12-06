@@ -47,7 +47,8 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
     @ObservationIgnored private var pendingOpenedPrayer: PrayerType?
     @ObservationIgnored private var isRescheduling = false
     @ObservationIgnored private var pendingRescheduleArgs: (SettingsSnapshot, Place, Date, SirajLocalizer, AdhanAudioEngine)?
-    @ObservationIgnored private var lastDeliveredPrayerKey: String?
+    @ObservationIgnored private var lastDeliveredPrayer: PrayerType?
+    @ObservationIgnored private var lastDeliveredDate: Date?
 
     func registerAtLaunch() {
         UNUserNotificationCenter.current().delegate = self
@@ -150,13 +151,17 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
             .min()
     }
 
+    func hasClaimedDelivery(for prayer: PrayerType, referenceDate: Date = Date()) -> Bool {
+        guard lastDeliveredPrayer == prayer, let lastDate = lastDeliveredDate else { return false }
+        return abs(referenceDate.timeIntervalSince(lastDate)) < 90
+    }
+
     func claimDelivery(for prayer: PrayerType, referenceDate: Date = Date()) -> Bool {
-        let minuteBucket = Int64(referenceDate.timeIntervalSince1970 / 60)
-        let key = "\(prayer.rawValue)|\(minuteBucket)"
-        if lastDeliveredPrayerKey == key {
+        if hasClaimedDelivery(for: prayer, referenceDate: referenceDate) {
             return false
         }
-        lastDeliveredPrayerKey = key
+        lastDeliveredPrayer = prayer
+        lastDeliveredDate = referenceDate
         return true
     }
 
@@ -455,16 +460,29 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
         let rawPrayer = info["prayer"] as? String
         let isTest = info["isTest"] as? Bool ?? false
         if !isPrePrayer, let rawPrayer, let prayer = PrayerType(rawValue: rawPrayer), prayer != .sunrise {
+            let refDate: Date = {
+                if let ms = (info["prayerTimeMs"] as? Int64) ?? (info["prayerTimeMs"] as? NSNumber)?.int64Value {
+                    return Date(timeIntervalSince1970: Double(ms) / 1000.0)
+                }
+                return Date()
+            }()
             let openScreen = await MainActor.run {
                 self.resolvedShouldOpen(for: prayer, isTest: isTest, explicitOpenAction: false)
             }
             if openScreen {
                 let claimed = await MainActor.run {
-                    isTest || self.claimDelivery(for: prayer)
+                    isTest || self.claimDelivery(for: prayer, referenceDate: refDate)
                 }
                 if claimed {
                     await MainActor.run { self.deliverOpen(prayer) }
                 }
+                return [.banner, .list]
+            }
+            // Foreground prayer watcher may already be playing full adhan without opening the full-screen alert.
+            let alreadyHandledInForeground = await MainActor.run {
+                !isTest && self.hasClaimedDelivery(for: prayer, referenceDate: refDate)
+            }
+            if alreadyHandledInForeground {
                 return [.banner, .list]
             }
         }

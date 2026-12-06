@@ -154,18 +154,22 @@ struct FloatingTabBar: View {
         .frame(maxWidth: .infinity)
         .background(alignment: .bottom) {
             if !theme.isLiveBackground && !theme.isGlass {
-                LinearGradient(
-                    stops: [
-                        .init(color: theme.background.opacity(0.0), location: 0.0),
-                        .init(color: theme.background.opacity(0.75), location: 0.45),
-                        .init(color: theme.background.opacity(0.96), location: 1.0)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: dockHeight + 48)
-                .ignoresSafeArea(edges: .bottom)
-                .allowsHitTesting(false)
+                Color.clear
+                    .frame(height: dockHeight + 30)
+                    .background(
+                        LinearGradient(
+                            stops: [
+                                .init(color: theme.background.opacity(0.0), location: 0.0),
+                                .init(color: theme.background.opacity(0.75), location: 0.45),
+                                .init(color: theme.background.opacity(0.96), location: 0.85),
+                                .init(color: theme.background.opacity(0.98), location: 1.0)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        ignoresSafeAreaEdges: .bottom
+                    )
+                    .allowsHitTesting(false)
             }
         }
         .animation(theme.motionEnabled ? .spring(response: 0.30, dampingFraction: 0.82) : nil, value: collapsed)

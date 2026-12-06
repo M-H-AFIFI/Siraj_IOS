@@ -4,28 +4,33 @@ import SirajCore
 struct PrayerTimesDetailView: View {
     @Environment(\.sirajTheme) private var theme
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.sirajBackdropPaused) private var externallyPaused
     let appState: AppState
     var onTapLocation: () -> Void = {}
+
+    @State private var isVisible = false
 
     private static let moonlitText = ArgbColor.hex(0xFFC8D6FF)
 
     var body: some View {
         let isPinned = appState.pinnedSkyTime != nil
-        let paused = isPinned || !theme.motionEnabled || scenePhase != .active
+        let paused = isPinned || externallyPaused || !isVisible || scenePhase != .active
+        let activeInterval = ProcessInfo.processInfo.isLowPowerModeEnabled ? (1.0 / 20.0) : (1.0 / 60.0)
+        let tickInterval = theme.motionEnabled ? activeInterval : 1.0
         let day = appState.prayerDay
         let moon = MoonPhase.at(appState.currentTime)
 
-        TimelineView(.animation(paused: paused)) { timeline in
-            let now = appState.pinnedSkyTime ?? timeline.date
-            let state = PrayerState.at(day: day, now: now)
-            let skyMoment = SkyTimeline.at(now, prayers: day.entries)
-            let skyColors = SkyPalette.tint(skyMoment.colors, accent: theme.scheme.primary)
-            let displayed = state?.prayer ?? day.entries.first(where: { $0.time > now }) ?? day.next ?? day[.fajr]
-            let arc = SolarArc.at(now, prayers: day.entries, next: displayed)
-            let animT = isPinned ? 4.2 : timeline.date.timeIntervalSinceReferenceDate
+        ScrollView {
+            VStack(spacing: 0) {
+                TimelineView(.animation(minimumInterval: tickInterval, paused: paused)) { timeline in
+                    let now = appState.pinnedSkyTime ?? timeline.date
+                    let state = PrayerState.at(day: day, now: now)
+                    let skyMoment = SkyTimeline.at(now, prayers: day.entries)
+                    let skyColors = SkyPalette.tint(skyMoment.colors, accent: theme.scheme.primary)
+                    let displayed = state?.prayer ?? day.entries.first(where: { $0.time > now }) ?? day.next ?? day[.fajr]
+                    let arc = SolarArc.at(now, prayers: day.entries, next: displayed)
+                    let animT = (isPinned || !theme.motionEnabled) ? 4.2 : timeline.date.timeIntervalSinceReferenceDate
 
-            ScrollView {
-                VStack(spacing: 0) {
                     dynamicPrayerArcCard(
                         now: now,
                         day: day,
@@ -36,38 +41,41 @@ struct PrayerTimesDetailView: View {
                         moon: moon,
                         t: animT
                     )
+                }
 
-                    Spacer().frame(height: 16)
+                Spacer().frame(height: 16)
 
-                    locationSelectorPill
+                locationSelectorPill
 
-                    Spacer().frame(height: 20)
+                Spacer().frame(height: 20)
 
-                    VStack(spacing: 12) {
-                        ForEach(day.entries) { entry in
-                            DetailPrayerRow(
-                                entry: entry,
-                                day: day,
-                                now: now,
-                                alertEnabled: appState.settings.prayerReminders[entry.type.lowercaseKey] ?? (entry.type != .sunrise),
-                                onToggleAlert: { enabled in
-                                    appState.updateSettings { snap in
-                                        snap.prayerReminders[entry.type.lowercaseKey] = enabled
-                                    }
+                VStack(spacing: 12) {
+                    let rowNow = appState.currentTime
+                    ForEach(day.entries) { entry in
+                        DetailPrayerRow(
+                            entry: entry,
+                            day: day,
+                            now: rowNow,
+                            alertEnabled: appState.settings.prayerReminders[entry.type.lowercaseKey] ?? (entry.type != .sunrise),
+                            onToggleAlert: { enabled in
+                                appState.updateSettings { snap in
+                                    snap.prayerReminders[entry.type.lowercaseKey] = enabled
                                 }
-                            )
-                        }
+                            }
+                        )
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
-                .padding(.bottom, 120)
             }
-            .scrollIndicators(.hidden)
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 48)
         }
+        .scrollIndicators(.hidden)
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("nav_prayer"))
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { isVisible = true }
+        .onDisappear { isVisible = false }
     }
 
     private func dynamicPrayerArcCard(

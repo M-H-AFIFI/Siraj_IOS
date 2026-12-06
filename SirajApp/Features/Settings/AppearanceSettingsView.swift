@@ -17,6 +17,7 @@ private enum TextSizePreset: Double, CaseIterable, Identifiable {
 
 struct AppearanceSettingsView: View {
     @Environment(\.sirajTheme) private var theme
+    @Environment(\.sirajBackdropPaused) private var backdropPaused
     let appState: AppState
 
     @State private var showIconPicker = false
@@ -421,7 +422,7 @@ struct AppearanceSettingsView: View {
                         themeId: activeScene.id,
                         intensity: appState.settings.liveBackgroundIntensity,
                         isTimeSyncEnabled: appState.settings.isWeatherBackgroundEnabled,
-                        animate: true,
+                        animate: !backdropPaused && !showIconPicker,
                         fps: 24.0
                     )
                     LinearGradient(

@@ -137,6 +137,13 @@ struct QiblaCompassView: View {
             .padding(.bottom, 124)
         }
         .scrollIndicators(.hidden)
+        .scrollCollapseTracker(
+            enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact,
+            isCollapsed: Binding(
+                get: { appState.isTabBarCollapsed },
+                set: { appState.isTabBarCollapsed = $0 }
+            )
+        )
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .onAppear {
             unwrappedAzimuth = -tracker.azimuth
@@ -359,6 +366,8 @@ struct QiblaCompassView: View {
 
 private struct QiblaAstrolabeDial: View {
     @Environment(\.sirajTheme) private var theme
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.sirajBackdropPaused) private var externallyPaused
     let azimuth: Double
     let qiblaBearing: Double
     let relativeBearing: Double
@@ -382,8 +391,10 @@ private struct QiblaAstrolabeDial: View {
     var body: some View {
         let dialA11y = theme.t("tools_qibla_dial_a11y", theme.digits(String(Int(qiblaBearing.rounded()))))
 
+        let pulsePaused = !(isAligned && theme.motionEnabled) || externallyPaused || scenePhase != .active
+
         ZStack {
-            TimelineView(.animation(paused: !(isAligned && theme.motionEnabled))) { timeline in
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: pulsePaused)) { timeline in
                 let pulse: Double = {
                     guard isAligned else { return 0.85 }
                     guard theme.motionEnabled else { return 0.85 }
@@ -657,10 +668,13 @@ private struct QiblaDirectionalArrow: View {
 
 private struct CalibrateFigureEightGuide: View {
     @Environment(\.sirajTheme) private var theme
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.sirajBackdropPaused) private var externallyPaused
 
     var body: some View {
+        let paused = !theme.motionEnabled || externallyPaused || scenePhase != .active
         HStack(spacing: 12) {
-            TimelineView(.animation(paused: !theme.motionEnabled)) { timeline in
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: paused)) { timeline in
                 let phase = theme.motionEnabled
                     ? (timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4) * 2.0 * .pi
                     : 0.0

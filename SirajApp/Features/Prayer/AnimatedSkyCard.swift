@@ -4,10 +4,13 @@ import SirajCore
 struct AnimatedSkyCard: View {
     @Environment(\.sirajTheme) private var theme
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.sirajBackdropPaused) private var externallyPaused
 
     let appState: AppState
     let onTapHijri: () -> Void
     let onTapCard: () -> Void
+
+    @State private var isVisible = false
 
     private static let countdownSlot = "{countdown}"
     private static let hijriGold = Color(argbHex: 0xFFE5B558)
@@ -15,18 +18,21 @@ struct AnimatedSkyCard: View {
 
     var body: some View {
         let isPinned = appState.pinnedSkyTime != nil
-        let paused = isPinned || !theme.motionEnabled || scenePhase != .active
+        let paused = isPinned || externallyPaused || !isVisible || scenePhase != .active
+        let activeInterval = ProcessInfo.processInfo.isLowPowerModeEnabled ? (1.0 / 20.0) : (1.0 / 60.0)
+        // Keep ticking once per second under Reduce Motion so the countdown clock never freezes.
+        let tickInterval = theme.motionEnabled ? activeInterval : 1.0
         let day = appState.prayerDay
         let moon = MoonPhase.at(appState.currentTime)
 
-        TimelineView(.animation(paused: paused)) { timeline in
+        TimelineView(.animation(minimumInterval: tickInterval, paused: paused)) { timeline in
             let now = appState.pinnedSkyTime ?? timeline.date
             let state = PrayerState.at(day: day, now: now)
             let skyMoment = SkyTimeline.at(now, prayers: day.entries)
             let skyColors = SkyPalette.tint(skyMoment.colors, accent: theme.scheme.primary)
             let displayed = state?.prayer ?? day.entries.first(where: { $0.time > now }) ?? day.next ?? day[.fajr]
             let arc = SolarArc.at(now, prayers: day.entries, next: displayed)
-            let animT = isPinned ? 4.2 : timeline.date.timeIntervalSinceReferenceDate
+            let animT = (isPinned || !theme.motionEnabled) ? 4.2 : timeline.date.timeIntervalSinceReferenceDate
 
             cardBody(
                 now: now,
@@ -39,6 +45,8 @@ struct AnimatedSkyCard: View {
                 t: animT
             )
         }
+        .onAppear { isVisible = true }
+        .onDisappear { isVisible = false }
     }
 
     private func cardBody(
