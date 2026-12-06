@@ -70,6 +70,7 @@ struct ReciterAvatarView: View {
 
 struct SirajEqualizerBars: View {
     @Environment(\.sirajTheme) private var theme
+    @Environment(\.scenePhase) private var scenePhase
     let isPlaying: Bool
     var color: Color? = nil
     var barWidth: CGFloat = 3
@@ -77,8 +78,8 @@ struct SirajEqualizerBars: View {
 
     var body: some View {
         let tint = color ?? theme.primary
-        if isPlaying && theme.motionEnabled {
-            TimelineView(.animation) { context in
+        if isPlaying && theme.motionEnabled && scenePhase == .active {
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
                 let t = context.date.timeIntervalSinceReferenceDate
                 bars(tint: tint, levels: [
                     0.35 + 0.65 * abs(sin(t * 5.2)),
@@ -105,6 +106,7 @@ struct SirajEqualizerBars: View {
 
 struct WavyProgressBar: View {
     @Environment(\.sirajTheme) private var theme
+    @Environment(\.scenePhase) private var scenePhase
     let progress: Double
     let isPlaying: Bool
     var onSeek: ((Double) -> Void)? = nil
@@ -123,7 +125,8 @@ struct WavyProgressBar: View {
             let midY = geo.size.height / 2
             let splitX = w * CGFloat(shown)
 
-            TimelineView(.animation(paused: !isPlaying || !theme.motionEnabled)) { ctx in
+            let wavePaused = !isPlaying || !theme.motionEnabled || scenePhase != .active
+            TimelineView(.animation(minimumInterval: 1.0 / 45.0, paused: wavePaused)) { ctx in
                 let phase = (isPlaying && theme.motionEnabled) ? ctx.date.timeIntervalSinceReferenceDate * 4.2 : 0
                 Canvas { canvas, size in
                     let amp: CGFloat = (isPlaying && theme.motionEnabled) ? amplitude : 0
@@ -202,6 +205,7 @@ struct QuranMiniPlayer: View {
                 reciterId: track.sourceId,
                 photoAsset: track.artworkAsset,
                 isPlaying: audioStore.listeningIsPlaying,
+                isBuffering: audioStore.listeningIsBuffering,
                 isOffline: audioStore.listeningIsLocal,
                 progress: audioStore.listeningProgress,
                 onTap: onOpenListenPlayer,
@@ -226,6 +230,7 @@ struct QuranMiniPlayer: View {
                 reciterId: reciter.id,
                 photoAsset: reciter.photoAssetName,
                 isPlaying: audioStore.readerIsPlaying,
+                isBuffering: audioStore.readerIsBuffering,
                 isOffline: audioStore.readerIsOfflineSource,
                 progress: audioStore.readerProgress,
                 onTap: {
@@ -248,6 +253,7 @@ struct QuranMiniPlayer: View {
         reciterId: String,
         photoAsset: String?,
         isPlaying: Bool,
+        isBuffering: Bool,
         isOffline: Bool,
         progress: Double,
         onTap: @escaping () -> Void,
@@ -321,9 +327,15 @@ struct QuranMiniPlayer: View {
                         Circle()
                             .fill(theme.primary)
                             .padding(3)
-                        Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(theme.onPrimary)
+                        if isBuffering {
+                            ProgressView()
+                                .scaleEffect(0.7)
+                                .tint(theme.onPrimary)
+                        } else {
+                            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(theme.onPrimary)
+                        }
                     }
                     .frame(width: 38, height: 38)
                 }
@@ -419,9 +431,10 @@ struct AudioOptionsSheet: View {
                             Spacer()
                             Text(formatClock(audioStore.readerDurationSec))
                         }
-                        .font(theme.scaledFont(size: 11.5, weight: .semibold))
+                        .font(theme.scaledFont(size: 11.5, weight: .semibold).monospacedDigit())
                         .foregroundStyle(theme.onSurfaceVariant)
                     }
+                    .environment(\.layoutDirection, .leftToRight)
                 }
 
                 HStack(spacing: 0) {

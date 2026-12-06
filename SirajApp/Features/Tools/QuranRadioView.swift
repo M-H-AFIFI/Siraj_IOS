@@ -481,9 +481,6 @@ struct QuranRadioPlayerView: View {
 
                     ZStack(alignment: .topTrailing) {
                         QuranRadioArtwork(station: station, size: artSize, cornerRadius: 26)
-                            .shadow(color: Color.black.opacity(theme.isDark ? 0.48 : 0.22), radius: radioStore.isPlaying ? 26 : 16, y: 14)
-                            .scaleEffect(radioStore.isPlaying ? 1.0 : 0.90)
-                            .animation(theme.motionEnabled ? .spring(response: 0.45, dampingFraction: 0.78) : nil, value: radioStore.isPlaying)
 
                         HStack(spacing: 5) {
                             Circle()
@@ -498,6 +495,9 @@ struct QuranRadioPlayerView: View {
                         .background(Capsule().fill(Color.black.opacity(0.62)))
                         .padding(12)
                     }
+                    .shadow(color: Color.black.opacity(theme.isDark ? 0.48 : 0.22), radius: radioStore.isPlaying ? 26 : 16, y: 14)
+                    .scaleEffect(radioStore.isPlaying ? 1.0 : 0.90)
+                    .animation(theme.motionEnabled ? .spring(response: 0.45, dampingFraction: 0.78) : nil, value: radioStore.isPlaying)
 
                     Spacer(minLength: 14)
 

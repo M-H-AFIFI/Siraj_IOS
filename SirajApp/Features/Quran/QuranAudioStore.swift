@@ -61,6 +61,7 @@ final class QuranAudioStore {
     var remoteToggleFallback: (() -> Void)?
     var remoteNextFallback: (() -> Void)?
     var remotePrevFallback: (() -> Void)?
+    var remoteYieldedToOtherPlayer = false
 
     // MARK: - Listening Library Playback
     var listeningQueue: [ListeningTrack] = []
@@ -622,20 +623,31 @@ final class QuranAudioStore {
     }
 
     func pauseForAdhan() {
-        if readerIsPlaying {
+        pauseActivePlayers()
+        updateNowPlaying()
+    }
+
+    func pauseForOtherAudio() {
+        // Leave Now Playing metadata untouched so the incoming radio stream owns Lock Screen controls.
+        pauseActivePlayers()
+    }
+
+    private func pauseActivePlayers() {
+        if readerIsPlaying || readerIsBuffering {
             if isPlayingPitchRepeat {
                 pitchPlayerNode?.pause()
             } else {
                 player?.pause()
             }
             readerIsPlaying = false
+            readerIsBuffering = false
         }
-        if listeningIsPlaying {
+        if listeningIsPlaying || listeningIsBuffering {
             player?.pause()
             listeningIsPlaying = false
+            listeningIsBuffering = false
         }
         syncAmbientPlayback()
-        updateNowPlaying()
     }
 
     private func pauseForSleepTimer() {
@@ -1126,7 +1138,9 @@ final class QuranAudioStore {
         center.playCommand.addTarget { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                if self.activeModeIsListening && self.hasActiveListening {
+                if self.remoteYieldedToOtherPlayer, let fallback = self.remotePlayFallback {
+                    fallback()
+                } else if self.activeModeIsListening && self.hasActiveListening {
                     if !self.listeningIsPlaying { self.toggleListeningPlayPause() }
                 } else if self.readerActive {
                     if !self.readerIsPlaying { self.toggleReaderPlayPause() }
@@ -1139,7 +1153,9 @@ final class QuranAudioStore {
         center.pauseCommand.addTarget { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                if self.activeModeIsListening && self.hasActiveListening {
+                if self.remoteYieldedToOtherPlayer, let fallback = self.remotePauseFallback {
+                    fallback()
+                } else if self.activeModeIsListening && self.hasActiveListening {
                     if self.listeningIsPlaying { self.toggleListeningPlayPause() }
                 } else if self.readerActive {
                     if self.readerIsPlaying { self.toggleReaderPlayPause() }
@@ -1152,7 +1168,9 @@ final class QuranAudioStore {
         center.togglePlayPauseCommand.addTarget { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                if self.activeModeIsListening && self.hasActiveListening {
+                if self.remoteYieldedToOtherPlayer, let fallback = self.remoteToggleFallback {
+                    fallback()
+                } else if self.activeModeIsListening && self.hasActiveListening {
                     self.toggleListeningPlayPause()
                 } else if self.readerActive {
                     self.toggleReaderPlayPause()
@@ -1165,7 +1183,9 @@ final class QuranAudioStore {
         center.nextTrackCommand.addTarget { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                if self.activeModeIsListening && self.hasActiveListening {
+                if self.remoteYieldedToOtherPlayer, let fallback = self.remoteNextFallback {
+                    fallback()
+                } else if self.activeModeIsListening && self.hasActiveListening {
                     self.nextListeningTrack()
                 } else if self.readerActive {
                     self.nextReaderAyah()
@@ -1178,7 +1198,9 @@ final class QuranAudioStore {
         center.previousTrackCommand.addTarget { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                if self.activeModeIsListening && self.hasActiveListening {
+                if self.remoteYieldedToOtherPlayer, let fallback = self.remotePrevFallback {
+                    fallback()
+                } else if self.activeModeIsListening && self.hasActiveListening {
                     self.previousListeningTrack()
                 } else if self.readerActive {
                     self.previousReaderAyah()
@@ -1191,7 +1213,7 @@ final class QuranAudioStore {
         center.changePlaybackPositionCommand.addTarget { [weak self] event in
             guard let posEvent = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
             Task { @MainActor [weak self] in
-                guard let self else { return }
+                guard let self, !self.remoteYieldedToOtherPlayer else { return }
                 if self.activeModeIsListening {
                     self.seekListening(toSeconds: posEvent.positionTime)
                 } else if self.readerActive {

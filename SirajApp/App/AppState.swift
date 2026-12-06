@@ -55,11 +55,16 @@ final class AppState {
 
         let radio = self.radioStore
         let audio = self.audioStore
-        audio.onWillStartPlaying = { [weak radio] in
+        audio.onWillStartPlaying = { [weak radio, weak audio] in
+            audio?.remoteYieldedToOtherPlayer = false
             radio?.pauseForOtherAudio()
         }
         radio.onWillStartPlaying = { [weak audio] in
-            audio?.pauseForAdhan()
+            audio?.remoteYieldedToOtherPlayer = true
+            audio?.pauseForOtherAudio()
+        }
+        radio.onDidStop = { [weak audio] in
+            audio?.remoteYieldedToOtherPlayer = false
         }
         audio.remotePlayFallback = { [weak radio] in
             guard let radio, radio.hasMiniPlayer, !radio.isPlaying else { return }

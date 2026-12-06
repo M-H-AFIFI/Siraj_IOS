@@ -175,14 +175,6 @@ struct WorshipHubView: View {
                     ZakatView(appState: appState)
                 }
             }
-            .navigationDestination(for: ListenRoute.self) { route in
-                switch route {
-                case .reciter(let reciterId):
-                    ListenReciterView(appState: appState, audioStore: appState.audioStore, reciterId: reciterId, onOpenPlayer: onOpenListenPlayer)
-                case .rare(let collectionId):
-                    ListenRareView(appState: appState, audioStore: appState.audioStore, collectionId: collectionId, onOpenPlayer: onOpenListenPlayer)
-                }
-            }
         }
         .onAppear {
             worshipStore.refreshForToday()

@@ -218,6 +218,7 @@ struct ListenPlayerView: View {
                             .font(theme.scaledFont(size: 11.5, weight: .semibold).monospacedDigit())
                             .foregroundStyle(theme.onSurfaceVariant)
                         }
+                        .environment(\.layoutDirection, .leftToRight)
                         .padding(.top, 14)
 
                         // Primary transport

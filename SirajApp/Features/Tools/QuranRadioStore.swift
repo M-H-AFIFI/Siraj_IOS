@@ -80,6 +80,7 @@ final class QuranRadioStore {
     var sleepEndDate: Date?
 
     var onWillStartPlaying: (() -> Void)?
+    var onDidStop: (() -> Void)?
 
     private var player: AVPlayer?
     private var metadataOutput: AVPlayerItemMetadataOutput?
@@ -226,6 +227,7 @@ final class QuranRadioStore {
         hasError = false
         nowPlaying = nil
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        onDidStop?()
     }
 
     func setSleepTimer(minutes: Int) {

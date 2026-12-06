@@ -396,10 +396,11 @@ struct SettingsHubView: View {
         }()
 
         return VStack(spacing: 14) {
-            Button {
-                path.append(SettingsRoute.appearance)
-            } label: {
-                VStack(spacing: 14) {
+            VStack(spacing: 14) {
+                Button {
+                    path.append(SettingsRoute.appearance)
+                } label: {
+                    VStack(spacing: 14) {
                     // Live miniature visual stage banner
                     ZStack {
                         LinearGradient(
@@ -526,39 +527,41 @@ struct SettingsHubView: View {
                         .overlay(Capsule().strokeBorder(theme.primary.opacity(0.32), lineWidth: 1))
                     }
                     .padding(.horizontal, 4)
-
-                    // Active look summary chips
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            summaryChip(label: theme.t(AppearanceSettingsView.paletteTitleKey(activePalette))) {
-                                Circle()
-                                    .fill(Color(argb: paletteSpec.primary))
-                                    .frame(width: 14, height: 14)
-                                    .overlay(Circle().strokeBorder(theme.outlineVariant.opacity(0.5), lineWidth: 0.75))
-                            }
-                            summaryChip(label: modeLabel) {
-                                Image(systemName: modeIcon)
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(theme.primary)
-                            }
-                            summaryChip(label: backgroundLabel) {
-                                Image(systemName: "sparkles")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(theme.primary)
-                            }
-                            summaryChip(label: textSizeLabel) {
-                                Image(systemName: "textformat.size")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(theme.primary)
-                            }
-                        }
-                        .padding(.horizontal, 2)
                     }
+                    .contentShape(Rectangle())
                 }
-                .padding(14)
-                .sirajCardSurface(cornerRadius: 28, isElevated: true)
+                .buttonStyle(.plain)
+
+                // Active look summary chips stay outside the Button so horizontal scrolling never fights taps.
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        summaryChip(label: theme.t(AppearanceSettingsView.paletteTitleKey(activePalette))) {
+                            Circle()
+                                .fill(Color(argb: paletteSpec.primary))
+                                .frame(width: 14, height: 14)
+                                .overlay(Circle().strokeBorder(theme.outlineVariant.opacity(0.5), lineWidth: 0.75))
+                        }
+                        summaryChip(label: modeLabel) {
+                            Image(systemName: modeIcon)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(theme.primary)
+                        }
+                        summaryChip(label: backgroundLabel) {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(theme.primary)
+                        }
+                        summaryChip(label: textSizeLabel) {
+                            Image(systemName: "textformat.size")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(theme.primary)
+                        }
+                    }
+                    .padding(.horizontal, 2)
+                }
             }
-            .buttonStyle(.plain)
+            .padding(14)
+            .sirajCardSurface(cornerRadius: 28, isElevated: true)
 
             // Home Screen Widgets entry directly beneath Appearance
             VStack(spacing: 0) {
