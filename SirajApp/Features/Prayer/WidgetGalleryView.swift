@@ -69,7 +69,7 @@ struct WidgetGalleryView: View {
             .padding(.bottom, 108)
         }
         .scrollIndicators(.hidden)
-        .background(Color.clear)
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("widget_settings_title"))
         .navigationBarTitleDisplayMode(.inline)
     }

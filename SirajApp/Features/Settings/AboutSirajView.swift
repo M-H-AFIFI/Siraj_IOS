@@ -85,7 +85,7 @@ struct AboutSirajView: View {
             .padding(.top, 12)
             .padding(.bottom, 108)
         }
-        .background(Color.clear)
+        .sirajScreenBackdrop()
         .navigationTitle(theme.t("about_siraj_screen_title"))
         .navigationBarTitleDisplayMode(.inline)
     }

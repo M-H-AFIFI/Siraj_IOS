@@ -39,7 +39,7 @@ struct AdhanVoicePickerView: View {
             .padding(.top, 12)
             .padding(.bottom, 108)
         }
-        .background(Color.clear)
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t(isFajrMode ? "fajr_adhan_pick" : "reminders_select_azan_voice"))
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear {

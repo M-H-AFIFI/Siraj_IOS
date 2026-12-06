@@ -437,7 +437,7 @@ struct RemindersSettingsView: View {
             .padding(.top, 12)
             .padding(.bottom, 108)
         }
-        .background(Color.clear)
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("settings_reminders"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $showVoicePicker) {

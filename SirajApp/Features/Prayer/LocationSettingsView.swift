@@ -110,7 +110,7 @@ struct LocationSettingsView: View {
             .padding(16)
             .padding(.bottom, 100)
         }
-        .background(SirajRootBackdrop(activePrayer: appState.prayerDay.next?.type))
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("settings_location"))
         .navigationBarTitleDisplayMode(.inline)
     }

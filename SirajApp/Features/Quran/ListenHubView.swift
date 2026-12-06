@@ -180,7 +180,7 @@ struct ListenHubView: View {
             .padding(.bottom, 128)
         }
         .scrollIndicators(.hidden)
-        .background(Color.clear)
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("listen_title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -684,7 +684,7 @@ struct ListenReciterView: View {
             .padding(.bottom, 128)
         }
         .scrollIndicators(.hidden)
-        .background(Color.clear)
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -893,7 +893,7 @@ struct ListenRareView: View {
             .padding(.bottom, 128)
         }
         .scrollIndicators(.hidden)
-        .background(Color.clear)
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

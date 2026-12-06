@@ -122,7 +122,7 @@ struct QuranVideoView: View {
                     .padding(.bottom, 26)
             }
         }
-        .background(Color.clear)
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("quran_video_title"))
         .navigationBarTitleDisplayMode(.inline)
         .task {

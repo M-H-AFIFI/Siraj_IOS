@@ -65,7 +65,7 @@ struct PrayerTimesDetailView: View {
             }
             .scrollIndicators(.hidden)
         }
-        .background(SirajRootBackdrop(activePrayer: appState.prayerDay.next?.type))
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("nav_prayer"))
         .navigationBarTitleDisplayMode(.inline)
     }

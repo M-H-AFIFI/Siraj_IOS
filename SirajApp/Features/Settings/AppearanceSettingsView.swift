@@ -84,30 +84,30 @@ struct AppearanceSettingsView: View {
                         )
                     )
 
-                    if appState.settings.isLiveBackgroundEnabled {
-                        Divider().padding(.leading, 16)
+                    Divider().padding(.leading, 16)
 
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text(theme.t("looks_background_desc"))
-                                .font(theme.scaledFont(size: 12.5))
-                                .foregroundStyle(theme.onSurfaceVariant)
-                                .padding(.horizontal, 16)
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(theme.t("looks_background_desc"))
+                            .font(theme.scaledFont(size: 12.5))
+                            .foregroundStyle(theme.onSurfaceVariant)
+                            .padding(.horizontal, 16)
 
-                            LiveScenePicker(
-                                selectedSceneId: appState.settings.isLiveBackgroundEnabled ? appState.settings.liveTheme : nil
-                            ) { chosenId in
-                                appState.updateSettings { snap in
-                                    if let chosenId {
-                                        snap.isLiveBackgroundEnabled = true
-                                        snap.liveTheme = chosenId
-                                    } else {
-                                        snap.isLiveBackgroundEnabled = false
-                                    }
+                        LiveScenePicker(
+                            selectedSceneId: appState.settings.isLiveBackgroundEnabled ? appState.settings.liveTheme : nil
+                        ) { chosenId in
+                            appState.updateSettings { snap in
+                                if let chosenId {
+                                    snap.isLiveBackgroundEnabled = true
+                                    snap.liveTheme = chosenId
+                                } else {
+                                    snap.isLiveBackgroundEnabled = false
                                 }
                             }
                         }
-                        .padding(.vertical, 12)
+                    }
+                    .padding(.vertical, 12)
 
+                    if appState.settings.isLiveBackgroundEnabled {
                         Divider().padding(.leading, 16)
 
                         VStack(alignment: .leading, spacing: 10) {
@@ -276,7 +276,7 @@ struct AppearanceSettingsView: View {
                         isOn: Binding(
                             get: { isArabicDigits },
                             set: { checked in
-                                appState.updateSettings { $0.numeralSystem = checked ? "Arabic" : "English" }
+                                appState.updateSettings { $0.numeralSystem = checked ? "Arabic" : "Western" }
                             }
                         )
                     )
@@ -315,10 +315,10 @@ struct AppearanceSettingsView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 10)
-            .padding(.bottom, 108)
+            .padding(.bottom, 36)
         }
         .scrollIndicators(.hidden)
-        .background(Color.clear)
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("settings_appearance_header"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showIconPicker) {
@@ -348,92 +348,93 @@ struct AppearanceSettingsView: View {
             isTimeSyncEnabled: appState.settings.isWeatherBackgroundEnabled
         )
 
-        return ZStack {
-            LinearGradient(
-                colors: [
-                    theme.primaryContainer.opacity(theme.isDark ? 0.45 : 0.78),
-                    theme.isGlass ? theme.surfaceContainerLow.opacity(theme.isDark ? 0.78 : 0.88) : theme.surface
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+        return VStack(spacing: 16) {
+            HStack(spacing: 12) {
+                SirajAppIconBadge(icon: activeIcon, size: 42, cornerRadius: 12)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(theme.t("app_name"))
+                        .font(theme.scaledFont(size: 16, weight: .bold))
+                        .foregroundStyle(theme.onSurface)
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(theme.primary)
+                            .frame(width: 8, height: 8)
+                        Text("\(paletteName)  ·  \(modeLabel)")
+                            .font(theme.scaledFont(size: 11.5, weight: .semibold))
+                            .foregroundStyle(theme.onSurfaceVariant)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer()
+            }
 
-            if appState.settings.isLiveBackgroundEnabled {
-                LiveSceneArtwork(
-                    themeId: activeScene.id,
-                    intensity: appState.settings.liveBackgroundIntensity,
-                    isTimeSyncEnabled: appState.settings.isWeatherBackgroundEnabled,
-                    animate: true,
-                    fps: 24.0
+            VStack(spacing: 8) {
+                HStack(spacing: 7) {
+                    Image(systemName: "clock.fill")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(theme.primary)
+                    Text(theme.t("appearance_preview_badge"))
+                        .font(theme.scaledFont(size: 12.5, weight: .bold))
+                        .foregroundStyle(theme.primary)
+                }
+
+                Text(theme.t("appearance_preview_ayah"))
+                    .font(.system(size: 15 * theme.textScale, weight: .medium))
+                    .foregroundStyle(theme.onSurface)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(4)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .background {
+                if appState.settings.isGlassUi {
+                    innerShape.fill(.ultraThinMaterial)
+                        .overlay(innerShape.fill(theme.surface.opacity(theme.isDark ? 0.22 : 0.42)))
+                } else {
+                    innerShape.fill(theme.surfaceContainerHigh.opacity(theme.isDark ? 0.90 : 0.92))
+                }
+            }
+            .overlay(
+                innerShape.strokeBorder(
+                    appState.settings.isGlassUi
+                        ? Color.white.opacity(theme.isDark ? 0.22 : 0.58)
+                        : theme.outlineVariant.opacity(0.35),
+                    lineWidth: 0.75
                 )
+            )
+        }
+        .padding(18)
+        .background {
+            ZStack {
                 LinearGradient(
-                    stops: [
-                        .init(color: sceneColors.veil.color(alpha: theme.isDark ? 0.30 : 0.24), location: 0.0),
-                        .init(color: sceneColors.veil.color(alpha: 0.10), location: 0.5),
-                        .init(color: sceneColors.veil.color(alpha: theme.isDark ? 0.34 : 0.26), location: 1.0)
+                    colors: [
+                        theme.primaryContainer.opacity(theme.isDark ? 0.45 : 0.78),
+                        theme.isGlass ? theme.surfaceContainerLow.opacity(theme.isDark ? 0.78 : 0.88) : theme.surface
                     ],
                     startPoint: .top,
                     endPoint: .bottom
                 )
-            }
 
-            VStack(spacing: 16) {
-                HStack(spacing: 12) {
-                    SirajAppIconBadge(icon: activeIcon, size: 42, cornerRadius: 12)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(theme.t("app_name"))
-                            .font(theme.scaledFont(size: 16, weight: .bold))
-                            .foregroundStyle(theme.onSurface)
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(theme.primary)
-                                .frame(width: 8, height: 8)
-                            Text("\(paletteName)  ·  \(modeLabel)")
-                                .font(theme.scaledFont(size: 11.5, weight: .semibold))
-                                .foregroundStyle(theme.onSurfaceVariant)
-                                .lineLimit(1)
-                        }
-                    }
-                    Spacer()
-                }
-
-                VStack(spacing: 8) {
-                    HStack(spacing: 7) {
-                        Image(systemName: "clock.fill")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(theme.primary)
-                        Text(theme.t("appearance_preview_badge"))
-                            .font(theme.scaledFont(size: 12.5, weight: .bold))
-                            .foregroundStyle(theme.primary)
-                    }
-
-                    Text(theme.t("appearance_preview_ayah"))
-                        .font(.system(size: 15 * theme.textScale, weight: .medium))
-                        .foregroundStyle(theme.onSurface)
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(4)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                .background {
-                    if appState.settings.isGlassUi {
-                        innerShape.fill(.ultraThinMaterial)
-                            .overlay(innerShape.fill(theme.surface.opacity(theme.isDark ? 0.22 : 0.42)))
-                    } else {
-                        innerShape.fill(theme.surfaceContainerHigh.opacity(theme.isDark ? 0.90 : 0.92))
-                    }
-                }
-                .overlay(
-                    innerShape.strokeBorder(
-                        appState.settings.isGlassUi
-                            ? Color.white.opacity(theme.isDark ? 0.22 : 0.58)
-                            : theme.outlineVariant.opacity(0.35),
-                        lineWidth: 1
+                if appState.settings.isLiveBackgroundEnabled {
+                    LiveSceneArtwork(
+                        themeId: activeScene.id,
+                        intensity: appState.settings.liveBackgroundIntensity,
+                        isTimeSyncEnabled: appState.settings.isWeatherBackgroundEnabled,
+                        animate: true,
+                        fps: 24.0
                     )
-                )
+                    LinearGradient(
+                        stops: [
+                            .init(color: sceneColors.veil.color(alpha: theme.isDark ? 0.30 : 0.24), location: 0.0),
+                            .init(color: sceneColors.veil.color(alpha: 0.10), location: 0.5),
+                            .init(color: sceneColors.veil.color(alpha: theme.isDark ? 0.34 : 0.26), location: 1.0)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
             }
-            .padding(18)
         }
         .clipShape(heroShape)
         .overlay(
@@ -441,7 +442,7 @@ struct AppearanceSettingsView: View {
                 appState.settings.isGlassUi
                     ? Color.white.opacity(theme.isDark ? 0.22 : 0.58)
                     : theme.outlineVariant.opacity(theme.isDark ? 0.50 : 0.60),
-                lineWidth: 1
+                lineWidth: 0.85
             )
         )
     }

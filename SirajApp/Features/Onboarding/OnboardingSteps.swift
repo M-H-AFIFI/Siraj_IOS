@@ -468,6 +468,7 @@ struct OnboardingAppearanceStep: View {
                     }
                     .padding(.bottom, 12)
                 }
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .sirajCardSurface(cornerRadius: 20)
 
                 VStack(spacing: 0) {

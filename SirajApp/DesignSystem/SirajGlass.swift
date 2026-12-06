@@ -132,9 +132,43 @@ struct SirajCardSurfaceModifier: ViewModifier {
     }
 }
 
+private struct SirajBackdropPausedKey: EnvironmentKey {
+    static let defaultValue: Bool = false
+}
+
+extension EnvironmentValues {
+    var sirajBackdropPaused: Bool {
+        get { self[SirajBackdropPausedKey.self] }
+        set { self[SirajBackdropPausedKey.self] = newValue }
+    }
+}
+
+struct SirajScreenBackdropModifier: ViewModifier {
+    @Environment(\.sirajBackdropPaused) private var externallyPaused
+    let activePrayer: PrayerType?
+    @State private var isVisible = false
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                SirajRootBackdrop(
+                    activePrayer: activePrayer,
+                    isPaused: externallyPaused || !isVisible
+                )
+                .ignoresSafeArea()
+            }
+            .onAppear { isVisible = true }
+            .onDisappear { isVisible = false }
+    }
+}
+
 extension View {
     func sirajCardSurface(cornerRadius: CGFloat = 24, isElevated: Bool = false) -> some View {
         modifier(SirajCardSurfaceModifier(cornerRadius: cornerRadius, isElevated: isElevated))
+    }
+
+    func sirajScreenBackdrop(activePrayer: PrayerType? = nil) -> some View {
+        modifier(SirajScreenBackdropModifier(activePrayer: activePrayer))
     }
 }
 

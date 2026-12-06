@@ -249,7 +249,7 @@ struct QuranSettingsView: View {
             .padding(.bottom, 108)
         }
         .scrollIndicators(.hidden)
-        .background(Color.clear)
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("settings_quran_mushaf"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showTafsirLibrary) {

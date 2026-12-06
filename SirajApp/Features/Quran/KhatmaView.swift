@@ -241,7 +241,7 @@ struct KhatmaView: View {
                 setupBody
             }
         }
-        .background(Color.clear)
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("kh_title"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showCustomDays) {

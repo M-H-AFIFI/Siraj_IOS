@@ -76,7 +76,7 @@ struct IslamicCalendarView: View {
             .padding(.bottom, 124)
         }
         .scrollIndicators(.hidden)
-        .background(Color.clear)
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("calendar_title"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $sheetOccasion) { dated in

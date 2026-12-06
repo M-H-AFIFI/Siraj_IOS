@@ -95,6 +95,7 @@ struct SirajSettingsSection<Content: View>: View {
             VStack(spacing: 0) {
                 content
             }
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .sirajCardSurface(cornerRadius: 22)
         }
     }

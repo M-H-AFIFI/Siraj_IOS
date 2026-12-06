@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import SirajCore
 
 struct SceneRGB {
@@ -182,8 +183,8 @@ enum LiveSkyPhase {
 }
 
 enum LiveSkyTimeResolver {
-    static func currentMinutesOfDay() -> Int {
-        let comps = Calendar.current.dateComponents([.hour, .minute], from: Date())
+    static func currentMinutesOfDay(for date: Date = Date()) -> Int {
+        let comps = Calendar.current.dateComponents([.hour, .minute], from: date)
         return (comps.hour ?? 12) * 60 + (comps.minute ?? 0)
     }
 
@@ -401,17 +402,8 @@ struct LiveSceneArtwork: View {
 
     var body: some View {
         let def = LiveThemeCatalog.definition(for: themeId)
-        let minutes = LiveSkyTimeResolver.currentMinutesOfDay()
-        let colors = LiveSceneDrawColors.resolve(
-            scheme: theme.scheme,
-            isTimeSyncEnabled: isTimeSyncEnabled,
-            minutesOfDay: minutes
-        )
         let paused = !animate || !theme.motionEnabled || scenePhase != .active
         let ownsStars = def.id == "NightStars" || def.id == "Aurora" || def.id == "Space"
-        let syncedStars = (isTimeSyncEnabled && !ownsStars)
-            ? LiveSkyTimeResolver.starVisibility(minutesOfDay: minutes) * (colors.isDark ? 0.55 : 0.10)
-            : 0.0
         let schedule: AnimationTimelineSchedule = if let fps {
             .animation(minimumInterval: 1.0 / max(5.0, fps), paused: paused)
         } else {
@@ -419,6 +411,17 @@ struct LiveSceneArtwork: View {
         }
 
         TimelineView(schedule) { timeline in
+            let minutes = isTimeSyncEnabled
+                ? LiveSkyTimeResolver.currentMinutesOfDay(for: timeline.date)
+                : 720
+            let colors = LiveSceneDrawColors.resolve(
+                scheme: theme.scheme,
+                isTimeSyncEnabled: isTimeSyncEnabled,
+                minutesOfDay: minutes
+            )
+            let syncedStars = (isTimeSyncEnabled && !ownsStars)
+                ? LiveSkyTimeResolver.starVisibility(minutesOfDay: minutes) * (colors.isDark ? 0.55 : 0.10)
+                : 0.0
             let t = paused
                 ? LiveSceneToolkit.restSeconds
                 : (timeline.date.timeIntervalSinceReferenceDate * intensity.motionScale * speedScale)
@@ -528,13 +531,15 @@ struct LiveThemeBackdrop: View {
         let upperMidAlpha = min(1.0, max(0.0, topAlpha * 0.44 + midAlpha * 0.56))
         let lowerMidAlpha = min(1.0, max(0.0, midAlpha * 0.52 + botAlpha * 0.48))
 
+        let targetFps: Double = ProcessInfo.processInfo.isLowPowerModeEnabled ? 20.0 : 60.0
+
         ZStack {
             LiveSceneArtwork(
                 themeId: themeId,
                 intensity: intensity,
                 isTimeSyncEnabled: isTimeSyncEnabled,
                 animate: !isPaused,
-                fps: nil
+                fps: targetFps
             )
             LinearGradient(
                 stops: [
@@ -558,41 +563,61 @@ struct LiveScenePicker: View {
 
     var body: some View {
         let colors = LiveSceneDrawColors.resolve(scheme: theme.scheme)
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
-                sceneTile(
-                    label: theme.t("looks_background_plain"),
-                    isSelected: selectedSceneId == nil,
-                    onTap: { onSelect(nil) }
-                ) {
-                    LinearGradient(
-                        colors: [
-                            colors.veil.lerp(to: colors.accent, colors.isDark ? 0.10 : 0.06).color(),
-                            colors.veil.color()
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                }
-
-                ForEach(LiveThemeCatalog.all) { scene in
-                    let isSelected = selectedSceneId == scene.id
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 10) {
                     sceneTile(
-                        label: theme.t(scene.titleKey),
-                        isSelected: isSelected,
-                        onTap: { onSelect(scene.id) }
+                        label: theme.t("looks_background_plain"),
+                        isSelected: selectedSceneId == nil,
+                        onTap: {
+                            if theme.settings.isHapticEnabled {
+                                UISelectionFeedbackGenerator().selectionChanged()
+                            }
+                            onSelect(nil)
+                        }
                     ) {
-                        LiveSceneArtwork(
-                            themeId: scene.id,
-                            intensity: .vivid,
-                            isTimeSyncEnabled: false,
-                            animate: true,
-                            fps: 15.0
+                        LinearGradient(
+                            colors: [
+                                colors.veil.lerp(to: colors.accent, colors.isDark ? 0.10 : 0.06).color(),
+                                colors.veil.color()
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
                         )
                     }
+                    .id("__plain__")
+
+                    ForEach(LiveThemeCatalog.all) { scene in
+                        let isSelected = selectedSceneId == scene.id
+                        sceneTile(
+                            label: theme.t(scene.titleKey),
+                            isSelected: isSelected,
+                            onTap: {
+                                if theme.settings.isHapticEnabled {
+                                    UISelectionFeedbackGenerator().selectionChanged()
+                                }
+                                onSelect(scene.id)
+                            }
+                        ) {
+                            // Only animate the selected thumbnail so scrolling all 17 scenes stays at 120fps.
+                            LiveSceneArtwork(
+                                themeId: scene.id,
+                                intensity: .vivid,
+                                isTimeSyncEnabled: false,
+                                animate: isSelected,
+                                fps: 24.0
+                            )
+                        }
+                        .id(scene.id)
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .onAppear {
+                if let selectedSceneId {
+                    proxy.scrollTo(selectedSceneId, anchor: .center)
                 }
             }
-            .padding(.horizontal, 16)
         }
     }
 

@@ -190,7 +190,7 @@ struct LanguageFormatSettingsView: View {
             .padding(.top, 12)
             .padding(.bottom, 108)
         }
-        .background(Color.clear)
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("settings_section_language"))
         .navigationBarTitleDisplayMode(.inline)
     }
