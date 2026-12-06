@@ -716,7 +716,7 @@ struct ListenReciterView: View {
         let isPlaying = isCurrent && audioStore.listeningIsPlaying
         let isDownloaded = audioStore.isSurahDownloaded(reciterId: reciterId, surah: surah.number)
         let dlKey = audioStore.downloadKey(reciterId: reciterId, surah: surah.number)
-        let isDownloading = audioStore.activeDownloads[dlKey] != nil
+        let dlProgress = audioStore.activeDownloads[dlKey]
 
         return HStack(spacing: 12) {
             Button {
@@ -748,17 +748,26 @@ struct ListenReciterView: View {
             .buttonStyle(.plain)
 
             Button {
-                if isDownloading {
+                if dlProgress != nil {
                     audioStore.stopDownload(key: dlKey)
                 } else if !isDownloaded {
                     audioStore.downloadSurah(reciterId: reciterId, surah: surah.number)
                 }
             } label: {
-                if isDownloading {
-                    ProgressView()
-                        .scaleEffect(0.8)
-                        .tint(theme.primary)
-                        .frame(width: 34, height: 34)
+                if let prog = dlProgress {
+                    ZStack {
+                        Circle()
+                            .stroke(theme.primary.opacity(0.22), lineWidth: 2.5)
+                        Circle()
+                            .trim(from: 0, to: max(0.06, prog))
+                            .stroke(theme.primary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                        RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                            .fill(theme.primary)
+                            .frame(width: 7, height: 7)
+                    }
+                    .frame(width: 24, height: 24)
+                    .frame(width: 34, height: 34)
                 } else {
                     Image(systemName: isDownloaded ? "checkmark.circle.fill" : "arrow.down.circle")
                         .font(.system(size: 20))

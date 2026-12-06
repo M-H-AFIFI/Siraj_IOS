@@ -182,33 +182,22 @@ final class AdhanAudioEngine: NSObject, AVAudioPlayerDelegate {
         downloadError = nil
         defer { downloadingVoiceIds.remove(voice.id) }
 
-        let urls = [voice.cdnUrl, voice.fallbackUrl].compactMap(URL.init(string:))
-        var downloadedData: Data?
-        for url in urls {
-            do {
-                let (data, response) = try await URLSession.shared.data(from: url)
-                if let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode), data.count > 4096 {
-                    downloadedData = data
-                    break
-                }
-            } catch {
-                continue
-            }
-        }
-
-        guard let data = downloadedData else {
-            failedVoiceIds.insert(voice.id)
-            downloadError = "adhan_voice_failed"
-            return
-        }
-
+        let urls = [voice.cdnUrl, voice.fallbackUrl].filter { !$0.isEmpty }
         let dest = audioStorageDir.appendingPathComponent(voice.fileName)
         do {
-            try data.write(to: dest, options: .atomic)
+            _ = try await SirajBackgroundDownloader.shared.download(
+                id: "adhan/\(voice.id)",
+                groupId: "adhan",
+                urls: urls,
+                destination: dest,
+                minBytes: 4096
+            )
             let cafDest = librarySoundsDir.appendingPathComponent(voice.cafFileName)
-            try await Task.detached(priority: .utility) {
-                try Self.exportNotificationClip(from: dest, to: cafDest)
-            }.value
+            try await SirajBackgroundTask.run(name: "ExportAdhanNotificationClip") {
+                try await Task.detached(priority: .utility) {
+                    try Self.exportNotificationClip(from: dest, to: cafDest)
+                }.value
+            }
         } catch {
             failedVoiceIds.insert(voice.id)
             downloadError = "adhan_voice_failed"

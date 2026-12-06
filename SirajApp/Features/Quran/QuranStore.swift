@@ -381,59 +381,6 @@ final class QcfFontCache: @unchecked Sendable {
     }
 }
 
-private final class DownloadProgressDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-    var onProgress: ((Int64, Int64) -> Void)?
-    private var continuation: CheckedContinuation<URL, Error>?
-    private let lock = NSLock()
-
-    func awaitDownload(task: URLSessionDownloadTask) async throws -> URL {
-        try await withCheckedThrowingContinuation { cont in
-            lock.lock()
-            self.continuation = cont
-            lock.unlock()
-            task.resume()
-        }
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        downloadTask: URLSessionDownloadTask,
-        didWriteData bytesWritten: Int64,
-        totalBytesWritten: Int64,
-        totalBytesExpectedToWrite: Int64
-    ) {
-        onProgress?(totalBytesWritten, totalBytesExpectedToWrite)
-    }
-
-    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        if let http = downloadTask.response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-            finish(with: .failure(NSError(domain: "SirajDownload", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: "HTTP \(http.statusCode)"])))
-            return
-        }
-        let tempCopy = FileManager.default.temporaryDirectory.appendingPathComponent("siraj-dl-\(UUID().uuidString)")
-        do {
-            try FileManager.default.moveItem(at: location, to: tempCopy)
-            finish(with: .success(tempCopy))
-        } catch {
-            finish(with: .failure(error))
-        }
-    }
-
-    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        if let error {
-            finish(with: .failure(error))
-        }
-    }
-
-    private func finish(with result: Result<URL, Error>) {
-        lock.lock()
-        let cont = continuation
-        continuation = nil
-        lock.unlock()
-        cont?.resume(with: result)
-    }
-}
-
 @MainActor
 @Observable
 final class QuranStore {
@@ -492,6 +439,31 @@ final class QuranStore {
         self.shamarlyBreaks = Self.loadBundledShamarlyBreaks()
 
         checkExistingAssets()
+        reconcileBackgroundDownloads()
+    }
+
+    func reconcileBackgroundDownloads() {
+        let fm = FileManager.default
+        let staging = SirajBackgroundDownloader.shared.stagingDirectory
+
+        if !fontCache.hasTajweedFontsInstalled && !tajweedFontsState.isWorking {
+            let v4Staged = staging.appendingPathComponent("quran-page-fonts-v4.zip")
+            if fm.fileExists(atPath: v4Staged.path) || SirajBackgroundDownloader.shared.hasActiveTask(id: "quran-pack/quran-page-fonts-v4.zip") {
+                installTajweedFonts()
+            }
+        }
+
+        if assetState == .needsDownload && !assetState.isBusy {
+            let dbStaged = staging.appendingPathComponent("quran_data.db.gz")
+            if fm.fileExists(atPath: dbStaged.path) || SirajBackgroundDownloader.shared.hasActiveTask(id: "quran-pack/quran_data.db.gz") {
+                startInstall(includePageFonts: true)
+            }
+        } else if assetState.isReady && !fontCache.hasPageFontsInstalled {
+            let v1Staged = staging.appendingPathComponent("quran-page-fonts.zip")
+            if fm.fileExists(atPath: v1Staged.path) || SirajBackgroundDownloader.shared.hasActiveTask(id: "quran-pack/quran-page-fonts.zip") {
+                ensureV1FontsInBackground()
+            }
+        }
     }
 
     var hasPageFonts: Bool {
@@ -532,17 +504,29 @@ final class QuranStore {
             defer { self.v1BackgroundTask = nil }
             let fm = FileManager.default
             do {
-                let url = SirajAssetURLs.release("quran-page-fonts.zip")
-                var request = URLRequest(url: url)
-                request.timeoutInterval = 180
-                let (tempURL, resp) = try await URLSession.shared.download(for: request)
-                defer { try? fm.removeItem(at: tempURL) }
-                if let http = resp as? HTTPURLResponse, !(200...299).contains(http.statusCode) { return }
+                let stagedZip = SirajBackgroundDownloader.shared.stagingDirectory.appendingPathComponent("quran-page-fonts.zip")
+                let downloadedZip: URL
+                let existingSize = (try? fm.attributesOfItem(atPath: stagedZip.path)[.size] as? NSNumber)?.int64Value ?? 0
+                if existingSize > 1_000_000 && !SirajBackgroundDownloader.shared.hasActiveTask(id: "quran-pack/quran-page-fonts.zip") {
+                    downloadedZip = stagedZip
+                } else {
+                    let url = SirajAssetURLs.release("quran-page-fonts.zip").absoluteString
+                    downloadedZip = try await SirajBackgroundDownloader.shared.download(
+                        id: "quran-pack/quran-page-fonts.zip",
+                        groupId: "quran-pack",
+                        urls: [url],
+                        destination: stagedZip,
+                        minBytes: 1_000_000
+                    )
+                }
+                defer { try? fm.removeItem(at: downloadedZip) }
                 let staged = self.assetsRoot.appendingPathComponent("fonts.bg.staged", isDirectory: true)
                 try? fm.removeItem(at: staged)
-                try await Task.detached(priority: .utility) {
-                    try QuranArchiveUnpacker.unzipDirectory(source: tempURL, destination: staged, flattenBasename: true)
-                }.value
+                try await SirajBackgroundTask.run(name: "UnpackV1Fonts") {
+                    try await Task.detached(priority: .utility) {
+                        try QuranArchiveUnpacker.unzipDirectory(source: downloadedZip, destination: staged, flattenBasename: true)
+                    }.value
+                }
                 guard fm.fileExists(atPath: staged.appendingPathComponent("QCF_P001.ttf").path) else {
                     try? fm.removeItem(at: staged)
                     return
@@ -572,6 +556,7 @@ final class QuranStore {
     func cancelInstall() {
         installTask?.cancel()
         installTask = nil
+        SirajBackgroundDownloader.shared.cancelGroup("quran-pack")
         checkExistingAssets()
     }
 
@@ -596,24 +581,30 @@ final class QuranStore {
 
         do {
             try? fm.createDirectory(at: assetsRoot, withIntermediateDirectories: true)
-            let url = SirajAssetURLs.release("quran-page-fonts-v4.zip")
-            var request = URLRequest(url: url)
-            request.timeoutInterval = 180
-            let delegate = DownloadProgressDelegate()
-            delegate.onProgress = { [weak self] received, expected in
-                let total = expected > 0 ? expected : approxBytes
-                let frac = total > 0 ? min(1.0, Double(received) / Double(total)) : 0
-                Task { @MainActor in
-                    self?.tajweedFontsState = .downloading(progress: frac)
+            let stagedZip = SirajBackgroundDownloader.shared.stagingDirectory.appendingPathComponent("quran-page-fonts-v4.zip")
+            let existingSize = (try? fm.attributesOfItem(atPath: stagedZip.path)[.size] as? NSNumber)?.int64Value ?? 0
+            let downloadedZip: URL
+            if existingSize > 1_000_000 && !SirajBackgroundDownloader.shared.hasActiveTask(id: "quran-pack/quran-page-fonts-v4.zip") {
+                downloadedZip = stagedZip
+            } else {
+                let url = SirajAssetURLs.release("quran-page-fonts-v4.zip").absoluteString
+                downloadedZip = try await SirajBackgroundDownloader.shared.download(
+                    id: "quran-pack/quran-page-fonts-v4.zip",
+                    groupId: "quran-pack",
+                    urls: [url],
+                    destination: stagedZip,
+                    minBytes: 1_000_000
+                ) { [weak self] received, expected in
+                    let total = expected > 0 ? expected : approxBytes
+                    let frac = total > 0 ? min(1.0, Double(received) / Double(total)) : 0
+                    Task { @MainActor in
+                        guard let self else { return }
+                        if case .downloading(let prev) = self.tajweedFontsState, abs(frac - prev) < 0.01, frac < 0.99 {
+                            return
+                        }
+                        self.tajweedFontsState = .downloading(progress: frac)
+                    }
                 }
-            }
-            let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: nil)
-            defer { session.finishTasksAndInvalidate() }
-            let task = session.downloadTask(with: request)
-            let downloadedZip = try await withTaskCancellationHandler {
-                try await delegate.awaitDownload(task: task)
-            } onCancel: {
-                task.cancel()
             }
             defer { try? fm.removeItem(at: downloadedZip) }
 
@@ -621,9 +612,11 @@ final class QuranStore {
             tajweedFontsState = .installing
             let staged = assetsRoot.appendingPathComponent("fonts_v4.staged", isDirectory: true)
             try? fm.removeItem(at: staged)
-            try await Task.detached(priority: .userInitiated) {
-                try QuranArchiveUnpacker.unzipDirectory(source: downloadedZip, destination: staged, flattenBasename: true)
-            }.value
+            try await SirajBackgroundTask.run(name: "UnpackTajweedFonts") {
+                try await Task.detached(priority: .userInitiated) {
+                    try QuranArchiveUnpacker.unzipDirectory(source: downloadedZip, destination: staged, flattenBasename: true)
+                }.value
+            }
 
             try Task.checkCancellation()
             guard fm.fileExists(atPath: staged.appendingPathComponent("QCF4_P001.ttf").path) else {
@@ -767,13 +760,15 @@ final class QuranStore {
                 try Task.checkCancellation()
                 assetState = .unpacking(stage: .database, progress: 0)
                 let stagedDB = assetsRoot.appendingPathComponent("quran_data.db.staged")
-                try await Task.detached(priority: .userInitiated) {
-                    try QuranArchiveUnpacker.gunzipFile(source: downloadedGz, destination: stagedDB) { fraction in
-                        Task { @MainActor in
-                            self.assetState = .unpacking(stage: .database, progress: fraction)
+                try await SirajBackgroundTask.run(name: "UnpackQuranDatabase") {
+                    try await Task.detached(priority: .userInitiated) {
+                        try QuranArchiveUnpacker.gunzipFile(source: downloadedGz, destination: stagedDB) { fraction in
+                            Task { @MainActor in
+                                self.assetState = .unpacking(stage: .database, progress: fraction)
+                            }
                         }
-                    }
-                }.value
+                    }.value
+                }
 
                 try Task.checkCancellation()
                 let probe = try QuranDatabase(path: stagedDB.path)
@@ -797,13 +792,15 @@ final class QuranStore {
                 assetState = .unpacking(stage: .fonts, progress: 0)
                 let stagedFonts = assetsRoot.appendingPathComponent("fonts.staged", isDirectory: true)
                 try? fm.removeItem(at: stagedFonts)
-                try await Task.detached(priority: .userInitiated) {
-                    try QuranArchiveUnpacker.unzipDirectory(source: downloadedZip, destination: stagedFonts, flattenBasename: true) { fraction in
-                        Task { @MainActor in
-                            self.assetState = .unpacking(stage: .fonts, progress: fraction)
+                try await SirajBackgroundTask.run(name: "UnpackQuranFonts") {
+                    try await Task.detached(priority: .userInitiated) {
+                        try QuranArchiveUnpacker.unzipDirectory(source: downloadedZip, destination: stagedFonts, flattenBasename: true) { fraction in
+                            Task { @MainActor in
+                                self.assetState = .unpacking(stage: .fonts, progress: fraction)
+                            }
                         }
-                    }
-                }.value
+                    }.value
+                }
 
                 try Task.checkCancellation()
                 if fm.fileExists(atPath: fontsDir.path) {
@@ -834,24 +831,31 @@ final class QuranStore {
     }
 
     private func downloadReleaseFile(_ name: String, stage: QuranAssetStage, fallbackBytes: Int64) async throws -> URL {
-        let url = SirajAssetURLs.release(name)
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 120
-        let delegate = DownloadProgressDelegate()
-        delegate.onProgress = { [weak self] received, expected in
+        let fm = FileManager.default
+        let downloadId = "quran-pack/\(name)"
+        let staged = SirajBackgroundDownloader.shared.stagingDirectory.appendingPathComponent(name)
+        let existingSize = (try? fm.attributesOfItem(atPath: staged.path)[.size] as? NSNumber)?.int64Value ?? 0
+        if existingSize > 1_000_000 && !SirajBackgroundDownloader.shared.hasActiveTask(id: downloadId) {
+            return staged
+        }
+        let url = SirajAssetURLs.release(name).absoluteString
+        return try await SirajBackgroundDownloader.shared.download(
+            id: downloadId,
+            groupId: "quran-pack",
+            urls: [url],
+            destination: staged,
+            minBytes: 1_000_000
+        ) { [weak self] received, expected in
             let total = expected > 0 ? expected : fallbackBytes
             let frac = total > 0 ? min(1.0, Double(received) / Double(total)) : 0
             Task { @MainActor in
-                self?.assetState = .downloading(stage: stage, progress: frac, receivedBytes: received, totalBytes: total)
+                guard let self else { return }
+                if case .downloading(let prevStage, let prevFrac, _, _) = self.assetState,
+                   prevStage == stage, abs(frac - prevFrac) < 0.01, frac < 0.99 {
+                    return
+                }
+                self.assetState = .downloading(stage: stage, progress: frac, receivedBytes: received, totalBytes: total)
             }
-        }
-        let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: nil)
-        defer { session.finishTasksAndInvalidate() }
-        let task = session.downloadTask(with: request)
-        return try await withTaskCancellationHandler {
-            try await delegate.awaitDownload(task: task)
-        } onCancel: {
-            task.cancel()
         }
     }
 
@@ -958,39 +962,47 @@ final class QuranStore {
         guard let db = database else {
             throw QuranDatabaseError.openFailed("Quran database not installed")
         }
-        onProgress(0.1)
-        let urls = TafsirBook.mirrorURLs(for: edition)
-        var rawData: Data?
-        for url in urls {
-            var req = URLRequest(url: url)
-            req.timeoutInterval = 45
-            if let (data, resp) = try? await URLSession.shared.data(for: req),
-               let http = resp as? HTTPURLResponse,
-               (200...299).contains(http.statusCode),
-               data.count > 500 {
-                if data.count >= 2 && data[0] == 0x1F && data[1] == 0x8B {
-                    rawData = try? QuranArchiveUnpacker.gunzipData(data)
-                } else {
-                    rawData = data
-                }
-                if rawData != nil { break }
+        onProgress(0.05)
+        let urls = TafsirBook.mirrorURLs(for: edition).map(\.absoluteString)
+        let staged = SirajBackgroundDownloader.shared.stagingDirectory.appendingPathComponent("tafsir_\(edition).dat")
+        let downloadedFile = try await SirajBackgroundDownloader.shared.download(
+            id: "tafsir/\(edition)",
+            groupId: "tafsir",
+            urls: urls,
+            destination: staged,
+            minBytes: 500
+        ) { received, expected in
+            let frac = expected > 0 ? min(0.55, 0.05 + Double(received) / Double(expected) * 0.50) : 0.25
+            Task { @MainActor in
+                onProgress(frac)
             }
         }
-        guard let payload = rawData else {
-            throw NSError(domain: "SirajTafsir", code: -1, userInfo: [NSLocalizedDescriptionKey: "Could not download tafsir \(edition)"])
+        defer { try? FileManager.default.removeItem(at: downloadedFile) }
+
+        let data = try Data(contentsOf: downloadedFile)
+        let payload: Data
+        if data.count >= 2 && data[0] == 0x1F && data[1] == 0x8B {
+            payload = try QuranArchiveUnpacker.gunzipData(data)
+        } else {
+            payload = data
         }
-        onProgress(0.6)
-        let entries = await Task.detached(priority: .userInitiated) {
-            TafsirPayloadParser.parse(data: payload)
-        }.value
-        guard !entries.isEmpty else {
-            throw NSError(domain: "SirajTafsir", code: -2, userInfo: [NSLocalizedDescriptionKey: "Tafsir file was empty"])
+        onProgress(0.62)
+        let entries = try await SirajBackgroundTask.run(name: "InstallTafsir") {
+            let parsed = await Task.detached(priority: .userInitiated) {
+                TafsirPayloadParser.parse(data: payload)
+            }.value
+            guard !parsed.isEmpty else {
+                throw NSError(domain: "SirajTafsir", code: -2, userInfo: [NSLocalizedDescriptionKey: "Tafsir file was empty"])
+            }
+            await MainActor.run { onProgress(0.85) }
+            try await Task.detached(priority: .userInitiated) {
+                try db.replaceEdition(edition: edition, entries: parsed)
+            }.value
+            return parsed
         }
-        onProgress(0.85)
-        try await Task.detached(priority: .userInitiated) {
-            try db.replaceEdition(edition: edition, entries: entries)
-        }.value
-        downloadedTafsirs.insert(edition)
+        if !entries.isEmpty {
+            downloadedTafsirs.insert(edition)
+        }
         onProgress(1.0)
     }
 

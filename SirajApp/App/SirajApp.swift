@@ -11,7 +11,19 @@ final class SirajAppDelegate: NSObject, UIApplicationDelegate {
         MainActor.assumeIsolated {
             AdhanNotificationScheduler.shared.registerAtLaunch()
         }
+        SirajBackgroundDownloader.shared.activateAtLaunch()
         return true
+    }
+
+    func application(
+        _ application: UIApplication,
+        handleEventsForBackgroundURLSession identifier: String,
+        completionHandler: @escaping () -> Void
+    ) {
+        SirajBackgroundDownloader.shared.handleBackgroundEvents(
+            identifier: identifier,
+            completionHandler: completionHandler
+        )
     }
 }
 
@@ -73,6 +85,8 @@ struct SirajApp: App {
             .onChange(of: scenePhase) { oldPhase, newPhase in
                 guard newPhase == .active, oldPhase != .active, hasWiredServices, !appState.isUITesting else { return }
                 appState.refreshPrayers()
+                appState.audioStore.reconcileBackgroundDownloads()
+                appState.quranStore.reconcileBackgroundDownloads()
                 liveActivity.sync(appState: appState)
                 scheduler.scheduleReschedule(
                     settings: appState.settings,

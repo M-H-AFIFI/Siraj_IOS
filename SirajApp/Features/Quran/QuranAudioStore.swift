@@ -105,10 +105,8 @@ final class QuranAudioStore {
     private var wasPlayingListeningBeforeInterruption = false
     private var wasPlayingReaderBeforeInterruption = false
     private var sleepTask: Task<Void, Never>?
-    private var downloadTasks: [String: Task<Void, Never>] = [:]
-    private var batchTask: Task<Void, Never>?
     private var ambientPlayer: AVAudioPlayer?
-    private var ambientDownloadTasks: [AmbientSound: Task<Void, Never>] = [:]
+    private var downloadObserverToken: UUID?
     private var triedFallbackForTrackId: Set<String> = []
     private var activeModeIsListening = false
     private var bundledTimingsCache: [String: [Int: [AyahAudioTiming]]] = [:]
@@ -140,6 +138,8 @@ final class QuranAudioStore {
         self.lastSession = userStore.loadListeningSession()
         scanOfflineFiles()
         scanAmbientFiles()
+        attachBackgroundDownloadObserver()
+        reconcileBackgroundDownloads()
         configureRemoteCommands()
         configureSessionObservers()
     }
@@ -1277,22 +1277,17 @@ final class QuranAudioStore {
     }
 
     func downloadAmbient(_ sound: AmbientSound) {
-        ambientDownloadTasks[sound]?.cancel()
+        let key = "ambient/\(sound.rawValue)"
+        SirajBackgroundDownloader.shared.cancel(id: key)
         ambientStates[sound] = .downloading
-        ambientDownloadTasks[sound] = Task { [weak self] in
-            guard let self else { return }
-            let dest = self.ambientDir.appendingPathComponent(sound.fileName)
-            let ok = await self.downloadFile(urls: [sound.cdnURL, sound.rawURL], to: dest, expectedMinBytes: 50_000, key: nil)
-            guard !Task.isCancelled else { return }
-            if ok {
-                self.ambientStates[sound] = .ready
-                if self.activeAmbient == sound {
-                    self.prepareAndSyncAmbient(sound: sound, url: dest)
-                }
-            } else {
-                self.ambientStates[sound] = .failed
-            }
-        }
+        let dest = ambientDir.appendingPathComponent(sound.fileName)
+        SirajBackgroundDownloader.shared.enqueue(
+            id: key,
+            groupId: "ambient",
+            urls: [sound.cdnURL, sound.rawURL],
+            destination: dest,
+            minBytes: 50_000
+        )
     }
 
     func setAmbientVolume(_ value: Float) {
@@ -1374,47 +1369,36 @@ final class QuranAudioStore {
         activeDownloads[key] = 0.02
         let urls = ReciterAudioURLs.listeningSurahURLs(reciterId: reciterId, surah: surah)
         let dest = localSurahURL(reciterId: reciterId, surah: surah)
-        downloadTasks[key] = Task { [weak self] in
-            guard let self else { return }
-            let ok = await self.downloadFile(urls: urls, to: dest, expectedMinBytes: 4096, key: key)
-            self.activeDownloads.removeValue(forKey: key)
-            self.downloadTasks.removeValue(forKey: key)
-            if ok {
-                var set = self.downloadedSurahs[reciterId] ?? []
-                set.insert(surah)
-                self.downloadedSurahs[reciterId] = set
-            } else if !Task.isCancelled {
-                self.failedDownloads.insert(key)
-            }
-        }
+        SirajBackgroundDownloader.shared.enqueue(
+            id: key,
+            groupId: "audio/single",
+            urls: urls,
+            destination: dest,
+            minBytes: 4096
+        )
     }
 
     func downloadAllSurahs(reciterId: String) {
         stopDownloads()
-        batchDownloadingSourceId = reciterId
-        batchTask = Task { [weak self] in
-            guard let self else { return }
-            for s in 1...114 {
-                if Task.isCancelled { break }
-                if self.isSurahDownloaded(reciterId: reciterId, surah: s) { continue }
-                let key = self.downloadKey(reciterId: reciterId, surah: s)
-                self.activeDownloads[key] = 0.02
-                let urls = ReciterAudioURLs.listeningSurahURLs(reciterId: reciterId, surah: s)
-                let dest = self.localSurahURL(reciterId: reciterId, surah: s)
-                let ok = await self.downloadFile(urls: urls, to: dest, expectedMinBytes: 4096, key: key)
-                self.activeDownloads.removeValue(forKey: key)
-                if ok {
-                    var set = self.downloadedSurahs[reciterId] ?? []
-                    set.insert(s)
-                    self.downloadedSurahs[reciterId] = set
-                } else if !Task.isCancelled {
-                    self.failedDownloads.insert(key)
-                }
-            }
-            if self.batchDownloadingSourceId == reciterId {
-                self.batchDownloadingSourceId = nil
-            }
+        let groupId = "audio/batch/\(reciterId)"
+        var queuedAny = false
+        for s in 1...114 {
+            if isSurahDownloaded(reciterId: reciterId, surah: s) { continue }
+            let key = downloadKey(reciterId: reciterId, surah: s)
+            failedDownloads.remove(key)
+            activeDownloads[key] = 0.01
+            let urls = ReciterAudioURLs.listeningSurahURLs(reciterId: reciterId, surah: s)
+            let dest = localSurahURL(reciterId: reciterId, surah: s)
+            SirajBackgroundDownloader.shared.enqueue(
+                id: key,
+                groupId: groupId,
+                urls: urls,
+                destination: dest,
+                minBytes: 4096
+            )
+            queuedAny = true
         }
+        batchDownloadingSourceId = queuedAny ? reciterId : nil
     }
 
     func downloadRareTrack(_ track: RareTrack) {
@@ -1423,61 +1407,160 @@ final class QuranAudioStore {
         failedDownloads.remove(key)
         activeDownloads[key] = 0.02
         let dest = localRareURL(fileName: track.fileName)
-        downloadTasks[key] = Task { [weak self] in
-            guard let self else { return }
-            let ok = await self.downloadFile(urls: [track.url, track.fallbackUrl], to: dest, expectedMinBytes: 4096, key: key)
-            self.activeDownloads.removeValue(forKey: key)
-            self.downloadTasks.removeValue(forKey: key)
-            if ok {
-                var set = self.downloadedRare[track.collectionId] ?? []
-                set.insert(track.fileName)
-                self.downloadedRare[track.collectionId] = set
-            } else if !Task.isCancelled {
-                self.failedDownloads.insert(key)
-            }
-        }
+        SirajBackgroundDownloader.shared.enqueue(
+            id: key,
+            groupId: "audio/single",
+            urls: [track.url, track.fallbackUrl],
+            destination: dest,
+            minBytes: 4096
+        )
     }
 
     func downloadAllRare(_ collection: RareCollection) {
         stopDownloads()
-        batchDownloadingSourceId = collection.id
-        batchTask = Task { [weak self] in
-            guard let self else { return }
-            for track in collection.tracks {
-                if Task.isCancelled { break }
-                if self.isRareDownloaded(collectionId: collection.id, fileName: track.fileName) { continue }
-                let key = self.downloadKey(rare: track)
-                self.activeDownloads[key] = 0.02
-                let dest = self.localRareURL(fileName: track.fileName)
-                let ok = await self.downloadFile(urls: [track.url, track.fallbackUrl], to: dest, expectedMinBytes: 4096, key: key)
-                self.activeDownloads.removeValue(forKey: key)
-                if ok {
-                    var set = self.downloadedRare[collection.id] ?? []
-                    set.insert(track.fileName)
-                    self.downloadedRare[collection.id] = set
-                } else if !Task.isCancelled {
-                    self.failedDownloads.insert(key)
+        let groupId = "audio/batch/\(collection.id)"
+        var queuedAny = false
+        for track in collection.tracks {
+            if isRareDownloaded(collectionId: collection.id, fileName: track.fileName) { continue }
+            let key = downloadKey(rare: track)
+            failedDownloads.remove(key)
+            activeDownloads[key] = 0.01
+            let dest = localRareURL(fileName: track.fileName)
+            SirajBackgroundDownloader.shared.enqueue(
+                id: key,
+                groupId: groupId,
+                urls: [track.url, track.fallbackUrl],
+                destination: dest,
+                minBytes: 4096
+            )
+            queuedAny = true
+        }
+        batchDownloadingSourceId = queuedAny ? collection.id : nil
+    }
+
+    func stopDownload(key: String) {
+        SirajBackgroundDownloader.shared.cancel(id: key)
+        activeDownloads.removeValue(forKey: key)
+        refreshBatchDownloadSource()
+    }
+
+    func stopDownloads() {
+        let keysToCancel = Array(activeDownloads.keys)
+        if let batchId = batchDownloadingSourceId {
+            SirajBackgroundDownloader.shared.cancelGroup("audio/batch/\(batchId)")
+        }
+        for key in keysToCancel {
+            SirajBackgroundDownloader.shared.cancel(id: key)
+        }
+        batchDownloadingSourceId = nil
+        activeDownloads.removeAll()
+    }
+
+    func reconcileBackgroundDownloads() {
+        scanOfflineFiles()
+        scanAmbientFiles()
+        let live = SirajBackgroundDownloader.shared.activeRecordsSnapshot()
+        var restored: [String: Double] = [:]
+        var activeBatchSource: String?
+        for rec in live {
+            if rec.id.hasPrefix("ambient/") {
+                let raw = String(rec.id.dropFirst("ambient/".count))
+                if let sound = AmbientSound(rawValue: raw) {
+                    ambientStates[sound] = .downloading
+                }
+            } else if rec.id.hasPrefix("surah/") || rec.groupId?.hasPrefix("audio/") == true {
+                restored[rec.id] = activeDownloads[rec.id] ?? 0.02
+                if let gid = rec.groupId, gid.hasPrefix("audio/batch/") {
+                    activeBatchSource = String(gid.dropFirst("audio/batch/".count))
                 }
             }
-            if self.batchDownloadingSourceId == collection.id {
-                self.batchDownloadingSourceId = nil
+        }
+        activeDownloads = restored
+        batchDownloadingSourceId = activeBatchSource
+    }
+
+    private func attachBackgroundDownloadObserver() {
+        downloadObserverToken = SirajBackgroundDownloader.shared.addObserver { [weak self] event in
+            Task { @MainActor [weak self] in
+                self?.handleBackgroundEvent(event)
             }
         }
     }
 
-    func stopDownload(key: String) {
-        downloadTasks[key]?.cancel()
-        downloadTasks.removeValue(forKey: key)
-        activeDownloads.removeValue(forKey: key)
+    private func handleBackgroundEvent(_ event: BackgroundDownloadEvent) {
+        switch event {
+        case .progress(let id, let groupId, let received, let expected):
+            if id.hasPrefix("ambient/") { return }
+            guard id.hasPrefix("surah/") || groupId?.hasPrefix("audio/") == true || activeDownloads[id] != nil else { return }
+            let frac: Double
+            if expected > 0 {
+                frac = min(0.99, max(0.02, Double(received) / Double(expected)))
+            } else {
+                frac = min(0.95, max(0.05, activeDownloads[id] ?? 0.05))
+            }
+            if let prev = activeDownloads[id], abs(frac - prev) < 0.015, frac < 0.99 {
+                return
+            }
+            activeDownloads[id] = frac
+
+        case .completed(let id, _, let destination):
+            if id.hasPrefix("ambient/") {
+                let raw = String(id.dropFirst("ambient/".count))
+                if let sound = AmbientSound(rawValue: raw) {
+                    ambientStates[sound] = .ready
+                    if activeAmbient == sound {
+                        prepareAndSyncAmbient(sound: sound, url: destination)
+                    }
+                }
+                return
+            }
+            activeDownloads.removeValue(forKey: id)
+            failedDownloads.remove(id)
+            if id.hasPrefix("surah/") {
+                let parts = id.split(separator: "/")
+                if parts.count == 3, let surahNum = Int(parts[2]) {
+                    let reciterId = String(parts[1])
+                    var set = downloadedSurahs[reciterId] ?? []
+                    set.insert(surahNum)
+                    downloadedSurahs[reciterId] = set
+                }
+            } else {
+                for col in ListeningCatalog.rareCollections {
+                    if let track = col.tracks.first(where: { $0.id == id }) {
+                        var set = downloadedRare[col.id] ?? []
+                        set.insert(track.fileName)
+                        downloadedRare[col.id] = set
+                        break
+                    }
+                }
+            }
+            refreshBatchDownloadSource()
+
+        case .failed(let id, let groupId, _, let wasCancelled):
+            if id.hasPrefix("ambient/") {
+                let raw = String(id.dropFirst("ambient/".count))
+                if let sound = AmbientSound(rawValue: raw) {
+                    ambientStates[sound] = wasCancelled ? .absent : .failed
+                }
+                return
+            }
+            guard id.hasPrefix("surah/") || groupId?.hasPrefix("audio/") == true || activeDownloads[id] != nil else { return }
+            activeDownloads.removeValue(forKey: id)
+            if !wasCancelled {
+                failedDownloads.insert(id)
+            }
+            refreshBatchDownloadSource()
+        }
     }
 
-    func stopDownloads() {
-        batchTask?.cancel()
-        batchTask = nil
-        batchDownloadingSourceId = nil
-        for (_, t) in downloadTasks { t.cancel() }
-        downloadTasks.removeAll()
-        activeDownloads.removeAll()
+    private func refreshBatchDownloadSource() {
+        let live = SirajBackgroundDownloader.shared.activeRecordsSnapshot()
+        if let batchRec = live.first(where: { $0.groupId?.hasPrefix("audio/batch/") == true }),
+           let gid = batchRec.groupId {
+            batchDownloadingSourceId = String(gid.dropFirst("audio/batch/".count))
+        } else {
+            batchDownloadingSourceId = nil
+        }
     }
 
     func removeDownloads(forReciter reciterId: String) {
@@ -1527,36 +1610,6 @@ final class QuranAudioStore {
             }
         }
         downloadedRare = rareMap
-    }
-
-    private func downloadFile(urls: [String], to destination: URL, expectedMinBytes: Int64, key: String?) async -> Bool {
-        let fm = FileManager.default
-        try? fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-
-        for raw in urls {
-            guard let url = URL(string: raw) else { continue }
-            do {
-                let (tempURL, resp) = try await URLSession.shared.download(from: url)
-                if let http = resp as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                    try? fm.removeItem(at: tempURL)
-                    continue
-                }
-                let size = (try? fm.attributesOfItem(atPath: tempURL.path)[.size] as? NSNumber)?.int64Value ?? 0
-                guard size >= expectedMinBytes else {
-                    try? fm.removeItem(at: tempURL)
-                    continue
-                }
-                if fm.fileExists(atPath: destination.path) {
-                    try? fm.removeItem(at: destination)
-                }
-                try fm.moveItem(at: tempURL, to: destination)
-                if let key { activeDownloads[key] = 1.0 }
-                return true
-            } catch {
-                if Task.isCancelled { return false }
-            }
-        }
-        return false
     }
 }
 
