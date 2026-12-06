@@ -209,12 +209,13 @@ struct QuranVideoView: View {
             }
         }
         .aspectRatio(CGFloat(activeShape.aspect), contentMode: .fit)
-        .frame(maxWidth: .infinity, maxHeight: previewHeight)
+        .frame(maxHeight: previewHeight)
         .overlay(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .strokeBorder(theme.outlineVariant.opacity(0.4), lineWidth: 1)
         )
         .shadow(color: Color.black.opacity(0.22), radius: 14, y: 6)
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Export State Cards
@@ -848,15 +849,40 @@ struct QuranVideoView: View {
     }
 }
 
+private final class VideoPreviewRendererBox {
+    var width: Int = 0
+    var height: Int = 0
+    var script: VideoScript?
+    var background: QuranVideoBackground?
+    var renderer: QuranVideoRenderer?
+
+    func resolve(width: Int, height: Int, script: VideoScript, background: QuranVideoBackground) -> QuranVideoRenderer {
+        if let renderer, self.width == width, self.height == height, self.script == script, self.background == background {
+            return renderer
+        }
+        let created = QuranVideoRenderer(width: width, height: height, script: script, background: background)
+        self.width = width
+        self.height = height
+        self.script = script
+        self.background = background
+        self.renderer = created
+        return created
+    }
+}
+
 private struct QuranVideoLivePreviewCanvas: View {
+    @Environment(\.sirajTheme) private var theme
+    @Environment(\.scenePhase) private var scenePhase
     let script: VideoScript
     let background: QuranVideoBackground
     let paused: Bool
 
     @State private var startDate = Date()
+    @State private var rendererBox = VideoPreviewRendererBox()
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: paused)) { ctx in
+        let shouldPause = paused || !theme.motionEnabled || scenePhase != .active
+        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: shouldPause)) { ctx in
             let elapsed = max(0, ctx.date.timeIntervalSince(startDate))
             let durSec = max(1.0, Double(script.durationUs) / 1_000_000.0)
             let timeUs = Int64(elapsed.truncatingRemainder(dividingBy: durSec) * 1_000_000.0)
@@ -864,7 +890,7 @@ private struct QuranVideoLivePreviewCanvas: View {
             Canvas { graphics, size in
                 let w = max(1, Int(size.width.rounded()))
                 let h = max(1, Int(size.height.rounded()))
-                let renderer = QuranVideoRenderer(width: w, height: h, script: script, background: background)
+                let renderer = rendererBox.resolve(width: w, height: h, script: script, background: background)
                 graphics.withCGContext { cg in
                     renderer.draw(in: cg, timeUs: timeUs)
                 }

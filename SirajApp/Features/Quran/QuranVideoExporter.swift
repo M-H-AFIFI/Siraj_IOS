@@ -26,22 +26,127 @@ enum QuranVideoStatus: Equatable {
     }
 }
 
+private struct VideoFrameMetrics {
+    let textWidth: CGFloat
+    let ayahSize: CGFloat
+    let maxAyahHeight: CGFloat
+    let centerY: CGFloat
+    let underSize: CGFloat
+    let maxUnderHeight: CGFloat
+    let titleTop: CGFloat
+    let titleSize: CGFloat
+    let smallSize: CGFloat
+    let reciterTop: CGFloat
+    let markCenterY: CGFloat
+    let markSize: CGFloat
+    let iconSize: CGFloat
+
+    static func resolve(shape: VideoShape, width w: CGFloat, height h: CGFloat, scale: CGFloat) -> VideoFrameMetrics {
+        switch shape {
+        case .story:
+            return VideoFrameMetrics(
+                textWidth: w * 0.84,
+                ayahSize: w * 0.070 * scale,
+                maxAyahHeight: h * 0.42,
+                centerY: h * 0.485,
+                underSize: w * 0.032 * scale,
+                maxUnderHeight: h * 0.19,
+                titleTop: h * 0.072,
+                titleSize: w * 0.052,
+                smallSize: w * 0.027,
+                reciterTop: h * 0.855,
+                markCenterY: h * 0.942,
+                markSize: w * 0.024,
+                iconSize: w * 0.042
+            )
+        case .square:
+            return VideoFrameMetrics(
+                textWidth: w * 0.84,
+                ayahSize: w * 0.058 * scale,
+                maxAyahHeight: h * 0.42,
+                centerY: h * 0.495,
+                underSize: w * 0.028 * scale,
+                maxUnderHeight: h * 0.19,
+                titleTop: h * 0.048,
+                titleSize: w * 0.045,
+                smallSize: w * 0.024,
+                reciterTop: h * 0.848,
+                markCenterY: h * 0.942,
+                markSize: w * 0.023,
+                iconSize: w * 0.040
+            )
+        case .wide:
+            return VideoFrameMetrics(
+                textWidth: w * 0.76,
+                ayahSize: h * 0.068 * scale,
+                maxAyahHeight: h * 0.43,
+                centerY: h * 0.495,
+                underSize: h * 0.031 * scale,
+                maxUnderHeight: h * 0.18,
+                titleTop: h * 0.046,
+                titleSize: h * 0.048,
+                smallSize: h * 0.026,
+                reciterTop: h * 0.850,
+                markCenterY: h * 0.942,
+                markSize: h * 0.025,
+                iconSize: h * 0.044
+            )
+        }
+    }
+}
+
 final class QuranVideoRenderer {
+    private struct PreparedPiece {
+        let verseAttr: NSAttributedString
+        let verseHeight: CGFloat
+        let underAttr: NSAttributedString?
+        let underHeight: CGFloat
+        let startUs: Int64
+        let endUs: Int64
+        let part: Int
+    }
+
+    private struct PreparedHeading {
+        let titleAttr: NSAttributedString
+        let titleHeight: CGFloat
+        let rangeAttr: NSAttributedString?
+        let rangeHeight: CGFloat
+    }
+
     let width: Int
     let height: Int
     let script: VideoScript
     let background: QuranVideoBackground
     private let bgImage: CGImage?
     private let shape: VideoShape
+    private let metrics: VideoFrameMetrics
+    private let accent = UIColor(red: 0.922, green: 0.831, blue: 0.620, alpha: 1.0)
+    private let headings: [PreparedHeading?]
+    private let reciterAttr: NSAttributedString?
+    private let reciterHeight: CGFloat
+    private let markAttr: NSAttributedString?
+    private let markSizeMeasured: CGSize
+    private let markIsRTL: Bool
+    private let bandTop: CGFloat
+    private let bandBottom: CGFloat
+    private let pieces: [PreparedPiece]
+
+    private static let maxParts = 8
 
     init(width: Int, height: Int, script: VideoScript, background: QuranVideoBackground) {
-        self.width = width
-        self.height = height
+        self.width = max(1, width)
+        self.height = max(1, height)
         self.script = script
         self.background = background
         if height > width { self.shape = .story }
         else if height == width { self.shape = .square }
         else { self.shape = .wide }
+
+        let w = CGFloat(self.width)
+        let h = CGFloat(self.height)
+        let scale = CGFloat(script.design.textSize.scale)
+        let m = VideoFrameMetrics.resolve(shape: self.shape, width: w, height: h, scale: scale)
+        self.metrics = m
 
         switch background {
         case .scene:
@@ -51,6 +156,106 @@ final class QuranVideoRenderer {
         case .photo(let img):
             self.bgImage = img.cgImage
         }
+
+        let short = min(w, h)
+        let shadow = Self.makeShadow(short: short)
+
+        // Pre-measure single-line headings for every passage
+        let rawHeadings = [VideoHeading(surahTitle: script.labels.surahTitle, rangeLabel: script.labels.rangeLabel)] + script.labels.laterParts
+        let titleFont = UIFont(name: "Amiri-Regular", size: m.titleSize) ?? UIFont.systemFont(ofSize: m.titleSize, weight: .bold)
+        let rangeFont = UIFont.systemFont(ofSize: m.smallSize, weight: .medium)
+        var builtHeadings: [PreparedHeading?] = []
+        for hItem in rawHeadings {
+            if hItem.surahTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                builtHeadings.append(nil)
+            } else {
+                let tAttr = Self.singleLineAttr(
+                    hItem.surahTitle,
+                    font: titleFont,
+                    color: UIColor.white.withAlphaComponent(0.96),
+                    shadow: shadow
+                )
+                let tH = ceil(titleFont.lineHeight)
+                let rAttr: NSAttributedString?
+                let rH: CGFloat
+                if !hItem.rangeLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    rAttr = Self.singleLineAttr(
+                        hItem.rangeLabel,
+                        font: rangeFont,
+                        color: UIColor.white.withAlphaComponent(0.72),
+                        shadow: shadow
+                    )
+                    rH = ceil(rangeFont.lineHeight)
+                } else {
+                    rAttr = nil
+                    rH = 0
+                }
+                builtHeadings.append(PreparedHeading(titleAttr: tAttr, titleHeight: tH, rangeAttr: rAttr, rangeHeight: rH))
+            }
+        }
+        self.headings = builtHeadings
+
+        // Pre-measure single-line reciter and bottom app watermark
+        let recFont = UIFont.systemFont(ofSize: m.smallSize, weight: .semibold)
+        if !script.labels.reciterLine.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            self.reciterAttr = Self.singleLineAttr(
+                script.labels.reciterLine,
+                font: recFont,
+                color: UIColor.white.withAlphaComponent(0.84),
+                shadow: shadow
+            )
+            self.reciterHeight = ceil(recFont.lineHeight)
+        } else {
+            self.reciterAttr = nil
+            self.reciterHeight = 0
+        }
+
+        let markText = script.labels.madeWith.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !markText.isEmpty {
+            let markFont = UIFont.systemFont(ofSize: m.markSize, weight: .semibold)
+            let attr = Self.singleLineAttr(
+                markText,
+                font: markFont,
+                color: UIColor.white.withAlphaComponent(0.78),
+                shadow: shadow
+            )
+            let sz = attr.size()
+            self.markAttr = attr
+            self.markSizeMeasured = CGSize(width: min(m.textWidth - m.iconSize * 1.4, ceil(sz.width)), height: ceil(markFont.lineHeight))
+            self.markIsRTL = Self.containsRTL(markText)
+        } else {
+            self.markAttr = nil
+            self.markSizeMeasured = .zero
+            self.markIsRTL = false
+        }
+
+        // Compute strict non-overlapping vertical verse band between header and footer
+        let headerGap = m.ayahSize * 0.42
+        let validHeadings = builtHeadings.compactMap { $0 }
+        if script.design.showSurahName && !validHeadings.isEmpty {
+            let maxHeaderBottom = validHeadings.map { hd -> CGFloat in
+                let ruleY = m.titleTop + hd.titleHeight + m.titleSize * 0.28
+                return ruleY + m.titleSize * 0.30 + hd.rangeHeight
+            }.max() ?? m.titleTop
+            self.bandTop = maxHeaderBottom + headerGap
+        } else {
+            self.bandTop = m.titleTop + headerGap * 0.5
+        }
+
+        let markTopEdge = m.markCenterY - max(m.iconSize, self.markSizeMeasured.height) * 0.5
+        let effectiveReciterTop = min(m.reciterTop, markTopEdge - self.reciterHeight - m.markSize * 0.65)
+        if script.design.showReciter && self.reciterAttr != nil {
+            self.bandBottom = effectiveReciterTop - m.ayahSize * 0.40
+        } else {
+            self.bandBottom = markTopEdge - m.ayahSize * 0.48
+        }
+
+        self.pieces = Self.buildPieces(
+            script: script,
+            metrics: m,
+            bandHeight: max(m.ayahSize * 1.5, self.bandBottom - self.bandTop),
+            shadow: shadow
+        )
     }
 
     func draw(in ctx: CGContext, timeUs: Int64) {
@@ -77,178 +282,419 @@ final class QuranVideoRenderer {
             drawPhotoVeil(ctx: ctx, w: w, h: h)
         }
 
-        // 2. Header (Surah name + gold ornament rule + verse range)
-        let active = activeVerse(at: timeUs)
-        let heading = script.labels.heading(forPart: active?.part ?? 0)
-        let titleTop = h * (shape == .wide ? 0.08 : 0.11)
-        let titleSize = max(18, short * (shape == .wide ? 0.044 : 0.052))
-        let smallSize = max(13, short * (shape == .wide ? 0.025 : 0.029))
-        let accent = UIColor(red: 0.922, green: 0.831, blue: 0.620, alpha: 1.0)
+        let pieceIdx = pieceIndex(at: timeUs)
+        let activePiece = pieceIdx.map { pieces[$0] }
 
-        var bandTop = titleTop + short * 0.05
-        if script.design.showSurahName && !heading.surahTitle.isEmpty {
-            let titleFont = UIFont(name: "Amiri-Regular", size: titleSize) ?? UIFont.systemFont(ofSize: titleSize, weight: .bold)
-            let titleH = drawCenteredText(
-                heading.surahTitle,
-                font: titleFont,
-                color: UIColor.white.withAlphaComponent(0.96),
-                y: titleTop,
-                maxWidth: w * 0.86,
-                in: ctx,
-                canvasWidth: w
-            )
+        // 2. Header (Surah name + ornament rule + verse range)
+        if script.design.showSurahName {
+            let part = activePiece?.part ?? 0
+            if part >= 0 && part < headings.count, let hd = headings[part] {
+                let x = (w - metrics.textWidth) / 2
+                drawAttributed(hd.titleAttr, in: CGRect(x: x, y: metrics.titleTop, width: metrics.textWidth, height: hd.titleHeight + 2), ctx: ctx)
 
-            let ruleY = titleTop + titleH + titleSize * 0.28
-            let half = titleSize * 2.1
-            let gap = titleSize * 0.22
-            let cx = w / 2
-            ctx.saveGState()
-            ctx.setStrokeColor(accent.withAlphaComponent(0.47).cgColor)
-            ctx.setLineWidth(max(1.0, short * 0.0018))
-            ctx.move(to: CGPoint(x: cx - half, y: ruleY))
-            ctx.addLine(to: CGPoint(x: cx - gap * 1.6, y: ruleY))
-            ctx.move(to: CGPoint(x: cx + gap * 1.6, y: ruleY))
-            ctx.addLine(to: CGPoint(x: cx + half, y: ruleY))
-            ctx.strokePath()
+                let ruleY = metrics.titleTop + hd.titleHeight + metrics.titleSize * 0.28
+                let half = metrics.titleSize * 2.0
+                let gap = metrics.titleSize * 0.22
+                let cx = w / 2
+                ctx.saveGState()
+                ctx.setStrokeColor(accent.withAlphaComponent(0.47).cgColor)
+                ctx.setLineWidth(max(0.75, short * 0.0016))
+                ctx.move(to: CGPoint(x: cx - half, y: ruleY))
+                ctx.addLine(to: CGPoint(x: cx - gap * 1.6, y: ruleY))
+                ctx.move(to: CGPoint(x: cx + gap * 1.6, y: ruleY))
+                ctx.addLine(to: CGPoint(x: cx + half, y: ruleY))
+                ctx.strokePath()
 
-            ctx.setFillColor(accent.withAlphaComponent(0.68).cgColor)
-            ctx.translateBy(x: cx, y: ruleY)
-            ctx.rotate(by: .pi / 4)
-            ctx.fill(CGRect(x: -gap * 0.45, y: -gap * 0.45, width: gap * 0.9, height: gap * 0.9))
-            ctx.restoreGState()
+                ctx.setFillColor(accent.withAlphaComponent(0.70).cgColor)
+                ctx.translateBy(x: cx, y: ruleY)
+                ctx.rotate(by: .pi / 4)
+                ctx.fill(CGRect(x: -gap * 0.42, y: -gap * 0.42, width: gap * 0.84, height: gap * 0.84))
+                ctx.restoreGState()
 
-            var rangeBottom = ruleY + titleSize * 0.3
-            if !heading.rangeLabel.isEmpty {
-                let rangeFont = UIFont.systemFont(ofSize: smallSize, weight: .medium)
-                let rh = drawCenteredText(
-                    heading.rangeLabel,
-                    font: rangeFont,
-                    color: UIColor.white.withAlphaComponent(0.72),
-                    y: rangeBottom,
-                    maxWidth: w * 0.84,
-                    in: ctx,
-                    canvasWidth: w
-                )
-                rangeBottom += rh
-            }
-            bandTop = rangeBottom + short * 0.04
-        }
-
-        // 3. Footer (Reciter line + Made with Siraj)
-        let markCenterY = h * (shape == .wide ? 0.92 : 0.91)
-        let reciterTop = markCenterY - smallSize * 2.1
-        let bandBottom = (script.design.showReciter && !script.labels.reciterLine.isEmpty ? reciterTop : markCenterY) - short * 0.04
-
-        if script.design.showReciter && !script.labels.reciterLine.isEmpty {
-            let recFont = UIFont.systemFont(ofSize: smallSize, weight: .semibold)
-            _ = drawCenteredText(
-                script.labels.reciterLine,
-                font: recFont,
-                color: UIColor.white.withAlphaComponent(0.82),
-                y: reciterTop,
-                maxWidth: w * 0.86,
-                in: ctx,
-                canvasWidth: w
-            )
-        }
-
-        if !script.labels.madeWith.isEmpty {
-            let markFont = UIFont.systemFont(ofSize: smallSize * 0.90, weight: .bold)
-            _ = drawCenteredText(
-                script.labels.madeWith,
-                font: markFont,
-                color: accent.withAlphaComponent(0.86),
-                y: markCenterY - smallSize * 0.5,
-                maxWidth: w * 0.86,
-                in: ctx,
-                canvasWidth: w
-            )
-        }
-
-        // 4. Active Verse + optional under-text
-        if let active {
-            let sinceStart = Double(timeUs - active.startUs) / 1_000_000.0
-            let untilEnd = Double(active.endUs - timeUs) / 1_000_000.0
-            let isFirst = active.startUs == script.verses.first?.startUs
-            let isLast = active.endUs == script.verses.last?.endUs
-            let fadeIn = isFirst ? 1.0 : smoothstep(sinceStart / 0.35)
-            let fadeOut = isLast ? 1.0 : smoothstep(untilEnd / 0.25)
-            let alpha = CGFloat(min(fadeIn, fadeOut))
-
-            if alpha > 0.01 {
-                let scale = CGFloat(script.design.textSize.scale)
-                let ayahSize = max(20, short * (shape == .wide ? 0.056 : 0.064) * scale)
-                let underSize = max(14, short * (shape == .wide ? 0.028 : 0.032) * scale)
-                let quranFont = UIFont(name: "DigitalKhattOldMadinaRegular", size: ayahSize)
-                    ?? UIFont(name: "Amiri-Regular", size: ayahSize)
-                    ?? UIFont.systemFont(ofSize: ayahSize)
-                let underFont = script.labels.underIsRtl
-                    ? (UIFont(name: "Amiri-Regular", size: underSize * 1.1) ?? UIFont.systemFont(ofSize: underSize))
-                    : UIFont.systemFont(ofSize: underSize, weight: .regular)
-
-                let verseDisplay: String = {
-                    let clean = DigitalKhattText.forDisplay(active.text)
-                    if active.number > 0 {
-                        let digits = DigitFormatter.localizeDigits(String(active.number), eastern: true, lang: "ar")
-                        return "\(clean) \u{06DD}\(digits)"
-                    }
-                    return clean
-                }()
-
-                let maxW = w * 0.86
-                let verseH = measureTextHeight(verseDisplay, font: quranFont, maxWidth: maxW, lineSpacing: ayahSize * 0.32)
-                let underH: CGFloat
-                let gap: CGFloat
-                if let under = active.under, !under.isEmpty {
-                    underH = measureTextHeight(under, font: underFont, maxWidth: w * 0.82, lineSpacing: underSize * 0.28)
-                    gap = ayahSize * 0.45
-                } else {
-                    underH = 0
-                    gap = 0
-                }
-
-                let totalH = verseH + gap + underH
-                let centerY = (bandTop + bandBottom) / 2
-                let rise = CGFloat(1.0 - fadeIn) * short * 0.014
-                let top = max(bandTop, min(bandBottom - totalH, centerY - totalH / 2)) + rise
-
-                _ = drawCenteredText(
-                    verseDisplay,
-                    font: quranFont,
-                    color: UIColor(red: 1.0, green: 0.988, blue: 0.957, alpha: alpha),
-                    y: top,
-                    maxWidth: maxW,
-                    lineSpacing: ayahSize * 0.32,
-                    isRTL: true,
-                    in: ctx,
-                    canvasWidth: w
-                )
-
-                if let under = active.under, !under.isEmpty {
-                    _ = drawCenteredText(
-                        under,
-                        font: underFont,
-                        color: UIColor.white.withAlphaComponent(0.88 * alpha),
-                        y: top + verseH + gap,
-                        maxWidth: w * 0.82,
-                        lineSpacing: underSize * 0.28,
-                        isRTL: script.labels.underIsRtl,
-                        in: ctx,
-                        canvasWidth: w
+                if let rangeAttr = hd.rangeAttr {
+                    drawAttributed(
+                        rangeAttr,
+                        in: CGRect(x: x, y: ruleY + metrics.titleSize * 0.30, width: metrics.textWidth, height: hd.rangeHeight + 2),
+                        ctx: ctx
                     )
                 }
             }
         }
 
+        // 3. Active Verse + optional under-text strictly clipped to the safe middle band
+        if let idx = pieceIdx {
+            let piece = pieces[idx]
+            let sinceStart = Double(timeUs - piece.startUs) / 1_000_000.0
+            let untilEnd = Double(piece.endUs - timeUs) / 1_000_000.0
+            let fadeIn = idx == 0 ? 1.0 : smoothstep(sinceStart / 0.36)
+            let fadeOut = idx == pieces.count - 1 ? 1.0 : smoothstep(untilEnd / 0.26)
+            let alpha = CGFloat(min(fadeIn, fadeOut))
+
+            if alpha > 0.01 && bandBottom > bandTop {
+                let underGap: CGFloat = piece.underAttr != nil ? metrics.ayahSize * 0.45 : 0
+                let totalH = piece.verseHeight + underGap + piece.underHeight
+                let availableH = bandBottom - bandTop
+                let idealTop = metrics.centerY - totalH / 2
+                let clampedTop = max(bandTop, min(bandBottom - totalH, idealTop))
+                let rise = CGFloat(1.0 - fadeIn) * short * 0.012
+                let top = totalH <= availableH ? clampedTop + rise : bandTop
+
+                ctx.saveGState()
+                ctx.clip(to: CGRect(x: 0, y: bandTop, width: w, height: availableH))
+                let needsLayer = alpha < 0.99
+                if needsLayer {
+                    ctx.setAlpha(alpha)
+                    ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+                }
+
+                let x = (w - metrics.textWidth) / 2
+                drawAttributed(
+                    piece.verseAttr,
+                    in: CGRect(x: x, y: top, width: metrics.textWidth, height: piece.verseHeight + 4),
+                    ctx: ctx
+                )
+
+                if let underAttr = piece.underAttr {
+                    let underTop = top + piece.verseHeight + underGap
+                    let underMaxH = max(0, bandBottom - underTop)
+                    if underMaxH > 2 {
+                        drawAttributed(
+                            underAttr,
+                            in: CGRect(x: x, y: underTop, width: metrics.textWidth, height: min(piece.underHeight + 4, underMaxH)),
+                            ctx: ctx
+                        )
+                    }
+                }
+                if needsLayer {
+                    ctx.endTransparencyLayer()
+                }
+                ctx.restoreGState()
+            }
+        }
+
+        // 4. Footer (Reciter line strictly above compact bottom watermark lockup)
+        drawFooter(ctx: ctx, w: w)
+
         ctx.restoreGState()
     }
 
-    private func activeVerse(at timeUs: Int64) -> VideoVerse? {
-        guard !script.verses.isEmpty else { return nil }
-        for v in script.verses where timeUs >= v.startUs && timeUs <= v.endUs {
-            return v
+    private func drawFooter(ctx: CGContext, w: CGFloat) {
+        let markTopEdge = metrics.markCenterY - max(metrics.iconSize, markSizeMeasured.height) * 0.5
+        let effectiveReciterTop = min(metrics.reciterTop, markTopEdge - reciterHeight - metrics.markSize * 0.65)
+
+        if script.design.showReciter, let reciterAttr {
+            let x = (w - metrics.textWidth) / 2
+            drawAttributed(
+                reciterAttr,
+                in: CGRect(x: x, y: effectiveReciterTop, width: metrics.textWidth, height: reciterHeight + 2),
+                ctx: ctx
+            )
         }
-        return script.verses.last
+
+        if let markAttr {
+            let iconSize = metrics.iconSize
+            let spacing = iconSize * 0.30
+            let totalWidth = iconSize + spacing + markSizeMeasured.width
+            let left = (w - totalWidth) / 2
+            let iconLeft = markIsRTL ? (left + markSizeMeasured.width + spacing) : left
+            let textLeft = markIsRTL ? left : (left + iconSize + spacing)
+            let iconRect = CGRect(x: iconLeft, y: metrics.markCenterY - iconSize / 2, width: iconSize, height: iconSize)
+
+            // Subtle rounded Siraj medallion mark beside "Made with Siraj"
+            ctx.saveGState()
+            let corner = iconSize * 0.28
+            let badgePath = UIBezierPath(roundedRect: iconRect, cornerRadius: corner).cgPath
+            ctx.addPath(badgePath)
+            ctx.setFillColor(UIColor(red: 0.067, green: 0.275, blue: 0.216, alpha: 0.90).cgColor)
+            ctx.fillPath()
+
+            ctx.addPath(badgePath)
+            ctx.setStrokeColor(accent.withAlphaComponent(0.65).cgColor)
+            ctx.setLineWidth(max(0.6, iconSize * 0.045))
+            ctx.strokePath()
+
+            // Minimal 8-point lantern star inside the miniature icon
+            let cx = iconRect.midX
+            let cy = iconRect.midY
+            let r = iconSize * 0.26
+            ctx.setFillColor(accent.withAlphaComponent(0.95).cgColor)
+            for rot in [CGFloat(0), CGFloat.pi / 4] {
+                ctx.saveGState()
+                ctx.translateBy(x: cx, y: cy)
+                ctx.rotate(by: rot)
+                ctx.fill(CGRect(x: -r, y: -r, width: r * 2, height: r * 2))
+                ctx.restoreGState()
+            }
+            ctx.restoreGState()
+
+            let textRect = CGRect(
+                x: textLeft,
+                y: metrics.markCenterY - markSizeMeasured.height / 2,
+                width: markSizeMeasured.width + 2,
+                height: markSizeMeasured.height + 2
+            )
+            drawAttributed(markAttr, in: textRect, ctx: ctx)
+        }
+    }
+
+    private func pieceIndex(at timeUs: Int64) -> Int? {
+        guard !pieces.isEmpty else { return nil }
+        var lo = 0
+        var hi = pieces.count - 1
+        while lo < hi {
+            let mid = (lo + hi + 1) / 2
+            if pieces[mid].startUs <= timeUs { lo = mid } else { hi = mid - 1 }
+        }
+        return lo
+    }
+
+    private static func buildPieces(
+        script: VideoScript,
+        metrics m: VideoFrameMetrics,
+        bandHeight: CGFloat,
+        shadow: NSShadow
+    ) -> [PreparedPiece] {
+        var out: [PreparedPiece] = []
+        let underGap = m.ayahSize * 0.45
+
+        for verse in script.verses {
+            let underFit: (NSAttributedString, CGFloat)?
+            if script.design.under != .none, let rawUnder = verse.under?.trimmingCharacters(in: .whitespacesAndNewlines), !rawUnder.isEmpty {
+                underFit = fitUnder(
+                    text: rawUnder,
+                    baseSize: m.underSize,
+                    maxWidth: m.textWidth,
+                    maxHeight: min(m.maxUnderHeight, bandHeight * 0.36),
+                    isRTL: script.labels.underIsRtl,
+                    shadow: shadow
+                )
+            } else {
+                underFit = nil
+            }
+
+            let room = max(m.ayahSize * 1.4, min(m.maxAyahHeight, bandHeight - (underFit.map { $0.1 + underGap } ?? 0)))
+            let segments = splitVerseToFit(
+                text: verse.text,
+                number: verse.number,
+                baseSize: m.ayahSize,
+                maxWidth: m.textWidth,
+                maxHeight: room,
+                shadow: shadow
+            )
+
+            let totalWeight = max(1, segments.reduce(0) { $0 + $1.weight })
+            let span = max(1, verse.endUs - verse.startUs)
+            var done = 0
+            for seg in segments {
+                let start = verse.startUs + span * Int64(done) / Int64(totalWeight)
+                done += seg.weight
+                let end = verse.startUs + span * Int64(done) / Int64(totalWeight)
+                out.append(PreparedPiece(
+                    verseAttr: seg.attr,
+                    verseHeight: seg.height,
+                    underAttr: underFit?.0,
+                    underHeight: underFit?.1 ?? 0,
+                    startUs: start,
+                    endUs: end,
+                    part: verse.part
+                ))
+            }
+        }
+        return out
+    }
+
+    private static func splitVerseToFit(
+        text: String,
+        number: Int,
+        baseSize: CGFloat,
+        maxWidth: CGFloat,
+        maxHeight: CGFloat,
+        shadow: NSShadow
+    ) -> [(attr: NSAttributedString, height: CGFloat, weight: Int)] {
+        let words = joinPauseSigns(text.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ").map(String.init))
+        guard !words.isEmpty else { return [] }
+
+        for factor in [CGFloat(1.0), 0.92, 0.84, 0.76] {
+            let built = buildAyahAttr(words: words, number: number, size: baseSize * factor, maxWidth: maxWidth, shadow: shadow)
+            if built.height <= maxHeight {
+                return [(built.attr, built.height, max(1, words.reduce(0) { $0 + $1.count }))]
+            }
+        }
+
+        let splitSize = baseSize * 0.86
+        for count in 2...maxParts {
+            if count > words.count { break }
+            let groups = balanceWords(words, count: count)
+            let builtGroups = groups.enumerated().map { idx, grp in
+                buildAyahAttr(
+                    words: grp,
+                    number: idx == groups.count - 1 ? number : 0,
+                    size: splitSize,
+                    maxWidth: maxWidth,
+                    shadow: shadow
+                )
+            }
+            if builtGroups.allSatisfy({ $0.height <= maxHeight }) || count == maxParts || count == words.count {
+                return zip(builtGroups, groups).map { b, grp in
+                    (b.attr, b.height, max(1, grp.reduce(0) { $0 + $1.count }))
+                }
+            }
+        }
+
+        let fallback = buildAyahAttr(words: words, number: number, size: baseSize * 0.72, maxWidth: maxWidth, shadow: shadow)
+        return [(fallback.attr, fallback.height, max(1, words.reduce(0) { $0 + $1.count }))]
+    }
+
+    private static func buildAyahAttr(
+        words: [String],
+        number: Int,
+        size: CGFloat,
+        maxWidth: CGFloat,
+        shadow: NSShadow
+    ) -> (attr: NSAttributedString, height: CGFloat) {
+        let clean = DigitalKhattText.forDisplay(words.joined(separator: " "))
+        let display: String
+        if number > 0 {
+            let digits = DigitFormatter.localizeDigits(String(number), eastern: true, lang: "ar")
+            display = "\(clean)\u{200F} \u{2060}\u{06DD}\(digits)"
+        } else {
+            display = clean
+        }
+
+        let font = UIFont(name: "DigitalKhattOldMadinaRegular", size: size)
+            ?? UIFont(name: "Amiri-Regular", size: size)
+            ?? UIFont.systemFont(ofSize: size)
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        style.lineSpacing = size * 0.24
+        style.lineBreakMode = .byWordWrapping
+        style.baseWritingDirection = .rightToLeft
+
+        let attr = NSAttributedString(string: display, attributes: [
+            .font: font,
+            .foregroundColor: UIColor(red: 1.0, green: 0.988, blue: 0.957, alpha: 1.0),
+            .paragraphStyle: style,
+            .shadow: shadow
+        ])
+        let bounds = attr.boundingRect(
+            with: CGSize(width: maxWidth, height: 10_000),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            context: nil
+        )
+        return (attr, ceil(bounds.height))
+    }
+
+    private static func fitUnder(
+        text: String,
+        baseSize: CGFloat,
+        maxWidth: CGFloat,
+        maxHeight: CGFloat,
+        isRTL: Bool,
+        shadow: NSShadow
+    ) -> (NSAttributedString, CGFloat) {
+        var size = baseSize
+        for attempt in 0..<4 {
+            let font = isRTL
+                ? (UIFont(name: "Amiri-Regular", size: size * 1.08) ?? UIFont.systemFont(ofSize: size))
+                : UIFont.systemFont(ofSize: size, weight: .regular)
+            let style = NSMutableParagraphStyle()
+            style.alignment = .center
+            style.lineSpacing = size * 0.22
+            style.lineBreakMode = attempt == 3 ? .byTruncatingTail : .byWordWrapping
+            style.baseWritingDirection = isRTL ? .rightToLeft : .natural
+            let attr = NSAttributedString(string: text, attributes: [
+                .font: font,
+                .foregroundColor: UIColor.white.withAlphaComponent(0.88),
+                .paragraphStyle: style,
+                .shadow: shadow
+            ])
+            let bounds = attr.boundingRect(
+                with: CGSize(width: maxWidth, height: 10_000),
+                options: [.usesLineFragmentOrigin, .usesFontLeading],
+                context: nil
+            )
+            let h = ceil(bounds.height)
+            if h <= maxHeight || attempt == 3 {
+                return (attr, min(h, maxHeight))
+            }
+            size *= 0.88
+        }
+        return (NSAttributedString(string: text), maxHeight)
+    }
+
+    private static func singleLineAttr(
+        _ text: String,
+        font: UIFont,
+        color: UIColor,
+        shadow: NSShadow
+    ) -> NSAttributedString {
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        style.lineBreakMode = .byTruncatingTail
+        style.baseWritingDirection = containsRTL(text) ? .rightToLeft : .natural
+        return NSAttributedString(string: text, attributes: [
+            .font: font,
+            .foregroundColor: color,
+            .paragraphStyle: style,
+            .shadow: shadow
+        ])
+    }
+
+    private static func makeShadow(short: CGFloat) -> NSShadow {
+        let s = NSShadow()
+        s.shadowBlurRadius = max(1.0, short * 0.008)
+        s.shadowOffset = CGSize(width: 0, height: max(0.5, short * 0.0022))
+        s.shadowColor = UIColor.black.withAlphaComponent(0.60)
+        return s
+    }
+
+    private static func containsRTL(_ text: String) -> Bool {
+        text.unicodeScalars.contains { scalar in
+            (0x0590...0x08FF).contains(scalar.value) || (0xFB50...0xFDFF).contains(scalar.value) || (0xFE70...0xFEFF).contains(scalar.value)
+        }
+    }
+
+    /// Keep Quranic pause signs attached to the preceding word so a split segment never starts with one.
+    private static func joinPauseSigns(_ words: [String]) -> [String] {
+        var out: [String] = []
+        out.reserveCapacity(words.count)
+        for word in words {
+            let hasLetter = word.unicodeScalars.contains { CharacterSet.letters.contains($0) }
+            let hasMark = word.unicodeScalars.contains { CharacterSet.nonBaseCharacters.contains($0) }
+            if !hasLetter && hasMark, !out.isEmpty {
+                out[out.count - 1] += " " + word
+            } else {
+                out.append(word)
+            }
+        }
+        return out
+    }
+
+    private static func balanceWords(_ words: [String], count: Int) -> [[String]] {
+        let total = words.reduce(0) { $0 + $1.count + 1 }
+        let target = CGFloat(total) / CGFloat(max(1, count))
+        var groups: [[String]] = []
+        var current: [String] = []
+        var length = 0
+        for (i, word) in words.enumerated() {
+            let left = words.count - i
+            let groupsLeft = count - groups.count
+            if !current.isEmpty && groupsLeft > 1 && (CGFloat(length) + CGFloat(word.count + 1) / 2.0 > target || left < groupsLeft) {
+                groups.append(current)
+                current = []
+                length = 0
+            }
+            current.append(word)
+            length += word.count + 1
+        }
+        if !current.isEmpty { groups.append(current) }
+        return groups
+    }
+
+    private func drawAttributed(_ attr: NSAttributedString, in rect: CGRect, ctx: CGContext) {
+        UIGraphicsPushContext(ctx)
+        attr.draw(with: rect, options: [.usesLineFragmentOrigin, .usesFontLeading, .truncatesLastVisibleLine], context: nil)
+        UIGraphicsPopContext()
     }
 
     private func drawPatternBackdrop(ctx: CGContext, w: CGFloat, h: CGFloat, u: CGFloat, t: CGFloat) {
@@ -362,46 +808,6 @@ final class QuranVideoRenderer {
         }
     }
 
-    private func textAttributes(font: UIFont, color: UIColor, lineSpacing: CGFloat, isRTL: Bool) -> [NSAttributedString.Key: Any] {
-        let style = NSMutableParagraphStyle()
-        style.alignment = .center
-        style.lineSpacing = lineSpacing
-        style.lineBreakMode = .byWordWrapping
-        style.baseWritingDirection = isRTL ? .rightToLeft : .natural
-        return [
-            .font: font,
-            .foregroundColor: color,
-            .paragraphStyle: style
-        ]
-    }
-
-    private func measureTextHeight(_ text: String, font: UIFont, maxWidth: CGFloat, lineSpacing: CGFloat = 4) -> CGFloat {
-        let attr = NSAttributedString(string: text, attributes: textAttributes(font: font, color: .white, lineSpacing: lineSpacing, isRTL: false))
-        let bounds = attr.boundingRect(with: CGSize(width: maxWidth, height: 10_000), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
-        return ceil(bounds.height)
-    }
-
-    @discardableResult
-    private func drawCenteredText(
-        _ text: String,
-        font: UIFont,
-        color: UIColor,
-        y: CGFloat,
-        maxWidth: CGFloat,
-        lineSpacing: CGFloat = 4,
-        isRTL: Bool = false,
-        in ctx: CGContext,
-        canvasWidth: CGFloat
-    ) -> CGFloat {
-        let attr = NSAttributedString(string: text, attributes: textAttributes(font: font, color: color, lineSpacing: lineSpacing, isRTL: isRTL))
-        let bounds = attr.boundingRect(with: CGSize(width: maxWidth, height: 10_000), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
-        let rect = CGRect(x: (canvasWidth - maxWidth) / 2, y: y, width: maxWidth, height: ceil(bounds.height) + 4)
-        UIGraphicsPushContext(ctx)
-        attr.draw(with: rect, options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
-        UIGraphicsPopContext()
-        return ceil(bounds.height)
-    }
-
     private func smoothstep(_ x: Double) -> Double {
         let t = min(1.0, max(0.0, x))
         return t * t * (3.0 - 2.0 * t)
@@ -425,7 +831,11 @@ enum QuranVideoExportPipeline {
         try fm.createDirectory(at: cacheDir, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: cacheDir) }
 
-        // 1. Download recitation MP3 per verse part & measure exact durations
+        let ayahAudioCache = (fm.urls(for: .cachesDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory)
+            .appendingPathComponent("SirajVideoAyahs/\(reciterId)", isDirectory: true)
+        try? fm.createDirectory(at: ayahAudioCache, withIntermediateDirectories: true)
+
+        // 1. Download recitation MP3 per verse part via background session (reusing local cache) & measure durations
         var audioURLs: [URL] = []
         var verses: [VideoVerse] = []
         var cursorUs: Int64 = 0
@@ -434,14 +844,18 @@ enum QuranVideoExportPipeline {
             try Task.checkCancellation()
             onProgress(.fetching(done: idx, total: parts.count))
             let remoteStr = ReciterAudioURLs.ayahAudioURL(reciterId: reciterId, surah: part.surah, ayah: part.ayah)
-            guard let remoteURL = URL(string: remoteStr) else { continue }
-            let localMP3 = cacheDir.appendingPathComponent("part_\(idx).mp3")
-            let (tmp, resp) = try await URLSession.shared.download(from: remoteURL)
-            if let http = resp as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                throw NSError(domain: "SirajVideo", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: "Audio fetch failed"])
+            guard URL(string: remoteStr) != nil else { continue }
+            let localMP3 = ayahAudioCache.appendingPathComponent("\(part.surah)_\(part.ayah).mp3")
+            let existingSize = (try? fm.attributesOfItem(atPath: localMP3.path)[.size] as? NSNumber)?.int64Value ?? 0
+            if existingSize < 512 {
+                _ = try await SirajBackgroundDownloader.shared.download(
+                    id: "video-ayah/\(reciterId)/\(part.surah)_\(part.ayah)",
+                    groupId: "video-ayah",
+                    urls: [remoteStr],
+                    destination: localMP3,
+                    minBytes: 512
+                )
             }
-            if fm.fileExists(atPath: localMP3.path) { try? fm.removeItem(at: localMP3) }
-            try fm.moveItem(at: tmp, to: localMP3)
             audioURLs.append(localMP3)
 
             let asset = AVURLAsset(url: localMP3)
@@ -468,7 +882,8 @@ enum QuranVideoExportPipeline {
         let dims = shape.pixelSize(quality: quality)
         let renderer = QuranVideoRenderer(width: dims.width, height: dims.height, script: script, background: background)
 
-        // 2. Render video-only H.264 file via AVAssetWriter
+        // 2. Render video-only H.264 file via AVAssetWriter and mux inside a background task assertion
+        return try await SirajBackgroundTask.run(name: "ExportQuranVideo") {
         let videoOnlyURL = cacheDir.appendingPathComponent("video_only.mp4")
         let writer = try AVAssetWriter(outputURL: videoOnlyURL, fileType: .mp4)
         let videoSettings: [String: Any] = [
@@ -579,5 +994,6 @@ enum QuranVideoExportPipeline {
         }
         onProgress(.rendering(progress: 1.0))
         return finalURL
+        }
     }
 }
