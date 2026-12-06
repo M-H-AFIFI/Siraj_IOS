@@ -37,8 +37,9 @@ struct AdhanVoicePickerView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 12)
-            .padding(.bottom, 108)
+            .padding(.bottom, 48)
         }
+        .scrollIndicators(.hidden)
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t(isFajrMode ? "fajr_adhan_pick" : "reminders_select_azan_voice"))
         .navigationBarTitleDisplayMode(.inline)
@@ -112,13 +113,13 @@ struct AdhanVoicePickerView: View {
             Button(action: onSelect) {
                 HStack(spacing: 12) {
                     ZStack(alignment: .bottomTrailing) {
-                        AdhanVoiceAvatar(voice: voice, size: 40)
+                        AdhanVoiceAvatar(voice: voice, size: 46, isSelected: selected)
                         if selected {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.system(size: 16))
                                 .foregroundStyle(theme.primary)
                                 .background(Circle().fill(theme.surface))
-                                .offset(x: 3, y: 3)
+                                .offset(x: 4, y: 4)
                         }
                     }
 

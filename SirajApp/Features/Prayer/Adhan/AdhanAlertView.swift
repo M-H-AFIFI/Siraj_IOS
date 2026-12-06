@@ -8,8 +8,6 @@ struct AdhanAlertView: View {
     let audioEngine: AdhanAudioEngine
     let onDismiss: () -> Void
 
-    @State private var sliderVolume: Double = 0.85
-
     private var wakeQuestionCount: Int {
         if appState.isBilalPreview {
             return FajrWakeUp.normalizeQuestions(appState.settings.fajrWakeQuestions)
@@ -126,28 +124,6 @@ struct AdhanAlertView: View {
 
                     Spacer(minLength: 28)
 
-                    if !finished {
-                        HStack(spacing: 12) {
-                            Image(systemName: "speaker.fill")
-                                .font(.system(size: 13))
-                                .foregroundStyle(Color.white.opacity(0.66))
-                            Slider(value: $sliderVolume, in: 0.1...1.0) { editing in
-                                if !editing {
-                                    appState.updateSettings { $0.adhanVolume = sliderVolume }
-                                }
-                            }
-                            .tint(Color(argb: spec.skyTheme.orbCore))
-                            .onChange(of: sliderVolume) { _, val in
-                                audioEngine.setVolume(val)
-                            }
-                            Image(systemName: "speaker.wave.3.fill")
-                                .font(.system(size: 13))
-                                .foregroundStyle(Color.white.opacity(0.66))
-                        }
-                        .frame(maxWidth: 290)
-                        .padding(.bottom, 18)
-                    }
-
                     Button {
                         audioEngine.stop()
                         onDismiss()
@@ -176,7 +152,6 @@ struct AdhanAlertView: View {
         .interactiveDismissDisabled(bilalQuestions > 0)
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
-            sliderVolume = appState.settings.adhanVolume
             let shouldPlay = appState.isAdhanAlertTest || appState.isBilalPreview || appState.settings.azanReminderType.lowercased() == "azan"
             if !appState.isUITesting && shouldPlay {
                 audioEngine.playFullAdhan(for: prayer, settings: appState.settings, repeatForBilal: bilalQuestions > 0)

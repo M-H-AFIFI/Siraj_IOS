@@ -453,42 +453,79 @@ struct SirajAppIconBadge: View {
 struct AdhanVoiceAvatar: View {
     @Environment(\.sirajTheme) private var theme
     let voice: AdhanVoice
-    var size: CGFloat = 40
+    var size: CGFloat = 44
+    var isSelected: Bool = false
 
     private static let tints: [UInt32] = [
         0xFF1E7E6C, 0xFF2B6CB0, 0xFF8B5E34, 0xFF6B46C1,
         0xFF9B2C2C, 0xFF2F855A, 0xFFB7791F, 0xFF2C7A7B
     ]
 
-    private static func portraitAsset(for voiceId: String) -> String? {
-        let key = voiceId.lowercased()
-        if key.contains("abdulbasit") || key.contains("abdul_basit") { return "reciter_abdulbasit" }
+    static func portraitAsset(for voice: AdhanVoice) -> String? {
+        switch voice.group.lowercased() {
+        case "makkah": return "img_makkah"
+        case "madinah": return "img_madinah"
+        case "aqsa": return "img_alaqsa"
+        case "alafasy": return "reciter_alafasy"
+        case "basit": return "reciter_abdulbasit"
+        case "husary": return "reciter_husary"
+        case "banna": return "reciter_bana"
+        case "ismail": return "reciter_ismaeel"
+        case "minshawi": return "reciter_minshawi"
+        case "naqshbandi": return "reciter_naqshbandi"
+        case "nafees": return "reciter_nufeis"
+        case "zahrani": return "reciter_mansour_zahrani"
+        case "qatami": return "reciter_qatami"
+        case "islam_sobhi": return "reciter_islam_sobhi"
+        case "utaybi": return "adhan_utaybi"
+        case "rajhi": return "adhan_rajhi"
+        case "egypt": return "adhan_egypt"
+        case "kuwait": return "adhan_kuwait"
+        default: break
+        }
+        let key = voice.id.lowercased()
+        if key.contains("makkah") || key.contains("mecca") { return "img_makkah" }
+        if key.contains("madin") { return "img_madinah" }
+        if key.contains("aqsa") { return "img_alaqsa" }
+        if key.contains("basit") { return "reciter_abdulbasit" }
         if key.contains("minshawi") { return "reciter_minshawi" }
         if key.contains("alafasy") || key.contains("mishary") { return "reciter_alafasy" }
         if key.contains("nafees") || key.contains("nufeis") { return "reciter_nufeis" }
         if key.contains("zahrani") { return "reciter_mansour_zahrani" }
-        if key.contains("naqshbandi") { return "reciter_naqshbandi" }
+        if key.contains("naqshbandi") || key.contains("naghshbandi") { return "reciter_naqshbandi" }
         if key.contains("qatami") { return "reciter_qatami" }
+        if key.contains("husary") { return "reciter_husary" }
+        if key.contains("banna") { return "reciter_bana" }
+        if key.contains("ismail") { return "reciter_ismaeel" }
+        if key.contains("sobhi") { return "reciter_islam_sobhi" }
+        if key.contains("utaybi") { return "adhan_utaybi" }
+        if key.contains("rajhi") { return "adhan_rajhi" }
+        if key.contains("egypt") { return "adhan_egypt" }
+        if key.contains("kuwait") { return "adhan_kuwait" }
         if key.contains("yusuf") { return "reciter_yusuf_islam" }
         if key.contains("dossari") { return "reciter_dossari" }
         if key.contains("ghamidi") { return "reciter_ghamidi" }
         if key.contains("sudais") { return "reciter_sudais" }
         if key.contains("shuraym") { return "reciter_shuraym" }
         if key.contains("maher") { return "reciter_maher" }
-        if key.contains("husary") { return "reciter_husary" }
         return nil
     }
 
     var body: some View {
-        let name = voice.localizedTitle(language: theme.language)
-        if let portrait = Self.portraitAsset(for: voice.id) {
+        let shape = RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+        let borderColor = isSelected ? theme.primary : theme.outlineVariant.opacity(0.45)
+        let borderWidth: CGFloat = isSelected ? 2 : 0.8
+
+        if let portrait = Self.portraitAsset(for: voice), UIImage(named: portrait) != nil {
             Image(portrait)
                 .resizable()
                 .scaledToFill()
                 .frame(width: size, height: size)
-                .clipShape(Circle())
-                .overlay(Circle().strokeBorder(theme.outlineVariant.opacity(0.4), lineWidth: 1))
+                .clipped()
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(borderColor, lineWidth: borderWidth))
         } else {
+            let name = voice.localizedTitle(language: theme.language)
             let words = name.split(separator: " ").filter { !$0.isEmpty }
             let initials: String = {
                 if words.count >= 2 {
@@ -500,7 +537,7 @@ struct AdhanVoiceAvatar: View {
             let bg = Color(argbHex: Self.tints[hash % Self.tints.count])
 
             ZStack {
-                Circle()
+                shape
                     .fill(
                         LinearGradient(
                             colors: [bg, bg.opacity(0.76)],
@@ -509,10 +546,11 @@ struct AdhanVoiceAvatar: View {
                         )
                     )
                 Text(initials)
-                    .font(.system(size: size * 0.36, weight: .bold))
+                    .font(.system(size: size * 0.34, weight: .bold))
                     .foregroundStyle(.white)
             }
             .frame(width: size, height: size)
+            .overlay(shape.strokeBorder(borderColor, lineWidth: borderWidth))
         }
     }
 }
