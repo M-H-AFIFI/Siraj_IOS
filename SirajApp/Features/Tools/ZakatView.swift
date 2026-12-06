@@ -59,7 +59,7 @@ struct ZakatView: View {
             .padding(.bottom, 124)
         }
         .scrollIndicators(.hidden)
-        .background(Color.clear)
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("zakat_calculator_title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -483,12 +483,16 @@ struct ZakatView: View {
         showPriceEditor = false
     }
 
-    private func formatCurrency(_ value: Double) -> String {
+    private static let currencyFormatter: NumberFormatter = {
         let nf = NumberFormatter()
         nf.numberStyle = .decimal
         nf.minimumFractionDigits = 2
         nf.maximumFractionDigits = 2
-        let raw = nf.string(from: NSNumber(value: value)) ?? String(format: "%.2f", value)
+        return nf
+    }()
+
+    private func formatCurrency(_ value: Double) -> String {
+        let raw = Self.currencyFormatter.string(from: NSNumber(value: value)) ?? String(format: "%.2f", value)
         return "\(theme.digits(raw)) \(currency.symbol)"
     }
 }

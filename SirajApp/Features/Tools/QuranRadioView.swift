@@ -21,6 +21,8 @@ struct QuranRadioArtwork: View {
                 Image(station.artworkAsset)
                     .resizable()
                     .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipped()
             }
 
             if showEqualizer {
@@ -106,7 +108,7 @@ struct QuranRadioView: View {
             .padding(.bottom, 130)
         }
         .scrollIndicators(.hidden)
-        .background(Color.clear)
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("radio_live_title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

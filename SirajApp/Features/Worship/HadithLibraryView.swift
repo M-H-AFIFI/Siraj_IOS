@@ -118,7 +118,7 @@ struct HadithLibraryView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .background(Color.clear)
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("hub_hadith_title"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -160,100 +160,109 @@ struct HadithLibraryView: View {
     private func hadithCard(_ hadith: OfflineDailyHadith, isArabic: Bool) -> some View {
         let isUrdu = theme.language.hasPrefix("ur")
 
-        return Button {
-            detailHadith = hadith
-        } label: {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .center, spacing: 8) {
-                    HStack(spacing: 10) {
-                        ZStack {
-                            Circle()
-                                .fill(theme.primary.opacity(0.12))
-                                .frame(width: 34, height: 34)
-                            Text(theme.digits(hadith.id))
-                                .font(theme.scaledFont(size: 13.5, weight: .black))
-                                .foregroundStyle(theme.primary)
+        return VStack(alignment: .leading, spacing: 12) {
+            Button {
+                detailHadith = hadith
+            } label: {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .center, spacing: 8) {
+                        HStack(spacing: 10) {
+                            ZStack {
+                                Circle()
+                                    .fill(theme.primary.opacity(0.12))
+                                    .frame(width: 34, height: 34)
+                                Text(theme.digits(hadith.id))
+                                    .font(theme.scaledFont(size: 13.5, weight: .black))
+                                    .foregroundStyle(theme.primary)
+                            }
+                            Text(hadith.localizedTitle(language: theme.language))
+                                .font(theme.scaledFont(size: 15.5, weight: .black))
+                                .foregroundStyle(theme.onSurface)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
                         }
-                        Text(hadith.localizedTitle(language: theme.language))
-                            .font(theme.scaledFont(size: 15.5, weight: .black))
-                            .foregroundStyle(theme.onSurface)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
+
+                        Spacer(minLength: 4)
+
+                        Text(hadith.localizedCategory(language: theme.language))
+                            .font(theme.scaledFont(size: 11, weight: .bold))
+                            .foregroundStyle(theme.primary)
+                            .lineLimit(1)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(theme.primaryContainer.opacity(0.35))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .strokeBorder(theme.primary.opacity(0.25), lineWidth: 0.8)
+                            )
                     }
 
-                    Spacer(minLength: 4)
+                    Text(hadith.textAr)
+                        .font(theme.amiriFont(size: 19))
+                        .foregroundStyle(theme.onSurface)
+                        .lineSpacing(9)
+                        .multilineTextAlignment(.trailing)
+                        .lineLimit(isArabic ? 4 : 3)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .environment(\.layoutDirection, .rightToLeft)
 
-                    Text(hadith.localizedCategory(language: theme.language))
-                        .font(theme.scaledFont(size: 11, weight: .bold))
-                        .foregroundStyle(theme.primary)
-                        .lineLimit(1)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(theme.primaryContainer.opacity(0.35))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .strokeBorder(theme.primary.opacity(0.25), lineWidth: 0.8)
-                        )
+                    if let translation = hadith.localizedTranslation(language: theme.language) {
+                        let rtl = isUrdu && hadith.hasOwnTranslation(language: theme.language)
+                        Text(translation)
+                            .font(theme.scaledFont(size: 13))
+                            .foregroundStyle(theme.onSurfaceVariant)
+                            .lineSpacing(3)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .environment(\.layoutDirection, rtl ? .rightToLeft : .leftToRight)
+                    }
                 }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
 
-                Text(hadith.textAr)
-                    .font(theme.amiriFont(size: 19))
-                    .foregroundStyle(theme.onSurface)
-                    .lineSpacing(9)
-                    .multilineTextAlignment(.trailing)
-                    .lineLimit(isArabic ? 4 : 3)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .environment(\.layoutDirection, .rightToLeft)
-
-                if let translation = hadith.localizedTranslation(language: theme.language) {
-                    let rtl = isUrdu && hadith.hasOwnTranslation(language: theme.language)
-                    Text(translation)
-                        .font(theme.scaledFont(size: 13))
-                        .foregroundStyle(theme.onSurfaceVariant)
-                        .lineSpacing(3)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .environment(\.layoutDirection, rtl ? .rightToLeft : .leftToRight)
-                }
-
-                HStack(alignment: .center) {
+            HStack(alignment: .center) {
+                Button {
+                    detailHadith = hadith
+                } label: {
                     Text(isArabic ? hadith.referenceAr : hadith.referenceEn)
                         .font(theme.scaledFont(size: 11.5, weight: .medium))
                         .foregroundStyle(theme.outline)
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
 
-                    HStack(spacing: 4) {
-                        Button {
-                            copyHadith(hadith)
-                        } label: {
-                            Image(systemName: "doc.on.doc")
-                                .font(.system(size: 15))
-                                .foregroundStyle(theme.outline)
-                                .frame(width: 34, height: 34)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(theme.t("quran_action_copy"))
-
-                        ShareLink(item: shareBody(for: hadith)) {
-                            Image(systemName: "square.and.arrow.up")
-                                .font(.system(size: 15))
-                                .foregroundStyle(theme.primary)
-                                .frame(width: 34, height: 34)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(theme.t("quran_action_share"))
+                HStack(spacing: 4) {
+                    Button {
+                        copyHadith(hadith)
+                    } label: {
+                        Image(systemName: "doc.on.doc")
+                            .font(.system(size: 15))
+                            .foregroundStyle(theme.outline)
+                            .frame(width: 34, height: 34)
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(theme.t("quran_action_copy"))
+
+                    ShareLink(item: shareBody(for: hadith)) {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 15))
+                            .foregroundStyle(theme.primary)
+                            .frame(width: 34, height: 34)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(theme.t("quran_action_share"))
                 }
             }
-            .padding(18)
-            .sirajCardSurface(cornerRadius: 22)
         }
-        .buttonStyle(.plain)
+        .padding(18)
+        .sirajCardSurface(cornerRadius: 22)
     }
 
     private var hadithEmptyState: some View {

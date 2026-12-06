@@ -681,76 +681,75 @@ struct TafsirLibraryView: View {
         let isDownloading = activeDownloadId == book.id
         let hasFailed = failedIds.contains(book.id)
 
-        return Button {
-            if isDownloaded {
-                onSelectBook(book.id)
-            } else if activeDownloadId == nil {
-                startBookDownload(book)
-            }
-        } label: {
-            HStack(spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill((isSelected || isDownloaded ? theme.primary : theme.surfaceVariant).opacity(0.16))
-                        .frame(width: 40, height: 48)
-                    Image(systemName: "book.closed.fill")
-                        .foregroundStyle(isSelected || isDownloaded ? theme.primary : theme.onSurfaceVariant)
+        return HStack(spacing: 12) {
+            Button {
+                if isDownloaded {
+                    onSelectBook(book.id)
+                } else if activeDownloadId == nil {
+                    startBookDownload(book)
                 }
+            } label: {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill((isSelected || isDownloaded ? theme.primary : theme.surfaceVariant).opacity(0.16))
+                            .frame(width: 40, height: 48)
+                        Image(systemName: "book.closed.fill")
+                            .foregroundStyle(isSelected || isDownloaded ? theme.primary : theme.onSurfaceVariant)
+                    }
 
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(book.title)
-                        .font(theme.scaledFont(size: 14.5, weight: .bold))
-                        .foregroundStyle(theme.onSurface)
-                        .lineLimit(1)
-                    Text(book.author)
-                        .font(theme.scaledFont(size: 12))
-                        .foregroundStyle(theme.onSurfaceVariant)
-                        .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(book.title)
+                            .font(theme.scaledFont(size: 14.5, weight: .bold))
+                            .foregroundStyle(theme.onSurface)
+                            .lineLimit(1)
+                        Text(book.author)
+                            .font(theme.scaledFont(size: 12))
+                            .foregroundStyle(theme.onSurfaceVariant)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
-                if isDownloading {
-                    ProgressView()
-                        .tint(theme.primary)
-                } else if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 20))
-                        .foregroundStyle(theme.primary)
-                } else if isDownloaded {
-                    if !book.isBuiltIn {
-                        Menu {
-                            Button(theme.t("tfs_menu_remove"), role: .destructive) {
-                                bookToRemove = book
-                            }
-                        } label: {
-                            Image(systemName: "ellipsis")
-                                .foregroundStyle(theme.onSurfaceVariant)
-                                .frame(width: 32, height: 32)
-                        }
-                    } else {
+                    if isDownloading {
+                        ProgressView()
+                            .tint(theme.primary)
+                    } else if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 20))
+                            .foregroundStyle(theme.primary)
+                    } else if isDownloaded && book.isBuiltIn {
                         Text(theme.t("tfs_state_builtin"))
                             .font(theme.scaledFont(size: 11, weight: .bold))
                             .foregroundStyle(theme.primary)
+                    } else if !isDownloaded {
+                        Image(systemName: hasFailed ? "arrow.clockwise.circle.fill" : "arrow.down.circle")
+                            .font(.system(size: 20))
+                            .foregroundStyle(hasFailed ? theme.error : theme.primary)
                     }
-                } else if hasFailed {
-                    Image(systemName: "arrow.clockwise.circle.fill")
-                        .font(.system(size: 20))
-                        .foregroundStyle(theme.error)
-                } else {
-                    Image(systemName: "arrow.down.circle")
-                        .font(.system(size: 20))
-                        .foregroundStyle(theme.primary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if isDownloaded && !isSelected && !book.isBuiltIn {
+                Menu {
+                    Button(theme.t("tfs_menu_remove"), role: .destructive) {
+                        bookToRemove = book
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .foregroundStyle(theme.onSurfaceVariant)
+                        .frame(width: 34, height: 34)
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .sirajCardSurface(cornerRadius: 18)
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(isSelected ? theme.primary.opacity(0.55) : Color.clear, lineWidth: 1.2)
-            )
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .sirajCardSurface(cornerRadius: 18)
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(isSelected ? theme.primary.opacity(0.55) : Color.clear, lineWidth: 1.2)
+        )
     }
 
     private func startBookDownload(_ book: TafsirBook) {
@@ -935,35 +934,40 @@ struct QuranNavigatorSheet: View {
                                     .padding(.vertical, 36)
                             } else {
                                 ForEach(quranStore.bookmarks) { bm in
-                                    Button {
-                                        let page = bm.pageNumber ?? quranStore.pageForAyah(surah: bm.surahNumber, ayah: bm.ayahNumber, edition: edition)
-                                        onSelectAyah(bm.surahNumber, bm.ayahNumber, page)
-                                    } label: {
-                                        HStack(spacing: 12) {
-                                            Image(systemName: bm.isPageBookmark ? "book.fill" : "bookmark.fill")
-                                                .foregroundStyle(theme.primary)
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text(bm.name ?? bm.surahName)
-                                                    .font(theme.scaledFont(size: 14.5, weight: .bold))
-                                                    .foregroundStyle(theme.onSurface)
-                                                Text(theme.t("reader_page_bookmark_detail", bm.surahName, theme.digits(String(bm.ayahNumber))))
-                                                    .font(theme.scaledFont(size: 12))
-                                                    .foregroundStyle(theme.onSurfaceVariant)
+                                    HStack(spacing: 10) {
+                                        Button {
+                                            let page = bm.pageNumber ?? quranStore.pageForAyah(surah: bm.surahNumber, ayah: bm.ayahNumber, edition: edition)
+                                            onSelectAyah(bm.surahNumber, bm.ayahNumber, page)
+                                        } label: {
+                                            HStack(spacing: 12) {
+                                                Image(systemName: bm.isPageBookmark ? "book.fill" : "bookmark.fill")
+                                                    .foregroundStyle(theme.primary)
+                                                VStack(alignment: .leading, spacing: 2) {
+                                                    Text(bm.name ?? bm.surahName)
+                                                        .font(theme.scaledFont(size: 14.5, weight: .bold))
+                                                        .foregroundStyle(theme.onSurface)
+                                                    Text(theme.t("reader_page_bookmark_detail", bm.surahName, theme.digits(String(bm.ayahNumber))))
+                                                        .font(theme.scaledFont(size: 12))
+                                                        .foregroundStyle(theme.onSurfaceVariant)
+                                                }
+                                                Spacer()
                                             }
-                                            Spacer()
-                                            Button {
-                                                quranStore.removeBookmark(bm)
-                                            } label: {
-                                                Image(systemName: "trash")
-                                                    .font(.system(size: 14))
-                                                    .foregroundStyle(theme.error.opacity(0.7))
-                                            }
-                                            .buttonStyle(.plain)
+                                            .contentShape(Rectangle())
                                         }
-                                        .padding(14)
-                                        .sirajCardSurface(cornerRadius: 16)
+                                        .buttonStyle(.plain)
+
+                                        Button {
+                                            quranStore.removeBookmark(bm)
+                                        } label: {
+                                            Image(systemName: "trash")
+                                                .font(.system(size: 14))
+                                                .foregroundStyle(theme.error.opacity(0.75))
+                                                .frame(width: 32, height: 32)
+                                        }
+                                        .buttonStyle(.plain)
                                     }
-                                    .buttonStyle(.plain)
+                                    .padding(14)
+                                    .sirajCardSurface(cornerRadius: 16)
                                 }
                             }
                         }

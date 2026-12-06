@@ -137,7 +137,7 @@ struct QiblaCompassView: View {
             .padding(.bottom, 124)
         }
         .scrollIndicators(.hidden)
-        .background(Color.clear)
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .onAppear {
             unwrappedAzimuth = -tracker.azimuth
             tracker.start()
@@ -344,12 +344,16 @@ struct QiblaCompassView: View {
         .sirajCardSurface(cornerRadius: 28, isElevated: true)
     }
 
-    private static func formatDistance(_ km: Double) -> String {
+    private static let distanceFormatter: NumberFormatter = {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         formatter.maximumFractionDigits = 0
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        return formatter.string(from: NSNumber(value: Int(km.rounded()))) ?? String(Int(km.rounded()))
+        return formatter
+    }()
+
+    private static func formatDistance(_ km: Double) -> String {
+        distanceFormatter.string(from: NSNumber(value: Int(km.rounded()))) ?? String(Int(km.rounded()))
     }
 }
 

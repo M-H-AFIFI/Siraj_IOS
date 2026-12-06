@@ -102,7 +102,7 @@ struct NamesOfAllahView: View {
             .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
-        .background(Color.clear)
+        .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("names_of_allah_title"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: Binding(
@@ -227,9 +227,6 @@ struct NamesOfAllahView: View {
             selectedNumber = name.number
         } label: {
             ZStack(alignment: .topLeading) {
-                LinearGradient(colors: [soft, .clear], startPoint: .top, endPoint: .bottom)
-                    .clipShape(shape)
-
                 Text(theme.digits(String(name.number)))
                     .font(theme.scaledFont(size: 11, weight: .black))
                     .foregroundStyle(theme.primary)
@@ -264,6 +261,10 @@ struct NamesOfAllahView: View {
                 .padding(.bottom, 14)
             }
             .frame(maxWidth: .infinity, minHeight: 168)
+            .background(
+                LinearGradient(colors: [soft, .clear], startPoint: .top, endPoint: .bottom)
+                    .clipShape(shape)
+            )
             .sirajCardSurface(cornerRadius: 22)
         }
         .buttonStyle(.plain)
