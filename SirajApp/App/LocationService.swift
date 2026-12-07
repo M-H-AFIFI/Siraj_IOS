@@ -16,7 +16,18 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     override init() {
         super.init()
         manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        refreshPermissionState()
+    }
+
+    var isLocationAuthorized: Bool {
+        let status = manager.authorizationStatus
+        return status == .authorizedWhenInUse || status == .authorizedAlways
+    }
+
+    func refreshPermissionState() {
+        let status = manager.authorizationStatus
+        isPermissionDenied = (status == .denied || status == .restricted)
     }
 
     func requestCurrentPlace() async -> Place? {
@@ -52,6 +63,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         let status = manager.authorizationStatus
         Task { @MainActor in
+            self.isPermissionDenied = (status == .denied || status == .restricted)
             guard self.continuation != nil else { return }
             switch status {
             case .authorizedWhenInUse, .authorizedAlways:

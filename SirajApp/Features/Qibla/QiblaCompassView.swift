@@ -8,16 +8,22 @@ import SirajCore
 @Observable
 final class QiblaHeadingTracker: NSObject, CLLocationManagerDelegate {
     var azimuth: Double = 0
+    var hasValidHeading = false
+    var headingUpdateCount: Int = 0
     var accuracy: CompassAccuracy = .unknown
     var compassAvailable: Bool = CLLocationManager.headingAvailable()
     var isRunning = false
 
     private let manager = CLLocationManager()
+    private var isUpdatingLocation = false
 
     override init() {
         super.init()
         manager.delegate = self
         manager.headingFilter = 0.5
+        manager.headingOrientation = .portrait
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        manager.distanceFilter = 250
     }
 
     func start() {
@@ -25,25 +31,68 @@ final class QiblaHeadingTracker: NSObject, CLLocationManagerDelegate {
         guard compassAvailable else { return }
         if !isRunning {
             isRunning = true
+            manager.headingOrientation = .portrait
             manager.startUpdatingHeading()
         }
+        syncLocationUpdatesForTrueNorth()
     }
 
     func stop() {
+        if isRunning {
+            isRunning = false
+            manager.stopUpdatingHeading()
+        }
+        if isUpdatingLocation {
+            isUpdatingLocation = false
+            manager.stopUpdatingLocation()
+        }
+    }
+
+    private func syncLocationUpdatesForTrueNorth() {
         guard isRunning else { return }
-        isRunning = false
-        manager.stopUpdatingHeading()
+        let status = manager.authorizationStatus
+        let authorized = status == .authorizedWhenInUse || status == .authorizedAlways
+        if authorized && !isUpdatingLocation {
+            // CoreLocation only populates trueHeading (World Magnetic Model) while location updates are active.
+            isUpdatingLocation = true
+            manager.startUpdatingLocation()
+        } else if !authorized && isUpdatingLocation {
+            isUpdatingLocation = false
+            manager.stopUpdatingLocation()
+        }
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor in
+            self.syncLocationUpdatesForTrueNorth()
+        }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
-        let heading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
-        let acc = QiblaAlignment.accuracy(fromHeadingAccuracy: newHeading.headingAccuracy)
+        let headingAcc = newHeading.headingAccuracy
+        let trueH = newHeading.trueHeading
+        let magH = newHeading.magneticHeading
         Task { @MainActor in
-            if heading >= 0 {
-                self.azimuth = heading
+            if headingAcc < 0 {
+                // Negative headingAccuracy indicates interference or an uncalibrated magnetometer.
+                self.accuracy = .low
+                return
             }
-            self.accuracy = acc
+            let heading = trueH >= 0 ? trueH : magH
+            guard heading >= 0 else { return }
+            self.azimuth = heading
+            self.hasValidHeading = true
+            self.headingUpdateCount &+= 1
+            self.accuracy = QiblaAlignment.accuracy(fromHeadingAccuracy: headingAcc)
         }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        // Location updates run only to keep CoreLocation's magnetic declination model active for trueHeading.
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        // Heading continues with magnetic fallback if location lookup transiently fails.
     }
 
     nonisolated func locationManagerShouldDisplayHeadingCalibration(_ manager: CLLocationManager) -> Bool {
@@ -53,11 +102,13 @@ final class QiblaHeadingTracker: NSObject, CLLocationManagerDelegate {
 
 struct QiblaCompassView: View {
     @Environment(\.sirajTheme) private var theme
+    @Environment(\.scenePhase) private var scenePhase
     let appState: AppState
     let locationService: LocationService
 
     @State private var tracker = QiblaHeadingTracker()
     @State private var unwrappedAzimuth: Double = 0
+    @State private var hasSnappedInitialAzimuth = false
     @State private var isAligned = false
     @State private var isRefreshingLocation = false
     @State private var locationError = false
@@ -83,7 +134,7 @@ struct QiblaCompassView: View {
     }
 
     private var canAlign: Bool {
-        hasFix && tracker.compassAvailable
+        hasFix && tracker.compassAvailable && tracker.hasValidHeading
     }
 
     var body: some View {
@@ -118,7 +169,6 @@ struct QiblaCompassView: View {
                     QiblaAstrolabeDial(
                         azimuth: unwrappedAzimuth,
                         qiblaBearing: qiblaBearing,
-                        relativeBearing: relativeBearing,
                         isAligned: isAligned,
                         alignmentColors: alignment
                     )
@@ -146,32 +196,93 @@ struct QiblaCompassView: View {
         )
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .onAppear {
-            unwrappedAzimuth = -tracker.azimuth
+            locationService.refreshPermissionState()
+            if tracker.hasValidHeading {
+                unwrappedAzimuth = -tracker.azimuth
+                hasSnappedInitialAzimuth = true
+            }
             tracker.start()
+        }
+        .task {
+            await refreshLocationIfNeeded(silentIfCached: true)
         }
         .onDisappear {
             tracker.stop()
         }
-        .onChange(of: tracker.azimuth) { _, newValue in
-            let delta = QiblaAlignment.shortestDelta(from: unwrappedAzimuth, to: -newValue)
-            let next = unwrappedAzimuth + delta
-            if theme.motionEnabled {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.92)) {
-                    unwrappedAzimuth = next
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                locationService.refreshPermissionState()
+                tracker.start()
+                if locationError || (!appState.settings.isManualLocation && appState.settings.cachedLocation == nil) {
+                    Task { await refreshLocationIfNeeded(silentIfCached: true) }
                 }
             } else {
-                unwrappedAzimuth = next
-            }
-            let rb = QiblaAlignment.relativeBearing(qiblaBearing: qiblaBearing, unwrappedAzimuth: next)
-            let alignedNow = canAlign && QiblaAlignment.isAligned(relativeBearing: rb, wasAligned: isAligned)
-            if alignedNow && !isAligned && appState.settings.isHapticEnabled {
-                let gen = UIImpactFeedbackGenerator(style: .medium)
-                gen.impactOccurred()
-            }
-            if alignedNow != isAligned {
-                isAligned = alignedNow
+                tracker.stop()
             }
         }
+        .onChange(of: tracker.headingUpdateCount) { _, _ in
+            guard tracker.hasValidHeading else { return }
+            let target = -tracker.azimuth
+            if !hasSnappedInitialAzimuth {
+                hasSnappedInitialAzimuth = true
+                unwrappedAzimuth = target
+            } else {
+                let delta = QiblaAlignment.shortestDelta(from: unwrappedAzimuth, to: target)
+                let next = unwrappedAzimuth + delta
+                if theme.motionEnabled {
+                    withAnimation(.spring(response: 0.22, dampingFraction: 0.88)) {
+                        unwrappedAzimuth = next
+                    }
+                } else {
+                    unwrappedAzimuth = next
+                }
+            }
+            updateAlignmentState(forAzimuth: unwrappedAzimuth)
+        }
+        .onChange(of: qiblaBearing) { _, _ in
+            updateAlignmentState(forAzimuth: unwrappedAzimuth)
+        }
+        .onChange(of: tracker.hasValidHeading) { _, _ in
+            updateAlignmentState(forAzimuth: unwrappedAzimuth)
+        }
+    }
+
+    private func updateAlignmentState(forAzimuth azimuthValue: Double) {
+        let rb = QiblaAlignment.relativeBearing(qiblaBearing: qiblaBearing, unwrappedAzimuth: azimuthValue)
+        let alignedNow = canAlign && QiblaAlignment.isAligned(relativeBearing: rb, wasAligned: isAligned)
+        if alignedNow && !isAligned && appState.settings.isHapticEnabled {
+            let gen = UIImpactFeedbackGenerator(style: .medium)
+            gen.impactOccurred()
+        }
+        if alignedNow != isAligned {
+            isAligned = alignedNow
+        }
+    }
+
+    private func refreshLocationIfNeeded(silentIfCached: Bool) async {
+        guard !appState.settings.isManualLocation else {
+            locationError = false
+            return
+        }
+        locationService.refreshPermissionState()
+        let hasCached = appState.settings.cachedLocation != nil
+        if hasCached && silentIfCached && !locationService.isLocationAuthorized {
+            return
+        }
+        if !hasCached {
+            isRefreshingLocation = true
+        }
+        locationError = false
+        if let place = await locationService.requestCurrentPlace() {
+            appState.updateSettings {
+                $0.cachedLocation = place
+                $0.isManualLocation = false
+            }
+            tracker.start()
+        } else if !hasCached {
+            locationError = true
+        }
+        isRefreshingLocation = false
     }
 
     private func qiblaTurnHint(alignment: QiblaAlignmentColors) -> some View {
@@ -182,6 +293,9 @@ struct QiblaCompassView: View {
         let color: Color
         if !tracker.compassAvailable {
             text = theme.t("tools_qibla_no_compass", bearingDeg)
+            color = theme.onSurfaceVariant
+        } else if !tracker.hasValidHeading {
+            text = theme.t("tools_qibla_compass_checking")
             color = theme.onSurfaceVariant
         } else if isAligned {
             text = theme.t("tools_qibla_facing")
@@ -311,18 +425,11 @@ struct QiblaCompassView: View {
                 .multilineTextAlignment(.center)
 
             Button {
-                Task {
-                    isRefreshingLocation = true
-                    locationError = false
-                    if let place = await locationService.requestCurrentPlace() {
-                        appState.updateSettings {
-                            $0.cachedLocation = place
-                            $0.isManualLocation = false
-                        }
-                    } else {
-                        locationError = true
-                    }
-                    isRefreshingLocation = false
+                if locationService.isPermissionDenied,
+                   let settingsURL = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(settingsURL)
+                } else {
+                    Task { await refreshLocationIfNeeded(silentIfCached: false) }
                 }
             } label: {
                 Label(
@@ -338,8 +445,8 @@ struct QiblaCompassView: View {
             .buttonStyle(.plain)
 
             Button {
-                locationError = false
                 tracker.start()
+                Task { await refreshLocationIfNeeded(silentIfCached: false) }
             } label: {
                 Label(theme.t("retry"), systemImage: "arrow.clockwise")
                     .font(theme.scaledFont(size: 13.5, weight: .semibold))
@@ -370,7 +477,6 @@ private struct QiblaAstrolabeDial: View {
     @Environment(\.sirajBackdropPaused) private var externallyPaused
     let azimuth: Double
     let qiblaBearing: Double
-    let relativeBearing: Double
     let isAligned: Bool
     let alignmentColors: QiblaAlignmentColors
 
@@ -390,33 +496,88 @@ private struct QiblaAstrolabeDial: View {
 
     var body: some View {
         let dialA11y = theme.t("tools_qibla_dial_a11y", theme.digits(String(Int(qiblaBearing.rounded()))))
-
+        let dialSize: CGFloat = 328
+        let center = CGPoint(x: dialSize / 2, y: dialSize / 2)
+        let radius: CGFloat = dialSize / 2 - 24
+        let labelR: CGFloat = radius - 30
         let pulsePaused = !(isAligned && theme.motionEnabled) || externallyPaused || scenePhase != .active
 
         ZStack {
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: pulsePaused)) { timeline in
-                let pulse: Double = {
-                    guard isAligned else { return 0.85 }
-                    guard theme.motionEnabled else { return 0.85 }
-                    let phase = timeline.date.timeIntervalSinceReferenceDate * (.pi / 1.2)
-                    return 0.35 + 0.50 * (0.5 + 0.5 * sin(phase))
-                }()
+            // 1. Static bezel, graduation rim, Islamic rosette, and top lubber triangle
+            Canvas { context, size in
+                drawStaticAstrolabe(context: &context, size: size)
+            }
 
+            // 2. Isolated aligned glow pulse behind the Kaaba cube so the rotating compass never depends on a paused TimelineView
+            if isAligned {
+                TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: pulsePaused)) { timeline in
+                    let pulse: Double = {
+                        guard theme.motionEnabled else { return 0.85 }
+                        let phase = timeline.date.timeIntervalSinceReferenceDate * (.pi / 1.2)
+                        return 0.35 + 0.50 * (0.5 + 0.5 * sin(phase))
+                    }()
+
+                    ZStack {
+                        Circle()
+                            .strokeBorder(alignmentColors.glow.opacity(0.50 * pulse), lineWidth: 1.5)
+                            .frame(width: (radius + 4) * 2, height: (radius + 4) * 2)
+
+                        Circle()
+                            .fill(
+                                RadialGradient(
+                                    colors: [
+                                        alignmentColors.glow.opacity(0.70 * pulse),
+                                        alignmentColors.hubFill.opacity(0.35 * pulse),
+                                        .clear
+                                    ],
+                                    center: .center,
+                                    startRadius: 2,
+                                    endRadius: 28
+                                )
+                            )
+                            .frame(width: 56, height: 56)
+                            .offset(y: -(radius - 2))
+                            .rotationEffect(.degrees(qiblaBearing + azimuth))
+                    }
+                }
+                .id(pulsePaused)
+                .allowsHitTesting(false)
+            }
+
+            // 3. Rotating compass rose, cardinal labels, and Kaaba target vector (GPU-animated at 120Hz)
+            ZStack {
                 Canvas { context, size in
-                    drawAstrolabe(context: &context, size: size, alignedPulse: pulse)
+                    drawRotatingRose(context: &context, size: size)
+                }
+
+                ForEach(cardinalSpecs, id: \.angle) { spec in
+                    let rad = (spec.angle - 90.0) * .pi / 180.0
+                    let x = center.x + labelR * CGFloat(cos(rad))
+                    let y = center.y + labelR * CGFloat(sin(rad))
+                    Text(spec.label)
+                        .font(.system(size: spec.isNorth ? 14 : 12.5, weight: .heavy))
+                        .foregroundStyle(
+                            spec.isNorth
+                                ? Color(hex: 0xFFE65100)
+                                : (theme.isDark ? Color.white.opacity(0.86) : Color.black.opacity(0.75))
+                        )
+                        .rotationEffect(.degrees(-azimuth))
+                        .position(x: x, y: y)
                 }
             }
+            .rotationEffect(.degrees(azimuth))
 
             centerHub
         }
-        .frame(width: 328, height: 328)
+        .frame(width: dialSize, height: dialSize)
         .padding(6)
+        .environment(\.layoutDirection, .leftToRight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(dialA11y)
     }
 
     private var centerHub: some View {
-        let degreeText = theme.digits("\(Int(qiblaBearing))°")
+        let degreeText = theme.digits("\(Int(qiblaBearing.rounded()))°")
         let borderGradient: AnyShapeStyle = isAligned
             ? AnyShapeStyle(AngularGradient(
                 colors: [alignmentColors.border, alignmentColors.borderLight, alignmentColors.borderDark, alignmentColors.border],
@@ -441,7 +602,8 @@ private struct QiblaAstrolabeDial: View {
                 color: isAligned ? .white : theme.primary,
                 shadowAlpha: isAligned ? 0.16 : (theme.isDark ? 0.35 : 0.16)
             )
-            .rotationEffect(.degrees(relativeBearing))
+            // Use continuous unwrapped angle so crossing 180 deg behind Qibla never spins 358 deg backward.
+            .rotationEffect(.degrees(qiblaBearing + azimuth))
 
             VStack(spacing: 1) {
                 Spacer()
@@ -462,14 +624,14 @@ private struct QiblaAstrolabeDial: View {
         .frame(width: 164, height: 164)
     }
 
-    private func drawAstrolabe(context: inout GraphicsContext, size: CGSize, alignedPulse: Double) {
+    private func drawStaticAstrolabe(context: inout GraphicsContext, size: CGSize) {
         let w = size.width
         let h = size.height
         guard w > 0, h > 0 else { return }
         let center = CGPoint(x: w / 2, y: h / 2)
         let radius = min(w, h) / 2 - 24
 
-        // 1. Outer brass bezel ring
+        // Outer brass bezel ring
         let brassColors: [Color] = theme.isDark
             ? [Color(hex: 0xFFD4AF37).opacity(0.45), Color(hex: 0xFF785918).opacity(0.25), Color(hex: 0xFFF3E5AB).opacity(0.50), Color(hex: 0xFF8C6212).opacity(0.30), Color(hex: 0xFFD4AF37).opacity(0.45)]
             : [Color(hex: 0xFFC59B27).opacity(0.50), Color(hex: 0xFF996515).opacity(0.25), Color(hex: 0xFFFDE68A).opacity(0.55), Color(hex: 0xFF926712).opacity(0.35), Color(hex: 0xFFC59B27).opacity(0.50)]
@@ -483,13 +645,15 @@ private struct QiblaAstrolabeDial: View {
         )
 
         // Outer fine guide ring
-        let fineR = radius + 4
-        let finePath = Path(ellipseIn: CGRect(x: center.x - fineR, y: center.y - fineR, width: fineR * 2, height: fineR * 2))
-        context.stroke(
-            finePath,
-            with: .color(isAligned ? alignmentColors.glow.opacity(0.45 * alignedPulse) : theme.outlineVariant.opacity(0.30)),
-            lineWidth: 1
-        )
+        if !isAligned {
+            let fineR = radius + 4
+            let finePath = Path(ellipseIn: CGRect(x: center.x - fineR, y: center.y - fineR, width: fineR * 2, height: fineR * 2))
+            context.stroke(
+                finePath,
+                with: .color(theme.outlineVariant.opacity(0.30)),
+                lineWidth: 1
+            )
+        }
 
         // Inner graduation rim
         let innerRimR = radius - 16
@@ -509,7 +673,7 @@ private struct QiblaAstrolabeDial: View {
         lubber.closeSubpath()
         context.fill(lubber, with: .color(isAligned ? alignmentColors.accent : gold))
 
-        // 2. 8-pointed Islamic rosette (Khatim)
+        // 8-pointed Islamic rosette (Khatim)
         var octagram = Path()
         let innerStarR = radius * 0.38
         let outerStarR = radius * 0.54
@@ -522,10 +686,18 @@ private struct QiblaAstrolabeDial: View {
         octagram.closeSubpath()
         context.fill(octagram, with: .color(theme.primary.opacity(theme.isDark ? 0.08 : 0.04)))
         context.stroke(octagram, with: .color(theme.primary.opacity(theme.isDark ? 0.18 : 0.10)), lineWidth: 0.8)
+    }
 
-        // 3. Rotating compass ticks & cardinal letters
+    private func drawRotatingRose(context: inout GraphicsContext, size: CGSize) {
+        let w = size.width
+        let h = size.height
+        guard w > 0, h > 0 else { return }
+        let center = CGPoint(x: w / 2, y: h / 2)
+        let radius = min(w, h) / 2 - 24
+
+        // Degree ticks & 30-degree gold dots (drawn at North-up; parent layer rotates by azimuth)
         for deg in stride(from: 0, to: 360, by: 5) {
-            let angleRad = (Double(deg) + azimuth - 90.0) * .pi / 180.0
+            let angleRad = (Double(deg) - 90.0) * .pi / 180.0
             let cosA = CGFloat(cos(angleRad))
             let sinA = CGFloat(sin(angleRad))
 
@@ -550,21 +722,8 @@ private struct QiblaAstrolabeDial: View {
             }
         }
 
-        let labelR = radius - 30
-        for spec in cardinalSpecs {
-            let rad = (spec.angle + azimuth - 90.0) * .pi / 180.0
-            let pt = CGPoint(x: center.x + labelR * CGFloat(cos(rad)), y: center.y + labelR * CGFloat(sin(rad)))
-            let color: Color = spec.isNorth
-                ? Color(hex: 0xFFE65100)
-                : (theme.isDark ? Color.white.opacity(0.86) : Color.black.opacity(0.75))
-            let text = Text(spec.label)
-                .font(.system(size: spec.isNorth ? 14 : 12.5, weight: .heavy))
-                .foregroundStyle(color)
-            context.draw(text, at: pt, anchor: .center)
-        }
-
-        // 4. Kaaba target vector & cube marker
-        let kaabaAngle = (qiblaBearing + azimuth - 90.0) * .pi / 180.0
+        // Kaaba target vector & cube marker at qiblaBearing
+        let kaabaAngle = (qiblaBearing - 90.0) * .pi / 180.0
         let kCos = CGFloat(cos(kaabaAngle))
         let kSin = CGFloat(sin(kaabaAngle))
         let kaabaDist = radius - 2
@@ -579,27 +738,9 @@ private struct QiblaAstrolabeDial: View {
             style: StrokeStyle(lineWidth: isAligned ? 2.5 : 1.8, dash: [6, 5])
         )
 
-        if isAligned {
-            let auraR: CGFloat = 28
-            let auraRect = CGRect(x: kaabaCenter.x - auraR, y: kaabaCenter.y - auraR, width: auraR * 2, height: auraR * 2)
-            context.fill(
-                Path(ellipseIn: auraRect),
-                with: .radialGradient(
-                    Gradient(colors: [
-                        alignmentColors.glow.opacity(0.70 * alignedPulse),
-                        alignmentColors.hubFill.opacity(0.35 * alignedPulse),
-                        .clear
-                    ]),
-                    center: kaabaCenter,
-                    startRadius: 2,
-                    endRadius: auraR
-                )
-            )
-        }
-
         var kaabaCtx = context
         kaabaCtx.translateBy(x: kaabaCenter.x, y: kaabaCenter.y)
-        kaabaCtx.rotate(by: .degrees(qiblaBearing + azimuth))
+        kaabaCtx.rotate(by: .degrees(qiblaBearing))
 
         let cubeRect = CGRect(x: -11, y: -11, width: 22, height: 22)
         kaabaCtx.fill(Path(cubeRect), with: .color(Color(hex: 0xFF1A1A1A)))
@@ -701,6 +842,7 @@ private struct CalibrateFigureEightGuide: View {
                     )
                 }
             }
+            .id(paused)
             .frame(width: 56, height: 32)
 
             Text(theme.t("tools_qibla_calibrate_now"))
