@@ -19,13 +19,19 @@ struct AnimatedSkyCard: View {
     var body: some View {
         let isPinned = appState.pinnedSkyTime != nil
         let paused = isPinned || externallyPaused || !isVisible || scenePhase != .active
-        let activeInterval = ProcessInfo.processInfo.isLowPowerModeEnabled ? (1.0 / 20.0) : (1.0 / 60.0)
-        // Keep ticking once per second under Reduce Motion so the countdown clock never freezes.
-        let tickInterval = theme.motionEnabled ? activeInterval : 1.0
+        // Keep ticking once per second under Reduce Motion so the countdown clock never freezes,
+        // and let ProMotion run at native 120Hz when not in Low Power Mode.
+        let schedule: AnimationTimelineSchedule = if !theme.motionEnabled {
+            .animation(minimumInterval: 1.0, paused: paused)
+        } else if ProcessInfo.processInfo.isLowPowerModeEnabled {
+            .animation(minimumInterval: 1.0 / 24.0, paused: paused)
+        } else {
+            .animation(paused: paused)
+        }
         let day = appState.prayerDay
         let moon = MoonPhase.at(appState.currentTime)
 
-        TimelineView(.animation(minimumInterval: tickInterval, paused: paused)) { timeline in
+        TimelineView(schedule) { timeline in
             let now = appState.pinnedSkyTime ?? timeline.date
             let state = PrayerState.at(day: day, now: now)
             let skyMoment = SkyTimeline.at(now, prayers: day.entries)

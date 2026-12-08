@@ -422,7 +422,8 @@ struct LiveSceneArtwork: View {
             let syncedStars = (isTimeSyncEnabled && !ownsStars)
                 ? LiveSkyTimeResolver.starVisibility(minutesOfDay: minutes) * (colors.isDark ? 0.55 : 0.10)
                 : 0.0
-            let t = paused
+            // Keep wall-clock phase when paused under normal motion so crossfading tabs share the exact same sky frame.
+            let t = !theme.motionEnabled
                 ? LiveSceneToolkit.restSeconds
                 : (timeline.date.timeIntervalSinceReferenceDate * intensity.motionScale * speedScale)
                     .truncatingRemainder(dividingBy: 36_000.0)
@@ -532,7 +533,7 @@ struct LiveThemeBackdrop: View {
         let upperMidAlpha = min(1.0, max(0.0, topAlpha * 0.44 + midAlpha * 0.56))
         let lowerMidAlpha = min(1.0, max(0.0, midAlpha * 0.52 + botAlpha * 0.48))
 
-        let targetFps: Double = ProcessInfo.processInfo.isLowPowerModeEnabled ? 20.0 : 60.0
+        let targetFps: Double? = ProcessInfo.processInfo.isLowPowerModeEnabled ? 24.0 : nil
 
         ZStack {
             LiveSceneArtwork(

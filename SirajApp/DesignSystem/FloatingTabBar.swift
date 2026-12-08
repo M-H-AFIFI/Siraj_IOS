@@ -166,8 +166,8 @@ struct FloatingTabBar: View {
                     .allowsHitTesting(false)
             }
         }
-        .animation(theme.motionEnabled ? .spring(response: 0.30, dampingFraction: 0.82) : nil, value: collapsed)
-        .animation(theme.motionEnabled ? .spring(response: 0.30, dampingFraction: 0.80) : nil, value: selectedTab)
+        .animation(theme.motionEnabled ? .spring(response: 0.28, dampingFraction: 0.84) : nil, value: collapsed)
+        .animation(theme.motionEnabled ? .spring(response: 0.26, dampingFraction: 0.82) : nil, value: selectedTab)
     }
 
     @ViewBuilder
@@ -228,49 +228,65 @@ private struct ScrollCollapseMetrics: Equatable {
 }
 
 struct ScrollCollapseTracker: ViewModifier {
+    @Environment(\.sirajTabActive) private var isTabActive
     let enabled: Bool
-    @Binding var isCollapsed: Bool
+    let onCollapseChange: (Bool) -> Void
     @State private var anchorY: CGFloat?
+    @State private var localCollapsed = false
+
+    private func emit(_ collapsed: Bool) {
+        guard localCollapsed != collapsed else { return }
+        localCollapsed = collapsed
+        onCollapseChange(collapsed)
+    }
 
     func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
-            content.onScrollGeometryChange(for: ScrollCollapseMetrics.self) { geo in
-                let scrolled = geo.contentOffset.y + geo.contentInsets.top
-                let maxScroll = max(0, geo.contentSize.height - geo.containerSize.height + geo.contentInsets.top + geo.contentInsets.bottom)
-                return ScrollCollapseMetrics(
-                    scrolledY: (scrolled / 4).rounded() * 4,
-                    maxScrollY: maxScroll
-                )
-            } action: { _, metrics in
-                guard enabled else {
-                    if isCollapsed { isCollapsed = false }
-                    anchorY = metrics.scrolledY
-                    return
+            content
+                .onScrollGeometryChange(for: ScrollCollapseMetrics.self) { geo in
+                    let scrolled = geo.contentOffset.y + geo.contentInsets.top
+                    let maxScroll = max(0, geo.contentSize.height - geo.containerSize.height + geo.contentInsets.top + geo.contentInsets.bottom)
+                    return ScrollCollapseMetrics(
+                        scrolledY: (scrolled / 4).rounded() * 4,
+                        maxScrollY: maxScroll
+                    )
+                } action: { _, metrics in
+                    guard isTabActive else { return }
+                    guard enabled else {
+                        emit(false)
+                        anchorY = metrics.scrolledY
+                        return
+                    }
+                    let y = metrics.scrolledY
+                    if y <= 10 {
+                        anchorY = y
+                        emit(false)
+                        return
+                    }
+                    // Ignore bottom rubber-band overscroll so bouncing at the foot never expands the dock.
+                    if metrics.maxScrollY > 24 && y >= metrics.maxScrollY - 12 {
+                        anchorY = y
+                        return
+                    }
+                    guard let anchor = anchorY else {
+                        anchorY = y
+                        return
+                    }
+                    let delta = y - anchor
+                    if delta > 24 {
+                        anchorY = y
+                        emit(true)
+                    } else if delta < -20 {
+                        anchorY = y
+                        emit(false)
+                    }
                 }
-                let y = metrics.scrolledY
-                if y <= 10 {
-                    anchorY = y
-                    if isCollapsed { isCollapsed = false }
-                    return
+                .onChange(of: isTabActive) { _, active in
+                    if active {
+                        localCollapsed = false
+                        anchorY = nil
+                    }
                 }
-                // Ignore bottom rubber-band overscroll so bouncing at the foot never expands the dock.
-                if metrics.maxScrollY > 24 && y >= metrics.maxScrollY - 12 {
-                    anchorY = y
-                    return
-                }
-                guard let anchor = anchorY else {
-                    anchorY = y
-                    return
-                }
-                let delta = y - anchor
-                if delta > 24 {
-                    anchorY = y
-                    if !isCollapsed { isCollapsed = true }
-                } else if delta < -20 {
-                    anchorY = y
-                    if isCollapsed { isCollapsed = false }
-                }
-            }
         } else {
             content
         }
@@ -278,7 +294,15 @@ struct ScrollCollapseTracker: ViewModifier {
 }
 
 extension View {
+    func scrollCollapseTracker(enabled: Bool, onCollapseChange: @escaping (Bool) -> Void) -> some View {
+        modifier(ScrollCollapseTracker(enabled: enabled, onCollapseChange: onCollapseChange))
+    }
+
     func scrollCollapseTracker(enabled: Bool, isCollapsed: Binding<Bool>) -> some View {
-        modifier(ScrollCollapseTracker(enabled: enabled, isCollapsed: isCollapsed))
+        modifier(ScrollCollapseTracker(enabled: enabled) { collapsed in
+            if isCollapsed.wrappedValue != collapsed {
+                isCollapsed.wrappedValue = collapsed
+            }
+        })
     }
 }

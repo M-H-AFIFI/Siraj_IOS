@@ -8,6 +8,8 @@ struct RootView: View {
     let audioEngine: AdhanAudioEngine
     let scheduler: AdhanNotificationScheduler
 
+    @State private var mountedTabs: Set<SirajTab> = [.prayer]
+
     var body: some View {
         let backdropCovered = appState.activeReader != nil
             || appState.activeAdhanAlert != nil
@@ -38,74 +40,42 @@ struct RootView: View {
                 )
                 .environment(\.sirajBackdropPaused, backdropCovered)
             } else {
-                Group {
-                    switch appState.selectedTab {
-                    case .prayer:
-                        PrayerDashboardView(
-                            appState: appState,
-                            locationService: locationService,
-                            onOpenQuran: { appState.selectedTab = .quran },
-                            onOpenReader: { dest in
-                                if appState.quranStore.assetState.isReady {
-                                    appState.activeReader = dest
-                                } else {
-                                    appState.selectedTab = .quran
-                                }
-                            },
-                            onOpenTasbih: {
-                                appState.selectedTab = .azkar
-                                appState.requestedWorshipRoute = .tasbih
-                            },
-                            onOpenListen: {
-                                appState.selectedTab = .quran
-                                appState.requestedQuranRoute = "listen"
-                            },
-                            onOpenDuas: { appState.selectedTab = .azkar },
-                            onOpenHadith: { hadithId in
-                                appState.selectedTab = .azkar
-                                appState.requestedWorshipRoute = .hadith(hadithId)
-                            }
-                        )
-                    case .quran:
-                        SurahListView(
-                            appState: appState,
-                            quranStore: appState.quranStore,
-                            onOpenReader: { appState.activeReader = $0 }
-                        )
-                    case .qibla:
-                        QiblaCompassView(
-                            appState: appState,
-                            locationService: locationService
-                        )
-                    case .azkar:
-                        WorshipHubView(
-                            appState: appState,
-                            worshipStore: appState.worshipStore,
-                            onOpenListenPlayer: {
-                                appState.showListenPlayer = true
-                            },
-                            onOpenRadioPlayer: {
-                                appState.showRadioPlayer = true
-                            }
-                        )
-                    case .settings:
-                        SettingsHubView(
-                            appState: appState,
-                            locationService: locationService,
-                            audioEngine: audioEngine,
-                            scheduler: scheduler,
-                            onOpenReader: { dest in
-                                if appState.quranStore.assetState.isReady {
-                                    appState.activeReader = dest
-                                } else {
-                                    appState.selectedTab = .quran
-                                }
-                            }
-                        )
+                // Keep visited and pre-warmed tabs mounted so switching tabs is an instant GPU crossfade with zero rebuild stall.
+                ZStack {
+                    ForEach(SirajTab.allCases) { tab in
+                        let isSelected = appState.selectedTab == tab
+                        if mountedTabs.contains(tab) || isSelected {
+                            tabRootView(for: tab)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .opacity(isSelected ? 1 : 0)
+                                .zIndex(isSelected ? 1 : 0)
+                                .allowsHitTesting(isSelected)
+                                .accessibilityHidden(!isSelected)
+                                .environment(\.sirajTabActive, isSelected)
+                                .environment(\.sirajBackdropPaused, !isSelected || backdropCovered)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .environment(\.sirajBackdropPaused, backdropCovered)
+                .animation(theme.motionEnabled ? .easeOut(duration: 0.16) : nil, value: appState.selectedTab)
+                .onChange(of: appState.selectedTab) { _, tab in
+                    mountedTabs.insert(tab)
+                    if appState.isTabBarCollapsed {
+                        appState.isTabBarCollapsed = false
+                    }
+                }
+                .task(id: appState.onboardingComplete) {
+                    mountedTabs.insert(appState.selectedTab)
+                    guard !appState.isUITesting else { return }
+                    // Stagger remaining tab mounts after launch so even the first visit to any tab has zero construction lag.
+                    for tab in [SirajTab.quran, .azkar, .settings, .qibla] {
+                        try? await Task.sleep(for: .milliseconds(140))
+                        guard !Task.isCancelled else { return }
+                        if !mountedTabs.contains(tab) {
+                            mountedTabs.insert(tab)
+                        }
+                    }
+                }
 
                 VStack(spacing: 8) {
                     if appState.radioStore.hasMiniPlayer && (appState.radioStore.isPlaying || appState.radioStore.isBuffering || !appState.audioStore.hasAnyMiniPlayer) {
@@ -143,10 +113,7 @@ struct RootView: View {
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
-                .animation(theme.motionEnabled ? .spring(response: 0.30, dampingFraction: 0.86) : nil, value: showTabBar)
-                .onChange(of: appState.selectedTab) { _, _ in
-                    appState.isTabBarCollapsed = false
-                }
+                .animation(theme.motionEnabled ? .spring(response: 0.28, dampingFraction: 0.86) : nil, value: showTabBar)
             }
         }
         .onChange(of: appState.activeAdhanAlert) { _, alert in
@@ -197,6 +164,74 @@ struct RootView: View {
                 && appState.settings.lastSeenWhatsNewVersion < WhatsNewSheetView.currentReleaseVersionCode {
                 appState.showWhatsNew = true
             }
+        }
+    }
+
+    @ViewBuilder
+    private func tabRootView(for tab: SirajTab) -> some View {
+        switch tab {
+        case .prayer:
+            PrayerDashboardView(
+                appState: appState,
+                locationService: locationService,
+                onOpenQuran: { appState.selectedTab = .quran },
+                onOpenReader: { dest in
+                    if appState.quranStore.assetState.isReady {
+                        appState.activeReader = dest
+                    } else {
+                        appState.selectedTab = .quran
+                    }
+                },
+                onOpenTasbih: {
+                    appState.selectedTab = .azkar
+                    appState.requestedWorshipRoute = .tasbih
+                },
+                onOpenListen: {
+                    appState.selectedTab = .quran
+                    appState.requestedQuranRoute = "listen"
+                },
+                onOpenDuas: { appState.selectedTab = .azkar },
+                onOpenHadith: { hadithId in
+                    appState.selectedTab = .azkar
+                    appState.requestedWorshipRoute = .hadith(hadithId)
+                }
+            )
+        case .quran:
+            SurahListView(
+                appState: appState,
+                quranStore: appState.quranStore,
+                onOpenReader: { appState.activeReader = $0 }
+            )
+        case .qibla:
+            QiblaCompassView(
+                appState: appState,
+                locationService: locationService
+            )
+        case .azkar:
+            WorshipHubView(
+                appState: appState,
+                worshipStore: appState.worshipStore,
+                onOpenListenPlayer: {
+                    appState.showListenPlayer = true
+                },
+                onOpenRadioPlayer: {
+                    appState.showRadioPlayer = true
+                }
+            )
+        case .settings:
+            SettingsHubView(
+                appState: appState,
+                locationService: locationService,
+                audioEngine: audioEngine,
+                scheduler: scheduler,
+                onOpenReader: { dest in
+                    if appState.quranStore.assetState.isReady {
+                        appState.activeReader = dest
+                    } else {
+                        appState.selectedTab = .quran
+                    }
+                }
+            )
         }
     }
 }

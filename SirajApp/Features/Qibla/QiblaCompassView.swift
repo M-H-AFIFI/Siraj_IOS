@@ -103,6 +103,7 @@ final class QiblaHeadingTracker: NSObject, CLLocationManagerDelegate {
 struct QiblaCompassView: View {
     @Environment(\.sirajTheme) private var theme
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.sirajTabActive) private var isTabActive
     let appState: AppState
     let locationService: LocationService
 
@@ -188,37 +189,24 @@ struct QiblaCompassView: View {
         }
         .scrollIndicators(.hidden)
         .scrollCollapseTracker(
-            enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact,
-            isCollapsed: Binding(
-                get: { appState.isTabBarCollapsed },
-                set: { appState.isTabBarCollapsed = $0 }
-            )
-        )
+            enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact
+        ) { collapsed in
+            if appState.isTabBarCollapsed != collapsed {
+                appState.isTabBarCollapsed = collapsed
+            }
+        }
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .onAppear {
-            locationService.refreshPermissionState()
-            if tracker.hasValidHeading {
-                unwrappedAzimuth = -tracker.azimuth
-                hasSnappedInitialAzimuth = true
-            }
-            tracker.start()
-        }
-        .task {
-            await refreshLocationIfNeeded(silentIfCached: true)
+            syncTrackingForVisibility()
         }
         .onDisappear {
             tracker.stop()
         }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                locationService.refreshPermissionState()
-                tracker.start()
-                if locationError || (!appState.settings.isManualLocation && appState.settings.cachedLocation == nil) {
-                    Task { await refreshLocationIfNeeded(silentIfCached: true) }
-                }
-            } else {
-                tracker.stop()
-            }
+        .onChange(of: isTabActive) { _, _ in
+            syncTrackingForVisibility()
+        }
+        .onChange(of: scenePhase) { _, _ in
+            syncTrackingForVisibility()
         }
         .onChange(of: tracker.headingUpdateCount) { _, _ in
             guard tracker.hasValidHeading else { return }
@@ -245,6 +233,20 @@ struct QiblaCompassView: View {
         .onChange(of: tracker.hasValidHeading) { _, _ in
             updateAlignmentState(forAzimuth: unwrappedAzimuth)
         }
+    }
+
+    private func syncTrackingForVisibility() {
+        guard isTabActive && scenePhase == .active else {
+            tracker.stop()
+            return
+        }
+        locationService.refreshPermissionState()
+        if tracker.hasValidHeading {
+            unwrappedAzimuth = -tracker.azimuth
+            hasSnappedInitialAzimuth = true
+        }
+        tracker.start()
+        Task { await refreshLocationIfNeeded(silentIfCached: true) }
     }
 
     private func updateAlignmentState(forAzimuth azimuthValue: Double) {
@@ -510,7 +512,10 @@ private struct QiblaAstrolabeDial: View {
 
             // 2. Isolated aligned glow pulse behind the Kaaba cube so the rotating compass never depends on a paused TimelineView
             if isAligned {
-                TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: pulsePaused)) { timeline in
+                let pulseSchedule: AnimationTimelineSchedule = ProcessInfo.processInfo.isLowPowerModeEnabled
+                    ? .animation(minimumInterval: 1.0 / 24.0, paused: pulsePaused)
+                    : .animation(paused: pulsePaused)
+                TimelineView(pulseSchedule) { timeline in
                     let pulse: Double = {
                         guard theme.motionEnabled else { return 0.85 }
                         let phase = timeline.date.timeIntervalSinceReferenceDate * (.pi / 1.2)
@@ -814,8 +819,11 @@ private struct CalibrateFigureEightGuide: View {
 
     var body: some View {
         let paused = !theme.motionEnabled || externallyPaused || scenePhase != .active
+        let guideSchedule: AnimationTimelineSchedule = ProcessInfo.processInfo.isLowPowerModeEnabled
+            ? .animation(minimumInterval: 1.0 / 24.0, paused: paused)
+            : .animation(paused: paused)
         HStack(spacing: 12) {
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: paused)) { timeline in
+            TimelineView(guideSchedule) { timeline in
                 let phase = theme.motionEnabled
                     ? (timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4) * 2.0 * .pi
                     : 0.0

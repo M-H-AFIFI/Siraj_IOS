@@ -136,10 +136,19 @@ private struct SirajBackdropPausedKey: EnvironmentKey {
     static let defaultValue: Bool = false
 }
 
+private struct SirajTabActiveKey: EnvironmentKey {
+    static let defaultValue: Bool = true
+}
+
 extension EnvironmentValues {
     var sirajBackdropPaused: Bool {
         get { self[SirajBackdropPausedKey.self] }
         set { self[SirajBackdropPausedKey.self] = newValue }
+    }
+
+    var sirajTabActive: Bool {
+        get { self[SirajTabActiveKey.self] }
+        set { self[SirajTabActiveKey.self] = newValue }
     }
 }
 

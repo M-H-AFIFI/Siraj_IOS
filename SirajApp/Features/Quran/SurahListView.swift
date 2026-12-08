@@ -29,6 +29,7 @@ private enum QuranIndexMode: String, CaseIterable, Identifiable {
 
 struct SurahListView: View {
     @Environment(\.sirajTheme) private var theme
+    @Environment(\.sirajTabActive) private var isTabActive
     let appState: AppState
     let quranStore: QuranStore
     let onOpenReader: (ReaderDestination) -> Void
@@ -41,6 +42,7 @@ struct SurahListView: View {
     @State private var isSearchingAyahs = false
     @State private var exactAyahResolved: Ayah?
     @State private var searchTask: Task<Void, Never>?
+    @State private var loadedJuzSummaries: [JuzSummary] = []
 
     private var edition: MushafEdition {
         MushafEdition.resolve(appState.settings.mushafEdition)
@@ -110,7 +112,17 @@ struct SurahListView: View {
                 }
             }
             .task { consumeRequestedQuranRoute() }
+            .task(id: "\(edition.rawValue)-\(quranStore.assetState.isReady)") {
+                guard quranStore.assetState.isReady else { return }
+                loadedJuzSummaries = await quranStore.loadJuzSummariesAsync(for: edition)
+            }
             .onChange(of: appState.requestedQuranRoute) { _, _ in consumeRequestedQuranRoute() }
+            .onChange(of: isTabActive) { _, active in
+                if active {
+                    appState.setDetailDepth(path.count, for: .quran)
+                    consumeRequestedQuranRoute()
+                }
+            }
         }
         .onAppear {
             appState.setDetailDepth(path.count, for: .quran)
@@ -123,10 +135,11 @@ struct SurahListView: View {
     private func consumeRequestedQuranRoute() {
         guard let route = appState.requestedQuranRoute else { return }
         appState.requestedQuranRoute = nil
+        path = NavigationPath()
         switch route {
         case "listen": path.append(QuranIndexRoute.listen)
         case "khatma": path.append(QuranIndexRoute.khatma)
-        case "video": path.append(QuranIndexRoute.video(surah: 1, ayah: 1, template: nil))
+        case "video": path.append(QuranIndexRoute.video(surah: quranStore.readingPosition?.surahNumber ?? 1, ayah: quranStore.readingPosition?.ayahNumber ?? 1, template: nil))
         default: break
         }
     }
@@ -137,7 +150,7 @@ struct SurahListView: View {
         let filteredSurahs = filteredSurahList(from: surahs)
         let exactRef = isSearching ? QuranSearchParser.parseExactAyah(searchQuery, surahs: surahs) : nil
         let directPage = isSearching ? QuranSearchParser.parseDirectPage(searchQuery, totalPages: edition.totalPages) : nil
-        let juzSummaries = quranStore.juzSummaries(for: edition)
+        let juzSummaries = loadedJuzSummaries.isEmpty ? quranStore.cachedJuzSummaries(for: edition) : loadedJuzSummaries
 
         return ScrollView {
             LazyVStack(spacing: 10) {
@@ -251,12 +264,12 @@ struct SurahListView: View {
         }
         .scrollIndicators(.hidden)
         .scrollCollapseTracker(
-            enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact,
-            isCollapsed: Binding(
-                get: { appState.isTabBarCollapsed },
-                set: { appState.isTabBarCollapsed = $0 }
-            )
-        )
+            enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact
+        ) { collapsed in
+            if appState.isTabBarCollapsed != collapsed {
+                appState.isTabBarCollapsed = collapsed
+            }
+        }
         .onChange(of: searchQuery) { _, newValue in
             runSearch(newValue)
         }

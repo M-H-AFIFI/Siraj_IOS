@@ -79,7 +79,10 @@ struct SirajEqualizerBars: View {
     var body: some View {
         let tint = color ?? theme.primary
         if isPlaying && theme.motionEnabled && scenePhase == .active {
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+            let eqSchedule: AnimationTimelineSchedule = ProcessInfo.processInfo.isLowPowerModeEnabled
+                ? .animation(minimumInterval: 1.0 / 24.0)
+                : .animation(paused: false)
+            TimelineView(eqSchedule) { context in
                 let t = context.date.timeIntervalSinceReferenceDate
                 bars(tint: tint, levels: [
                     0.35 + 0.65 * abs(sin(t * 5.2)),
@@ -126,7 +129,10 @@ struct WavyProgressBar: View {
             let splitX = w * CGFloat(shown)
 
             let wavePaused = !isPlaying || !theme.motionEnabled || scenePhase != .active
-            TimelineView(.animation(minimumInterval: 1.0 / 45.0, paused: wavePaused)) { ctx in
+            let waveSchedule: AnimationTimelineSchedule = ProcessInfo.processInfo.isLowPowerModeEnabled
+                ? .animation(minimumInterval: 1.0 / 24.0, paused: wavePaused)
+                : .animation(paused: wavePaused)
+            TimelineView(waveSchedule) { ctx in
                 let phase = (isPlaying && theme.motionEnabled) ? ctx.date.timeIntervalSinceReferenceDate * 4.2 : 0
                 Canvas { canvas, size in
                     let amp: CGFloat = (isPlaying && theme.motionEnabled) ? amplitude : 0
@@ -166,6 +172,7 @@ struct WavyProgressBar: View {
                     canvas.fill(Path(roundedRect: thumbRect, cornerRadius: 2), with: .color(theme.primary))
                 }
             }
+            .id(wavePaused)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)

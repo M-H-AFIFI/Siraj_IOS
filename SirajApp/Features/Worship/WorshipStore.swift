@@ -17,6 +17,7 @@ final class WorshipStore {
     private let userStore: UserDataStore
     private let bundle: Bundle
     private var hasLoadedCatalog = false
+    private var isPreloadingCatalog = false
     private var hasLoadedInitialState = false
     private static let ioQueue = DispatchQueue(label: "com.siiraj.worship.io", qos: .utility)
 
@@ -28,16 +29,24 @@ final class WorshipStore {
     }
 
     private func preloadCatalogInBackground() {
+        guard !hasLoadedCatalog, !isPreloadingCatalog else { return }
+        isPreloadingCatalog = true
         let bundle = self.bundle
         Task.detached(priority: .userInitiated) {
             let loaded = Self.loadCatalogPayload(from: bundle)
             await MainActor.run { [weak self] in
-                guard let self, !self.hasLoadedCatalog else { return }
+                guard let self else { return }
+                self.isPreloadingCatalog = false
+                guard !self.hasLoadedCatalog else { return }
                 self.catalog = loaded.catalog
                 self.allahNames = loaded.names
                 self.hasLoadedCatalog = true
             }
         }
+    }
+
+    func ensureCatalogLoadedAsync() {
+        preloadCatalogInBackground()
     }
 
     func ensureCatalogLoaded() {

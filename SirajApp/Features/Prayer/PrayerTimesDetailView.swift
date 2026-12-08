@@ -8,21 +8,26 @@ struct PrayerTimesDetailView: View {
     let appState: AppState
     var onTapLocation: () -> Void = {}
 
-    @State private var isVisible = false
+    @State private var isVisible = true
 
     private static let moonlitText = ArgbColor.hex(0xFFC8D6FF)
 
     var body: some View {
         let isPinned = appState.pinnedSkyTime != nil
         let paused = isPinned || externallyPaused || !isVisible || scenePhase != .active
-        let activeInterval = ProcessInfo.processInfo.isLowPowerModeEnabled ? (1.0 / 20.0) : (1.0 / 60.0)
-        let tickInterval = theme.motionEnabled ? activeInterval : 1.0
+        let schedule: AnimationTimelineSchedule = if !theme.motionEnabled {
+            .animation(minimumInterval: 1.0, paused: paused)
+        } else if ProcessInfo.processInfo.isLowPowerModeEnabled {
+            .animation(minimumInterval: 1.0 / 24.0, paused: paused)
+        } else {
+            .animation(paused: paused)
+        }
         let day = appState.prayerDay
         let moon = MoonPhase.at(appState.currentTime)
 
         ScrollView {
             VStack(spacing: 0) {
-                TimelineView(.animation(minimumInterval: tickInterval, paused: paused)) { timeline in
+                TimelineView(schedule) { timeline in
                     let now = appState.pinnedSkyTime ?? timeline.date
                     let state = PrayerState.at(day: day, now: now)
                     let skyMoment = SkyTimeline.at(now, prayers: day.entries)
@@ -42,6 +47,7 @@ struct PrayerTimesDetailView: View {
                         t: animT
                     )
                 }
+                .id(paused)
 
                 Spacer().frame(height: 16)
 

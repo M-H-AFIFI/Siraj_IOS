@@ -10,6 +10,7 @@ enum PrayerRoute: Hashable {
 
 struct PrayerDashboardView: View {
     @Environment(\.sirajTheme) private var theme
+    @Environment(\.sirajTabActive) private var isTabActive
     let appState: AppState
     let locationService: LocationService
     let onOpenQuran: () -> Void
@@ -128,12 +129,12 @@ struct PrayerDashboardView: View {
             }
             .scrollIndicators(.hidden)
             .scrollCollapseTracker(
-                enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact,
-                isCollapsed: Binding(
-                    get: { appState.isTabBarCollapsed },
-                    set: { appState.isTabBarCollapsed = $0 }
-                )
-            )
+                enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact
+            ) { collapsed in
+                if appState.isTabBarCollapsed != collapsed {
+                    appState.isTabBarCollapsed = collapsed
+                }
+            }
             .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: PrayerRoute.self) { route in
@@ -156,6 +157,11 @@ struct PrayerDashboardView: View {
         }
         .onAppear {
             appState.setDetailDepth(path.count, for: .prayer)
+        }
+        .onChange(of: isTabActive) { _, active in
+            if active {
+                appState.setDetailDepth(path.count, for: .prayer)
+            }
         }
         .onChange(of: path.count) { _, count in
             appState.setDetailDepth(count, for: .prayer)

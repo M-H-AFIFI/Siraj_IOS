@@ -23,6 +23,7 @@ private struct GuideSheetSession: Identifiable {
 
 struct SettingsHubView: View {
     @Environment(\.sirajTheme) private var theme
+    @Environment(\.sirajTabActive) private var isTabActive
     let appState: AppState
     let locationService: LocationService
     let audioEngine: AdhanAudioEngine
@@ -154,12 +155,12 @@ struct SettingsHubView: View {
             }
             .scrollIndicators(.hidden)
             .scrollCollapseTracker(
-                enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact,
-                isCollapsed: Binding(
-                    get: { appState.isTabBarCollapsed },
-                    set: { appState.isTabBarCollapsed = $0 }
-                )
-            )
+                enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact
+            ) { collapsed in
+                if appState.isTabBarCollapsed != collapsed {
+                    appState.isTabBarCollapsed = collapsed
+                }
+            }
             .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
             .navigationTitle(theme.t("settings_title"))
             .navigationBarTitleDisplayMode(.inline)
@@ -225,6 +226,12 @@ struct SettingsHubView: View {
         }
         .onChange(of: appState.requestedRoute) { _, _ in
             consumeRequestedRoute()
+        }
+        .onChange(of: isTabActive) { _, active in
+            if active {
+                appState.setDetailDepth(path.count, for: .settings)
+                consumeRequestedRoute()
+            }
         }
     }
 
