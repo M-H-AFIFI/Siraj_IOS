@@ -504,10 +504,7 @@ struct QuranRadioPlayerView: View {
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
-                            .background {
-                                Capsule().fill(.ultraThinMaterial)
-                                Capsule().fill(Color.black.opacity(0.42))
-                            }
+                            .sirajFloatingGlass(in: Capsule(), tint: Color.black.opacity(0.36), interactive: false, alwaysGlass: true)
                             .padding(12)
                         }
                         .shadow(
@@ -559,8 +556,7 @@ struct QuranRadioPlayerView: View {
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(isPinned ? theme.primary : theme.onSurface)
                                 .frame(width: 36, height: 36)
-                                .background(.ultraThinMaterial, in: Circle())
-                                .overlay(Circle().strokeBorder(theme.onSurface.opacity(0.09), lineWidth: 0.75))
+                                .sirajFloatingGlass(in: Circle(), interactive: true, alwaysGlass: true)
                         }
                         .buttonStyle(ScalePressButtonStyle(scale: 0.90))
                         .accessibilityLabel(theme.t(isPinned ? "radio_unpin" : "radio_pin"))
@@ -683,58 +679,56 @@ struct QuranRadioPlayerView: View {
                     }
                     .padding(.top, 16)
 
-                    // Bottom frosted utility dock
-                    HStack(spacing: 10) {
-                        Button {
-                            dismiss()
-                            appState.selectedTab = .azkar
-                            appState.requestedWorshipRoute = .radio
-                        } label: {
-                            HStack(spacing: 7) {
-                                Image(systemName: "list.bullet")
-                                Text(theme.t("player_all_stations"))
-                                    .font(theme.scaledFont(size: 13, weight: .bold))
-                                    .lineLimit(1)
+                    // Bottom Liquid Glass utility dock
+                    SirajGlassContainer(spacing: 10, alwaysActive: true) {
+                        HStack(spacing: 10) {
+                            Button {
+                                dismiss()
+                                appState.selectedTab = .azkar
+                                appState.requestedWorshipRoute = .radio
+                            } label: {
+                                HStack(spacing: 7) {
+                                    Image(systemName: "list.bullet")
+                                    Text(theme.t("player_all_stations"))
+                                        .font(theme.scaledFont(size: 13, weight: .bold))
+                                        .lineLimit(1)
+                                }
+                                .foregroundStyle(theme.onSurface)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 42)
+                                .sirajFloatingGlass(in: Capsule(), interactive: true, alwaysGlass: true)
                             }
-                            .foregroundStyle(theme.onSurface)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 42)
-                            .background(.ultraThinMaterial, in: Capsule())
-                            .overlay(Capsule().strokeBorder(theme.onSurface.opacity(0.10), lineWidth: 0.75))
-                        }
-                        .buttonStyle(ScalePressButtonStyle(scale: 0.96))
+                            .buttonStyle(ScalePressButtonStyle(scale: 0.96))
 
-                        Button { showSleepSheet = true } label: {
-                            Image(systemName: radioStore.hasSleepTimer ? "moon.zzz.fill" : "moon.zzz")
-                                .font(.system(size: 17, weight: .semibold))
-                                .foregroundStyle(radioStore.hasSleepTimer ? theme.primary : theme.onSurface)
-                                .frame(width: 42, height: 42)
-                                .background(.ultraThinMaterial, in: Circle())
-                                .overlay(Circle().strokeBorder(theme.onSurface.opacity(0.10), lineWidth: 0.75))
-                        }
-                        .buttonStyle(ScalePressButtonStyle(scale: 0.90))
+                            Button { showSleepSheet = true } label: {
+                                Image(systemName: radioStore.hasSleepTimer ? "moon.zzz.fill" : "moon.zzz")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(radioStore.hasSleepTimer ? theme.primary : theme.onSurface)
+                                    .frame(width: 42, height: 42)
+                                    .sirajFloatingGlass(in: Circle(), interactive: true, alwaysGlass: true)
+                            }
+                            .buttonStyle(ScalePressButtonStyle(scale: 0.90))
 
-                        SirajAirPlayButton(
-                            tintColor: UIColor(theme.onSurface),
-                            activeTintColor: UIColor(theme.primary)
-                        )
-                        .frame(width: 42, height: 42)
-                        .background(.ultraThinMaterial, in: Circle())
-                        .overlay(Circle().strokeBorder(theme.onSurface.opacity(0.10), lineWidth: 0.75))
+                            SirajAirPlayButton(
+                                tintColor: UIColor(theme.onSurface),
+                                activeTintColor: UIColor(theme.primary)
+                            )
+                            .frame(width: 42, height: 42)
+                            .sirajFloatingGlass(in: Circle(), interactive: true, alwaysGlass: true)
 
-                        Button {
-                            radioStore.stop()
-                            dismiss()
-                        } label: {
-                            Image(systemName: "stop.fill")
-                                .font(.system(size: 15, weight: .bold))
-                                .foregroundStyle(theme.error)
-                                .frame(width: 42, height: 42)
-                                .background(.ultraThinMaterial, in: Circle())
-                                .overlay(Circle().strokeBorder(theme.error.opacity(0.28), lineWidth: 0.75))
+                            Button {
+                                radioStore.stop()
+                                dismiss()
+                            } label: {
+                                Image(systemName: "stop.fill")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(theme.error)
+                                    .frame(width: 42, height: 42)
+                                    .sirajFloatingGlass(in: Circle(), tint: theme.error.opacity(0.16), interactive: true, alwaysGlass: true)
+                            }
+                            .buttonStyle(ScalePressButtonStyle(scale: 0.90))
+                            .accessibilityLabel(theme.t("radio_stop"))
                         }
-                        .buttonStyle(ScalePressButtonStyle(scale: 0.90))
-                        .accessibilityLabel(theme.t("radio_stop"))
                     }
                     .padding(.top, 18)
 
@@ -762,8 +756,7 @@ struct QuranRadioPlayerView: View {
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(theme.onSurface)
                     .frame(width: 38, height: 38)
-                    .background(.ultraThinMaterial, in: Circle())
-                    .overlay(Circle().strokeBorder(theme.onSurface.opacity(0.08), lineWidth: 0.75))
+                    .sirajFloatingGlass(in: Circle(), interactive: true, alwaysGlass: true)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(theme.t("player_minimise"))
@@ -853,6 +846,7 @@ struct QuranRadioPlayerView: View {
 struct QuranRadioMiniPlayer: View {
     @Environment(\.sirajTheme) private var theme
     let radioStore: QuranRadioStore
+    var dockNamespace: Namespace.ID? = nil
     let onOpenPlayer: () -> Void
 
     var body: some View {
@@ -929,7 +923,11 @@ struct QuranRadioMiniPlayer: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .sirajCardSurface(cornerRadius: 22, isElevated: true)
+            .sirajFloatingGlass(
+                in: RoundedRectangle(cornerRadius: 24, style: .continuous),
+                interactive: true
+            )
+            .sirajGlassEffectID("bottom_mini_player", in: dockNamespace)
             .padding(.horizontal, 14)
         }
     }

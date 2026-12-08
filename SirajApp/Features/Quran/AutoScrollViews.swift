@@ -220,21 +220,7 @@ struct AutoScrollDock: View {
         .padding(.leading, 6)
         .padding(.trailing, 8)
         .frame(height: 56)
-        .background {
-            ZStack {
-                shape.fill(.ultraThinMaterial)
-                shape.fill(barBackground)
-                shape.fill(
-                    LinearGradient(
-                        colors: [theme.primary.opacity(isDarkPage ? 0.14 : 0.07), .clear],
-                        startPoint: theme.isRTL ? .trailing : .leading,
-                        endPoint: theme.isRTL ? .leading : .trailing
-                    )
-                )
-            }
-        }
-        .overlay(shape.strokeBorder(borderColor, lineWidth: 1))
-        .shadow(color: Color.black.opacity(isDarkPage ? 0 : 0.08), radius: 8, y: 2)
+        .sirajFloatingGlass(in: shape, tint: barBackground, interactive: true, alwaysGlass: true)
     }
 }
 

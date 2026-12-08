@@ -424,14 +424,12 @@ struct OnboardingAppearanceStep: View {
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 11)
-                .background {
-                    if appState.settings.isGlassUi {
-                        innerShape.fill(.ultraThinMaterial)
-                            .overlay(innerShape.fill(theme.surface.opacity(theme.isDark ? 0.22 : 0.42)))
-                    } else {
-                        innerShape.fill(theme.surfaceContainerHigh.opacity(0.92))
-                    }
-                }
+                .sirajFloatingGlass(
+                    in: innerShape,
+                    interactive: false,
+                    fallbackFill: theme.surfaceContainerHigh.opacity(0.92),
+                    fallbackBorder: theme.outlineVariant.opacity(0.35)
+                )
         }
         .padding(14)
         .background {

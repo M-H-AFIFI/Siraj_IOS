@@ -9,7 +9,6 @@ struct MihrabLocationHeader: View {
 
     var body: some View {
         let city = resolvedDisplayCity()
-        let pillShape = RoundedRectangle(cornerRadius: 20, style: .continuous)
 
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
@@ -36,28 +35,12 @@ struct MihrabLocationHeader: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .background {
-                    if theme.isGlass {
-                        let spec = SirajGlassSpec.resolve(theme: theme)
-                        ZStack {
-                            if spec.usesMaterial { pillShape.fill(.ultraThinMaterial) }
-                            pillShape.fill(spec.pillTint)
-                        }
-                    } else {
-                        pillShape.fill(theme.surfaceVariant.opacity(0.40))
-                    }
-                }
-                .overlay {
-                    if !theme.isGlass {
-                        pillShape.strokeBorder(theme.outlineVariant.opacity(0.30), lineWidth: 1)
-                    } else {
-                        let spec = SirajGlassSpec.resolve(theme: theme)
-                        pillShape.strokeBorder(
-                            LinearGradient(colors: [spec.topRim, spec.bottomRim], startPoint: .topLeading, endPoint: .bottomTrailing),
-                            lineWidth: 1
-                        )
-                    }
-                }
+                .sirajFloatingGlass(
+                    in: Capsule(),
+                    interactive: true,
+                    fallbackFill: theme.surfaceVariant.opacity(0.40),
+                    fallbackBorder: theme.outlineVariant.opacity(0.30)
+                )
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("location_pill")
@@ -107,10 +90,12 @@ struct MihrabQuickActions: View {
             }
             .buttonStyle(ScalePressButtonStyle(scale: 0.98))
 
-            HStack(spacing: 16) {
-                actionTile(asset: "ic_quick_tasbih", label: theme.t("nav_tasbih"), action: onOpenTasbih)
-                actionTile(asset: "ic_quick_listen", label: theme.t("quick_listen"), action: onOpenListen)
-                actionTile(asset: "ic_quick_duas", label: theme.t("duas"), action: onOpenDuas)
+            SirajGlassContainer(spacing: 16) {
+                HStack(spacing: 16) {
+                    actionTile(asset: "ic_quick_tasbih", label: theme.t("nav_tasbih"), action: onOpenTasbih)
+                    actionTile(asset: "ic_quick_listen", label: theme.t("quick_listen"), action: onOpenListen)
+                    actionTile(asset: "ic_quick_duas", label: theme.t("duas"), action: onOpenDuas)
+                }
             }
         }
     }
@@ -135,28 +120,12 @@ struct MihrabQuickActions: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 96)
-            .background {
-                if theme.isGlass {
-                    let spec = SirajGlassSpec.resolve(theme: theme)
-                    ZStack {
-                        if spec.usesMaterial { tileShape.fill(.ultraThinMaterial) }
-                        tileShape.fill(spec.cardTint)
-                    }
-                } else {
-                    tileShape.fill(theme.surfaceContainer)
-                }
-            }
-            .overlay {
-                if theme.isGlass {
-                    let spec = SirajGlassSpec.resolve(theme: theme)
-                    tileShape.strokeBorder(
-                        LinearGradient(colors: [spec.topRim, spec.bottomRim], startPoint: .topLeading, endPoint: .bottomTrailing),
-                        lineWidth: 1
-                    )
-                } else {
-                    tileShape.strokeBorder(theme.outlineVariant, lineWidth: 1)
-                }
-            }
+            .sirajFloatingGlass(
+                in: tileShape,
+                interactive: true,
+                fallbackFill: theme.surfaceContainer,
+                fallbackBorder: theme.outlineVariant
+            )
         }
         .buttonStyle(ScalePressButtonStyle(scale: 0.95))
     }

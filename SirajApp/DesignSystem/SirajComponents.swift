@@ -49,6 +49,28 @@ struct SirajSegmentedPills<Option: Identifiable & Hashable>: View {
                             if active {
                                 Capsule()
                                     .fill(theme.primary)
+                                    .overlay {
+                                        if theme.isGlass {
+                                            Capsule().fill(
+                                                LinearGradient(
+                                                    stops: [
+                                                        .init(color: Color.white.opacity(0.28), location: 0.0),
+                                                        .init(color: .clear, location: 0.55)
+                                                    ],
+                                                    startPoint: .top,
+                                                    endPoint: .bottom
+                                                )
+                                            )
+                                            Capsule().strokeBorder(
+                                                LinearGradient(
+                                                    colors: [Color.white.opacity(0.50), Color.white.opacity(0.08)],
+                                                    startPoint: .top,
+                                                    endPoint: .bottom
+                                                ),
+                                                lineWidth: 0.75
+                                            )
+                                        }
+                                    }
                                     .shadow(color: theme.primary.opacity(0.28), radius: 5, y: 2)
                                     .matchedGeometryEffect(id: "sirajSegThumb", in: thumbNamespace)
                             }
@@ -59,8 +81,22 @@ struct SirajSegmentedPills<Option: Identifiable & Hashable>: View {
             }
         }
         .padding(4)
-        .background(Capsule().fill(theme.surfaceContainerLow))
-        .overlay(Capsule().strokeBorder(theme.outlineVariant.opacity(0.35), lineWidth: 0.66))
+        .background {
+            if theme.isGlass {
+                let spec = SirajGlassSpec.resolve(theme: theme)
+                Capsule().fill(spec.cardOpticalTint)
+            } else {
+                Capsule().fill(theme.surfaceContainerLow)
+            }
+        }
+        .overlay {
+            if theme.isGlass {
+                let spec = SirajGlassSpec.resolve(theme: theme)
+                Capsule().strokeBorder(spec.specularRimGradient, lineWidth: 0.75)
+            } else {
+                Capsule().strokeBorder(theme.outlineVariant.opacity(0.35), lineWidth: 0.66)
+            }
+        }
     }
 }
 

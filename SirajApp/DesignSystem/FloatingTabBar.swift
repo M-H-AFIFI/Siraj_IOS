@@ -45,6 +45,7 @@ struct FloatingTabBar: View {
     @Environment(\.sirajTheme) private var theme
     @Binding var selectedTab: SirajTab
     var isCollapsed: Bool = false
+    var dockNamespace: Namespace.ID? = nil
     @Namespace private var pillNamespace
 
     var body: some View {
@@ -61,7 +62,7 @@ struct FloatingTabBar: View {
         let selectedColor = theme.primary
         let idleColor = theme.onSurfaceVariant.opacity(theme.isDark ? 0.85 : 0.78)
         let pillFillColor = theme.isGlass
-            ? theme.primary.opacity(theme.isDark ? 0.28 : 0.18)
+            ? theme.primary.opacity(theme.isDark ? 0.24 : 0.14)
             : (theme.isDark ? theme.primary.opacity(0.20) : theme.primary.opacity(0.12))
 
         HStack(spacing: 0) {
@@ -109,40 +110,8 @@ struct FloatingTabBar: View {
         }
         .padding(.horizontal, isRoundedStyle ? 6 : 4)
         .frame(height: dockHeight)
-        .background {
-            if theme.isGlass {
-                let spec = SirajGlassSpec.resolve(theme: theme)
-                ZStack {
-                    if spec.usesMaterial {
-                        dockShape.fill(theme.glassFinish == .frosted ? .regularMaterial : .ultraThinMaterial)
-                    }
-                    dockShape.fill(spec.elevatedTint)
-                    dockShape.fill(
-                        LinearGradient(
-                            colors: [spec.innerSheen, .clear],
-                            startPoint: .top,
-                            endPoint: .center
-                        )
-                    )
-                }
-            } else {
-                let baseDock = theme.isBlack ? Color(argbHex: 0xFF101014) : theme.surfaceContainerHigh
-                dockShape.fill(theme.isLiveBackground ? baseDock.opacity(theme.isDark ? 0.92 : 0.95) : baseDock)
-            }
-        }
-        .overlay {
-            dockShape.strokeBorder(
-                LinearGradient(
-                    colors: theme.isGlass
-                        ? [Color.white.opacity(theme.isDark ? 0.36 : 0.82), theme.primary.opacity(0.28)]
-                        : [theme.gold.opacity(theme.isDark ? 0.36 : 0.42), theme.outlineVariant.opacity(0.55)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ),
-                lineWidth: 0.75
-            )
-        }
-        .shadow(color: Color.black.opacity(theme.isDark ? 0.44 : 0.14), radius: 14, x: 0, y: 6)
+        .sirajFloatingGlass(in: dockShape, interactive: true)
+        .sirajGlassEffectID("floating_tab_dock", in: dockNamespace)
         .padding(.horizontal, horizontalInset)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity)
@@ -177,9 +146,9 @@ struct FloatingTabBar: View {
                 .fill(
                     LinearGradient(
                         stops: [
-                            .init(color: Color.white.opacity(0.28), location: 0.0),
-                            .init(color: fill, location: 0.45),
-                            .init(color: accent.opacity(0.24), location: 1.0)
+                            .init(color: Color.white.opacity(theme.isDark ? 0.22 : 0.62), location: 0.0),
+                            .init(color: fill, location: 0.52),
+                            .init(color: accent.opacity(theme.isDark ? 0.20 : 0.14), location: 1.0)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
@@ -189,14 +158,14 @@ struct FloatingTabBar: View {
                     shape.strokeBorder(
                         LinearGradient(
                             stops: [
-                                .init(color: Color.white.opacity(0.56), location: 0.0),
-                                .init(color: Color.white.opacity(0.14), location: 0.52),
-                                .init(color: accent.opacity(0.36), location: 1.0)
+                                .init(color: Color.white.opacity(theme.isDark ? 0.44 : 0.84), location: 0.0),
+                                .init(color: Color.white.opacity(0.08), location: 0.55),
+                                .init(color: accent.opacity(0.26), location: 1.0)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
                         ),
-                        lineWidth: 1.05
+                        lineWidth: 0.75
                     )
                 }
         } else {

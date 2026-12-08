@@ -462,21 +462,11 @@ struct SettingsHubView: View {
                             }
                             .padding(.horizontal, 12)
                             .padding(.vertical, 9)
-                            .background {
-                                if appState.settings.isGlassUi {
-                                    lensShape.fill(.ultraThinMaterial)
-                                        .overlay(lensShape.fill(theme.primary.opacity(0.10)))
-                                } else {
-                                    lensShape.fill(theme.surface.opacity(theme.isDark ? 0.88 : 0.92))
-                                }
-                            }
-                            .overlay(
-                                lensShape.strokeBorder(
-                                    appState.settings.isGlassUi
-                                        ? Color.white.opacity(theme.isDark ? 0.26 : 0.65)
-                                        : theme.outlineVariant.opacity(0.35),
-                                    lineWidth: 1
-                                )
+                            .sirajFloatingGlass(
+                                in: lensShape,
+                                interactive: false,
+                                fallbackFill: theme.surface.opacity(theme.isDark ? 0.88 : 0.92),
+                                fallbackBorder: theme.outlineVariant.opacity(0.35)
                             )
 
                             Spacer(minLength: 4)

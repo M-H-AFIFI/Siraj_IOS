@@ -412,11 +412,7 @@ struct ListenPlayerView: View {
                                 }
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 11)
-                                .background(.ultraThinMaterial, in: Capsule())
-                                .overlay(
-                                    Capsule()
-                                        .strokeBorder(theme.onSurface.opacity(theme.isDark ? 0.12 : 0.08), lineWidth: 0.75)
-                                )
+                                .sirajFloatingGlass(in: Capsule(), interactive: true, alwaysGlass: true)
                             }
                             .buttonStyle(ScalePressButtonStyle(scale: 0.98))
                             .padding(.top, 12)
@@ -604,54 +600,54 @@ struct ListenPlayerView: View {
     }
 
     private func topBar(artist: String) -> some View {
-        HStack {
-            Button { dismiss() } label: {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(theme.onSurface)
-                    .frame(width: 36, height: 36)
-                    .background(.ultraThinMaterial, in: Circle())
-                    .overlay(Circle().strokeBorder(theme.onSurface.opacity(0.10), lineWidth: 0.75))
-            }
-            .buttonStyle(ScalePressButtonStyle(scale: 0.92))
-            .accessibilityLabel(theme.t("player_minimise"))
-
-            Spacer()
-
-            VStack(spacing: 1) {
-                Text(theme.t("listen_playing_from"))
-                    .font(theme.scaledFont(size: 10, weight: .bold))
-                    .textCase(.uppercase)
-                    .tracking(0.6)
-                    .foregroundStyle(theme.onSurfaceVariant)
-                Text(artist)
-                    .font(theme.scaledFont(size: 13, weight: .semibold))
-                    .foregroundStyle(theme.onSurface)
-                    .lineLimit(1)
-            }
-
-            Spacer()
-
-            Button { showAmbientSheet = true } label: {
-                ZStack(alignment: .topTrailing) {
-                    Image(audioStore.activeAmbient?.iconAssetName ?? "ic_ambient_off")
-                        .renderingMode(.template)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 18, height: 18)
-                        .foregroundStyle(audioStore.activeAmbient != nil ? theme.primary : theme.onSurface)
+        SirajGlassContainer(spacing: 12, alwaysActive: true) {
+            HStack {
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(theme.onSurface)
                         .frame(width: 36, height: 36)
-                        .background(.ultraThinMaterial, in: Circle())
-                        .overlay(Circle().strokeBorder(theme.onSurface.opacity(0.10), lineWidth: 0.75))
-                    if audioStore.activeAmbient != nil {
-                        Circle()
-                            .fill(theme.primary)
-                            .frame(width: 8, height: 8)
-                            .offset(x: 1, y: -1)
+                        .sirajFloatingGlass(in: Circle(), interactive: true, alwaysGlass: true)
+                }
+                .buttonStyle(ScalePressButtonStyle(scale: 0.92))
+                .accessibilityLabel(theme.t("player_minimise"))
+
+                Spacer()
+
+                VStack(spacing: 1) {
+                    Text(theme.t("listen_playing_from"))
+                        .font(theme.scaledFont(size: 10, weight: .bold))
+                        .textCase(.uppercase)
+                        .tracking(0.6)
+                        .foregroundStyle(theme.onSurfaceVariant)
+                    Text(artist)
+                        .font(theme.scaledFont(size: 13, weight: .semibold))
+                        .foregroundStyle(theme.onSurface)
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                Button { showAmbientSheet = true } label: {
+                    ZStack(alignment: .topTrailing) {
+                        Image(audioStore.activeAmbient?.iconAssetName ?? "ic_ambient_off")
+                            .renderingMode(.template)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 18, height: 18)
+                            .foregroundStyle(audioStore.activeAmbient != nil ? theme.primary : theme.onSurface)
+                            .frame(width: 36, height: 36)
+                            .sirajFloatingGlass(in: Circle(), interactive: true, alwaysGlass: true)
+                        if audioStore.activeAmbient != nil {
+                            Circle()
+                                .fill(theme.primary)
+                                .frame(width: 8, height: 8)
+                                .offset(x: 1, y: -1)
+                        }
                     }
                 }
+                .buttonStyle(ScalePressButtonStyle(scale: 0.92))
             }
-            .buttonStyle(ScalePressButtonStyle(scale: 0.92))
         }
     }
 

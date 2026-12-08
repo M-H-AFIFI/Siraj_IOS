@@ -200,6 +200,7 @@ struct QuranMiniPlayer: View {
     @Environment(\.sirajTheme) private var theme
     let appState: AppState
     let audioStore: QuranAudioStore
+    var dockNamespace: Namespace.ID? = nil
     let onOpenReader: (ReaderDestination) -> Void
     let onOpenListenPlayer: () -> Void
 
@@ -367,7 +368,11 @@ struct QuranMiniPlayer: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .sirajCardSurface(cornerRadius: 24, isElevated: true)
+        .sirajFloatingGlass(
+            in: RoundedRectangle(cornerRadius: 24, style: .continuous),
+            interactive: true
+        )
+        .sirajGlassEffectID("bottom_mini_player", in: dockNamespace)
         .padding(.horizontal, 14)
     }
 }

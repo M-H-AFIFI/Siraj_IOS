@@ -41,6 +41,9 @@ struct SirajResolvedTheme: Sendable {
     let settings: SettingsSnapshot
     let localizer: SirajLocalizer
     var systemReduceMotion: Bool = false
+    var systemReduceTransparency: Bool = false
+    var isLowPowerMode: Bool = false
+    var isThermallyConstrained: Bool = false
 
     var isDark: Bool { scheme.isDark }
     var isBlack: Bool { scheme.isBlack }
@@ -48,6 +51,10 @@ struct SirajResolvedTheme: Sendable {
     var glassFinish: GlassFinish { settings.glassFinish }
     var isLiveBackground: Bool { settings.isLiveBackgroundEnabled }
     var motionEnabled: Bool { !settings.isReduceMotionEnabled && !systemReduceMotion }
+    var reduceGlassEffects: Bool {
+        settings.isGlassPerformanceMode || systemReduceTransparency || isLowPowerMode || isThermallyConstrained
+    }
+    var glassBlurAllowed: Bool { isGlass && !reduceGlassEffects }
     var textScale: CGFloat { CGFloat(settings.textScale) }
     var language: String { settings.language }
     var isRTL: Bool { localizer.isRTL(settings.language) }
@@ -160,6 +167,9 @@ extension EnvironmentValues {
 struct SirajThemeProvider<Content: View>: View {
     @Environment(\.colorScheme) private var systemColorScheme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
+    @State private var isLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+    @State private var isThermallyConstrained = Self.isThermalConstrained(ProcessInfo.processInfo.thermalState)
 
     let settings: SettingsSnapshot
     let localizer: SirajLocalizer
@@ -169,6 +179,10 @@ struct SirajThemeProvider<Content: View>: View {
         self.settings = settings
         self.localizer = localizer
         self.content = content()
+    }
+
+    private static func isThermalConstrained(_ state: ProcessInfo.ThermalState) -> Bool {
+        state == .serious || state == .critical
     }
 
     private var effectiveDark: Bool {
@@ -201,12 +215,21 @@ struct SirajThemeProvider<Content: View>: View {
             scheme: scheme,
             settings: settings,
             localizer: localizer,
-            systemReduceMotion: systemReduceMotion
+            systemReduceMotion: systemReduceMotion,
+            systemReduceTransparency: systemReduceTransparency,
+            isLowPowerMode: isLowPowerMode,
+            isThermallyConstrained: isThermallyConstrained
         )
         content
             .environment(\.sirajTheme, resolved)
             .environment(\.layoutDirection, resolved.isRTL ? .rightToLeft : .leftToRight)
             .preferredColorScheme(preferredColorScheme)
             .tint(resolved.primary)
+            .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+                isLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+            }
+            .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
+                isThermallyConstrained = Self.isThermalConstrained(ProcessInfo.processInfo.thermalState)
+            }
     }
 }

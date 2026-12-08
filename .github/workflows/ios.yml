@@ -16,9 +16,14 @@ permissions:
 jobs:
   build-and-test:
     name: Test & Build Unsigned IPAs
-    runs-on: macos-15-intel
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Print Xcode & iOS SDK versions
+        run: |
+          xcodebuild -version
+          xcrun --show-sdk-path --sdk iphoneos
 
       - name: Run SirajCore tests
         run: swift test --package-path Packages/SirajCore

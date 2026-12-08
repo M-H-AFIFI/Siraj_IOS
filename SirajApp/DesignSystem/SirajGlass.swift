@@ -3,9 +3,11 @@ import SirajCore
 
 struct SirajGlassSpec {
     let cardTint: Color
+    let cardOpticalTint: Color
     let elevatedTint: Color
     let pillTint: Color
     let topRim: Color
+    let midRim: Color
     let bottomRim: Color
     let innerSheen: Color
     let ambientPrimary: Color
@@ -17,7 +19,7 @@ struct SirajGlassSpec {
         let finish = theme.glassFinish
         let isDark = theme.isDark
         let isBlack = theme.isBlack
-        let perf = theme.settings.isGlassPerformanceMode
+        let allowBlur = !theme.reduceGlassEffects
 
         func pick(_ clear: Double, _ satin: Double, _ frosted: Double) -> Double {
             switch finish {
@@ -29,47 +31,238 @@ struct SirajGlassSpec {
 
         if isBlack {
             return SirajGlassSpec(
-                cardTint: Color.white.opacity(pick(0.05, 0.075, 0.105)),
-                elevatedTint: Color(argbHex: 0xFF141824).opacity(pick(0.62, 0.74, 0.84)),
-                pillTint: Color(argbHex: 0xFF181D29).opacity(pick(0.56, 0.68, 0.80)),
-                topRim: Color.white.opacity(pick(0.48, 0.36, 0.26)),
-                bottomRim: theme.primary.opacity(pick(0.32, 0.24, 0.16)),
-                innerSheen: Color.white.opacity(pick(0.16, 0.11, 0.07)),
+                cardTint: Color.white.opacity(pick(0.055, 0.08, 0.115)),
+                cardOpticalTint: Color(argbHex: 0xFF10131C).opacity(pick(0.56, 0.72, 0.84)),
+                elevatedTint: Color(argbHex: 0xFF131722).opacity(pick(0.52, 0.68, 0.82)),
+                pillTint: Color(argbHex: 0xFF171C28).opacity(pick(0.50, 0.66, 0.80)),
+                topRim: Color.white.opacity(pick(0.46, 0.34, 0.24)),
+                midRim: Color.white.opacity(pick(0.10, 0.08, 0.06)),
+                bottomRim: theme.primary.opacity(pick(0.30, 0.22, 0.14)),
+                innerSheen: Color.white.opacity(pick(0.14, 0.09, 0.055)),
                 ambientPrimary: theme.primary.opacity(0.18),
                 ambientSecondary: theme.gold.opacity(0.11),
-                dropShadow: Color.black.opacity(0.52),
-                usesMaterial: !perf
+                dropShadow: Color.black.opacity(0.46),
+                usesMaterial: allowBlur
             )
         } else if isDark {
             return SirajGlassSpec(
-                cardTint: Color.white.opacity(pick(0.06, 0.09, 0.13)),
-                elevatedTint: theme.surface.opacity(pick(0.58, 0.72, 0.82)),
-                pillTint: theme.surfaceVariant.opacity(pick(0.54, 0.68, 0.80)),
-                topRim: Color.white.opacity(pick(0.44, 0.32, 0.22)),
-                bottomRim: theme.primary.opacity(pick(0.30, 0.22, 0.15)),
-                innerSheen: Color.white.opacity(pick(0.15, 0.10, 0.06)),
+                cardTint: Color.white.opacity(pick(0.065, 0.095, 0.135)),
+                cardOpticalTint: theme.surface.opacity(pick(0.54, 0.68, 0.82)),
+                elevatedTint: theme.surface.opacity(pick(0.46, 0.64, 0.78)),
+                pillTint: theme.surfaceVariant.opacity(pick(0.48, 0.64, 0.78)),
+                topRim: Color.white.opacity(pick(0.42, 0.30, 0.20)),
+                midRim: Color.white.opacity(pick(0.09, 0.07, 0.05)),
+                bottomRim: theme.primary.opacity(pick(0.28, 0.20, 0.13)),
+                innerSheen: Color.white.opacity(pick(0.13, 0.085, 0.05)),
                 ambientPrimary: theme.primary.opacity(0.24),
                 ambientSecondary: theme.secondary.opacity(0.16),
-                dropShadow: Color.black.opacity(0.38),
-                usesMaterial: !perf
+                dropShadow: Color.black.opacity(0.34),
+                usesMaterial: allowBlur
             )
         } else {
             return SirajGlassSpec(
-                cardTint: Color.white.opacity(pick(0.42, 0.58, 0.74)),
-                elevatedTint: Color.white.opacity(pick(0.58, 0.74, 0.86)),
-                pillTint: Color.white.opacity(pick(0.54, 0.70, 0.82)),
+                cardTint: Color.white.opacity(pick(0.40, 0.56, 0.72)),
+                cardOpticalTint: Color.white.opacity(pick(0.62, 0.76, 0.88)),
+                elevatedTint: Color.white.opacity(pick(0.48, 0.66, 0.82)),
+                pillTint: Color.white.opacity(pick(0.52, 0.68, 0.82)),
                 topRim: Color.white.opacity(pick(0.95, 0.84, 0.72)),
-                bottomRim: theme.primary.opacity(pick(0.26, 0.20, 0.14)),
-                innerSheen: Color.white.opacity(pick(0.52, 0.38, 0.24)),
+                midRim: Color.white.opacity(pick(0.32, 0.24, 0.18)),
+                bottomRim: theme.primary.opacity(pick(0.22, 0.16, 0.11)),
+                innerSheen: Color.white.opacity(pick(0.48, 0.34, 0.20)),
                 ambientPrimary: theme.primary.opacity(0.20),
                 ambientSecondary: theme.gold.opacity(0.14),
-                dropShadow: Color.black.opacity(0.09),
-                usesMaterial: !perf
+                dropShadow: Color.black.opacity(0.08),
+                usesMaterial: allowBlur
             )
         }
     }
+
+    var specularRimGradient: LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: topRim, location: 0.0),
+                .init(color: midRim, location: 0.42),
+                .init(color: midRim.opacity(0.5), location: 0.74),
+                .init(color: bottomRim, location: 1.0)
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    #if compiler(>=6.2)
+    @available(iOS 26.0, *)
+    static func nativeGlass(
+        theme: SirajResolvedTheme,
+        tint: Color? = nil,
+        interactive: Bool = false
+    ) -> Glass {
+        let base: Glass
+        switch theme.glassFinish {
+        case .clear:
+            if let tint {
+                base = .clear.tint(tint)
+            } else {
+                let clearTint: Color = theme.isBlack
+                    ? Color(argbHex: 0xFF0E121B).opacity(0.28)
+                    : (theme.isDark ? Color.black.opacity(0.16) : Color.white.opacity(0.14))
+                base = .clear.tint(clearTint)
+            }
+        case .satin:
+            if let tint {
+                base = .regular.tint(tint)
+            } else if theme.isBlack {
+                base = .regular.tint(Color(argbHex: 0xFF101520).opacity(0.20))
+            } else {
+                base = .regular
+            }
+        case .frosted:
+            if let tint {
+                base = .regular.tint(tint)
+            } else {
+                let frostedTint: Color = theme.isBlack
+                    ? Color(argbHex: 0xFF141824).opacity(0.54)
+                    : (theme.isDark ? theme.surface.opacity(0.46) : Color.white.opacity(0.56))
+                base = .regular.tint(frostedTint)
+            }
+        }
+        return interactive ? base.interactive() : base
+    }
+    #endif
 }
 
+// Batches sibling Liquid Glass controls into a single Metal backdrop pass and enables fluid morphing on iOS 26+.
+struct SirajGlassContainer<Content: View>: View {
+    @Environment(\.sirajTheme) private var theme
+    let spacing: CGFloat
+    let alwaysActive: Bool
+    let content: Content
+
+    init(spacing: CGFloat = 16, alwaysActive: Bool = false, @ViewBuilder content: () -> Content) {
+        self.spacing = spacing
+        self.alwaysActive = alwaysActive
+        self.content = content()
+    }
+
+    var body: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *), (alwaysActive || theme.isGlass), !theme.reduceGlassEffects {
+            GlassEffectContainer(spacing: spacing) {
+                content
+            }
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+// Navigation and floating control chrome: true native Liquid Glass on iOS 26+, lightweight optical fallback on iOS 17-18 or Performance Mode.
+struct SirajFloatingGlassModifier<S: InsettableShape>: ViewModifier {
+    @Environment(\.sirajTheme) private var theme
+    let shape: S
+    let tint: Color?
+    let interactive: Bool
+    let alwaysGlass: Bool
+    let fallbackFill: Color?
+    let fallbackBorder: Color?
+
+    func body(content: Content) -> some View {
+        let glassActive = alwaysGlass || theme.isGlass
+        if glassActive {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *), !theme.reduceGlassEffects {
+                content
+                    .glassEffect(
+                        SirajGlassSpec.nativeGlass(theme: theme, tint: tint, interactive: interactive),
+                        in: shape
+                    )
+            } else {
+                opticalGlassFallback(content: content)
+            }
+            #else
+            opticalGlassFallback(content: content)
+            #endif
+        } else {
+            let baseFill = fallbackFill ?? (theme.isBlack ? Color(argbHex: 0xFF101014) : theme.surfaceContainerHigh)
+            let resolvedFill = theme.isLiveBackground ? baseFill.opacity(theme.isDark ? 0.92 : 0.95) : baseFill
+            content
+                .background(shape.fill(resolvedFill))
+                .overlay {
+                    if let fallbackBorder {
+                        shape.strokeBorder(fallbackBorder, lineWidth: 0.75)
+                    } else {
+                        shape.strokeBorder(
+                            LinearGradient(
+                                colors: [theme.gold.opacity(theme.isDark ? 0.34 : 0.40), theme.outlineVariant.opacity(0.52)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 0.75
+                        )
+                    }
+                }
+                .shadow(color: Color.black.opacity(theme.isDark ? 0.38 : 0.12), radius: 12, x: 0, y: 5)
+        }
+    }
+
+    @ViewBuilder
+    private func opticalGlassFallback(content: Content) -> some View {
+        let spec = SirajGlassSpec.resolve(theme: theme)
+        let fillTint = tint ?? (spec.usesMaterial ? spec.elevatedTint : spec.cardOpticalTint)
+        content
+            .background {
+                ZStack {
+                    if spec.usesMaterial {
+                        shape.fill(theme.glassFinish == .frosted ? .regularMaterial : .ultraThinMaterial)
+                    }
+                    shape.fill(fillTint)
+                    shape.fill(
+                        LinearGradient(
+                            stops: [
+                                .init(color: spec.innerSheen, location: 0.0),
+                                .init(color: .clear, location: 0.46)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                }
+            }
+            .overlay {
+                shape.strokeBorder(spec.specularRimGradient, lineWidth: 0.85)
+            }
+            .shadow(
+                color: spec.dropShadow,
+                radius: spec.usesMaterial ? 14 : 8,
+                x: 0,
+                y: spec.usesMaterial ? 6 : 3
+            )
+    }
+}
+
+struct SirajGlassEffectIDModifier<ID: Hashable & Sendable>: ViewModifier {
+    @Environment(\.sirajTheme) private var theme
+    let id: ID
+    let namespace: Namespace.ID?
+    let alwaysActive: Bool
+
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *), let namespace, (alwaysActive || theme.isGlass), !theme.reduceGlassEffects {
+            content.glassEffectID(id, in: namespace)
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+// Content cards follow Apple's layer separation: dense scrolling rows avoid live backdrop blur passes so A13-A15 GPUs stay locked at 60/120fps.
 struct SirajCardSurfaceModifier: ViewModifier {
     @Environment(\.sirajTheme) private var theme
     let cornerRadius: CGFloat
@@ -79,42 +272,56 @@ struct SirajCardSurfaceModifier: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         if theme.isGlass {
             let spec = SirajGlassSpec.resolve(theme: theme)
+            let useLiveBlur = isElevated && spec.usesMaterial
             content
                 .background {
                     ZStack {
-                        if spec.usesMaterial {
+                        if useLiveBlur {
                             shape.fill(theme.glassFinish == .frosted ? .regularMaterial : .ultraThinMaterial)
+                            shape.fill(spec.elevatedTint)
+                        } else {
+                            shape.fill(isElevated ? spec.elevatedTint : spec.cardOpticalTint)
                         }
-                        shape.fill(isElevated ? spec.elevatedTint : spec.cardTint)
                         shape.fill(
                             LinearGradient(
-                                colors: [spec.innerSheen, .clear],
+                                stops: [
+                                    .init(color: spec.innerSheen, location: 0.0),
+                                    .init(color: .clear, location: 0.48)
+                                ],
                                 startPoint: .topLeading,
-                                endPoint: .center
+                                endPoint: .bottomTrailing
                             )
                         )
                     }
                 }
                 .overlay {
-                    shape.strokeBorder(
-                        LinearGradient(
-                            colors: [spec.topRim, spec.bottomRim],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 0.85
-                    )
+                    shape.strokeBorder(spec.specularRimGradient, lineWidth: isElevated ? 0.85 : 0.72)
                 }
-                .shadow(color: spec.dropShadow, radius: isElevated ? 16 : 10, x: 0, y: isElevated ? 8 : 4)
+                .shadow(
+                    color: spec.dropShadow.opacity(isElevated ? 1.0 : 0.55),
+                    radius: isElevated ? 14 : 6,
+                    x: 0,
+                    y: isElevated ? 6 : 2
+                )
         } else if theme.isLiveBackground {
-            let fillAlpha: Double = theme.isBlack ? 0.72 : (theme.isDark ? 0.76 : 0.82)
+            let useLiveBlur = isElevated && !theme.reduceGlassEffects
+            let fillAlpha: Double = {
+                if useLiveBlur {
+                    return theme.isBlack ? 0.70 : (theme.isDark ? 0.74 : 0.80)
+                }
+                return theme.isBlack ? 0.86 : (theme.isDark ? 0.88 : 0.92)
+            }()
             content
                 .background {
-                    shape.fill(.ultraThinMaterial)
-                        .overlay(shape.fill(theme.surface.opacity(fillAlpha)))
+                    if useLiveBlur {
+                        shape.fill(.ultraThinMaterial)
+                            .overlay(shape.fill(theme.surface.opacity(fillAlpha)))
+                    } else {
+                        shape.fill(theme.surface.opacity(fillAlpha))
+                    }
                 }
                 .overlay {
-                    shape.strokeBorder(theme.outlineVariant.opacity(0.45), lineWidth: 0.66)
+                    shape.strokeBorder(theme.outlineVariant.opacity(0.42), lineWidth: 0.66)
                 }
         } else {
             content
@@ -180,6 +387,34 @@ extension View {
         modifier(SirajCardSurfaceModifier(cornerRadius: cornerRadius, isElevated: isElevated))
     }
 
+    func sirajFloatingGlass<S: InsettableShape>(
+        in shape: S,
+        tint: Color? = nil,
+        interactive: Bool = true,
+        alwaysGlass: Bool = false,
+        fallbackFill: Color? = nil,
+        fallbackBorder: Color? = nil
+    ) -> some View {
+        modifier(
+            SirajFloatingGlassModifier(
+                shape: shape,
+                tint: tint,
+                interactive: interactive,
+                alwaysGlass: alwaysGlass,
+                fallbackFill: fallbackFill,
+                fallbackBorder: fallbackBorder
+            )
+        )
+    }
+
+    func sirajGlassEffectID<ID: Hashable & Sendable>(
+        _ id: ID,
+        in namespace: Namespace.ID?,
+        alwaysActive: Bool = false
+    ) -> some View {
+        modifier(SirajGlassEffectIDModifier(id: id, namespace: namespace, alwaysActive: alwaysActive))
+    }
+
     func sirajScreenBackdrop(activePrayer: PrayerType? = nil) -> some View {
         modifier(SirajScreenBackdropModifier(activePrayer: activePrayer))
     }
@@ -238,5 +473,6 @@ struct SirajRootBackdrop: View {
                 }
             }
         }
+        .drawingGroup()
     }
 }

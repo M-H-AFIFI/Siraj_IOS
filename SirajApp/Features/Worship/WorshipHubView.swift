@@ -696,8 +696,15 @@ struct WorshipHubView: View {
                                         .matchedGeometryEffect(id: "azkarFilterPill", in: filterPillNamespace)
                                 } else {
                                     Capsule()
-                                        .fill(theme.isGlass ? Color.clear : theme.surface)
-                                        .overlay(Capsule().strokeBorder(theme.outlineVariant.opacity(0.55), lineWidth: 1))
+                                        .fill(theme.isGlass ? SirajGlassSpec.resolve(theme: theme).cardOpticalTint : theme.surface)
+                                        .overlay(
+                                            Capsule().strokeBorder(
+                                                theme.isGlass
+                                                    ? AnyShapeStyle(SirajGlassSpec.resolve(theme: theme).specularRimGradient)
+                                                    : AnyShapeStyle(theme.outlineVariant.opacity(0.55)),
+                                                lineWidth: theme.isGlass ? 0.8 : 1
+                                            )
+                                        )
                                 }
                             }
                     }
@@ -708,9 +715,9 @@ struct WorshipHubView: View {
             .padding(.vertical, 10)
         }
         .background(
-            theme.isLiveBackground || theme.isGlass
+            (theme.isLiveBackground || theme.isGlass) && !theme.reduceGlassEffects
                 ? AnyShapeStyle(.ultraThinMaterial)
-                : AnyShapeStyle(theme.background.opacity(0.96))
+                : AnyShapeStyle(theme.background.opacity(theme.isGlass ? 0.86 : 0.96))
         )
     }
 
