@@ -10,6 +10,7 @@ final class AppState {
     let localizer: SirajLocalizer
     let quranStore: QuranStore
     let audioStore: QuranAudioStore
+    let videoJobStore: QuranVideoJobStore
     let khatmaStore: KhatmaStore
     let worshipStore: WorshipStore
     let radioStore: QuranRadioStore
@@ -43,10 +44,13 @@ final class AppState {
         let resolvedStore = store ?? UserDataStore(appGroupId: appGroup)
         let resolvedLoc = localizer ?? SirajLocalizer(bundle: .main, subdirectory: "Data")
 
+        let loadedSettings = resolvedStore.loadSettings()
+
         self.store = resolvedStore
         self.localizer = resolvedLoc
-        self.quranStore = QuranStore(userStore: resolvedStore)
-        self.audioStore = QuranAudioStore(userStore: resolvedStore)
+        self.quranStore = QuranStore(userStore: resolvedStore, localizer: resolvedLoc)
+        self.audioStore = QuranAudioStore(userStore: resolvedStore, localizer: resolvedLoc)
+        self.videoJobStore = QuranVideoJobStore(localizer: resolvedLoc, language: loadedSettings.language)
         self.khatmaStore = KhatmaStore(userStore: resolvedStore)
         self.worshipStore = WorshipStore(userStore: resolvedStore)
         self.radioStore = QuranRadioStore(userStore: resolvedStore)
@@ -87,7 +91,6 @@ final class AppState {
             radio.skip(delta: -1)
         }
 
-        let loadedSettings = resolvedStore.loadSettings()
         self.settings = loadedSettings
         self.onboardingComplete = resolvedStore.loadOnboardingComplete()
 
@@ -143,6 +146,11 @@ final class AppState {
         mutate(&copy)
         guard copy != old else { return }
         settings = copy
+        if old.language != copy.language {
+            quranStore.notificationLanguage = copy.language
+            audioStore.notificationLanguage = copy.language
+            videoJobStore.notificationLanguage = copy.language
+        }
         if !isUITesting {
             store.saveSettings(copy)
         }

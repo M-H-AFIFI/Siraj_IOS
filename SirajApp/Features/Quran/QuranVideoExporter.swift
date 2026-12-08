@@ -2,6 +2,7 @@ import AVFoundation
 import CoreGraphics
 import CoreImage
 import Foundation
+import Observation
 import SirajCore
 import UIKit
 
@@ -1095,7 +1096,7 @@ final class QuranVideoRenderer {
 }
 
 enum QuranVideoExportPipeline {
-    static func exportVideo(
+    nonisolated static func exportVideo(
         parts: [VersePart],
         reciterId: String,
         underTexts: [Int: String],
@@ -1284,6 +1285,157 @@ enum QuranVideoExportPipeline {
         }
         onProgress(.rendering(progress: 1.0))
         return finalURL
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class QuranVideoJobStore {
+    var status: QuranVideoStatus = .idle
+    var exportedPlayer: AVPlayer?
+    var notificationLanguage: String = "en"
+
+    private let localizer: SirajLocalizer
+    private var exportTask: Task<Void, Never>?
+
+    init(localizer: SirajLocalizer = SirajLocalizer(bundle: .main, subdirectory: "Data"), language: String = "en") {
+        self.localizer = localizer
+        self.notificationLanguage = language
+    }
+
+    private func loc(_ key: String) -> String {
+        localizer.string(key, lang: notificationLanguage)
+    }
+
+    private func loc(_ key: String, _ args: Any...) -> String {
+        localizer.formatArray(key, lang: notificationLanguage, args: args)
+    }
+
+    func startExport(
+        parts: [VersePart],
+        reciterId: String,
+        underTexts: [Int: String],
+        labels: VideoLabels,
+        design: VideoDesign,
+        background: QuranVideoBackground,
+        shape: VideoShape,
+        quality: VideoQuality,
+        appName: String,
+        appIcon: SirajAppIconDefinition
+    ) {
+        guard !parts.isEmpty else { return }
+        exportTask?.cancel()
+        exportedPlayer?.pause()
+        exportedPlayer = nil
+
+        let workId = "quran_video"
+        let noticeTitle = loc("quran_video_notice_title")
+        SirajBackgroundWorkNotifier.shared.ensurePermissionIfNeeded()
+        SirajBackgroundWorkNotifier.shared.registerCancel(workId: workId) { [weak self] in
+            self?.cancel()
+        }
+
+        status = .fetching(done: 0, total: parts.count)
+        SirajBackgroundWorkNotifier.shared.postProgress(
+            workId: workId,
+            title: noticeTitle,
+            body: loc("quran_video_fetching", "0", String(parts.count)),
+            percent: 0,
+            stageKey: "video_fetch",
+            route: "quran_video",
+            force: true
+        )
+
+        exportTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let outURL = try await QuranVideoExportPipeline.exportVideo(
+                    parts: parts,
+                    reciterId: reciterId,
+                    underTexts: underTexts,
+                    labels: labels,
+                    design: design,
+                    background: background,
+                    shape: shape,
+                    quality: quality,
+                    appName: appName,
+                    appIcon: appIcon
+                ) { [weak self] update in
+                    Task { @MainActor [weak self] in
+                        guard let self, !Task.isCancelled else { return }
+                        self.status = update
+                        switch update {
+                        case .fetching(let done, let total):
+                            let pct = total > 0 ? Int((Double(done) / Double(total) * 25.0).rounded()) : 0
+                            SirajBackgroundWorkNotifier.shared.postProgress(
+                                workId: workId,
+                                title: noticeTitle,
+                                body: self.loc("quran_video_fetching", String(done), String(total)),
+                                percent: pct,
+                                stageKey: "video_fetch",
+                                route: "quran_video"
+                            )
+                        case .rendering(let p):
+                            let pct = Int((min(1.0, max(0, p)) * 100.0).rounded())
+                            let overall = 25 + Int((min(1.0, max(0, p)) * 75.0).rounded())
+                            SirajBackgroundWorkNotifier.shared.postProgress(
+                                workId: workId,
+                                title: noticeTitle,
+                                body: self.loc("quran_video_rendering", "\(pct)%"),
+                                percent: overall,
+                                stageKey: "video_render",
+                                route: "quran_video"
+                            )
+                        default:
+                            break
+                        }
+                    }
+                }
+                guard !Task.isCancelled else {
+                    self.status = .idle
+                    SirajBackgroundWorkNotifier.shared.clear(workId: workId)
+                    return
+                }
+                self.exportedPlayer = AVPlayer(url: outURL)
+                self.status = .ready(url: outURL, shape: shape)
+                SirajBackgroundWorkNotifier.shared.postCompleted(
+                    workId: workId,
+                    title: self.loc("quran_video_ready"),
+                    body: self.loc("quran_video_notice_ready", self.loc("app_name")),
+                    route: "quran_video"
+                )
+            } catch is CancellationError {
+                self.status = .idle
+                SirajBackgroundWorkNotifier.shared.clear(workId: workId)
+            } catch {
+                let nsErr = error as NSError
+                let isNetwork = nsErr.domain == NSURLErrorDomain || nsErr.domain == "SirajDownload"
+                let detail = self.loc(isNetwork ? "quran_video_failed_offline" : "quran_video_failed_render")
+                self.status = .failed(detail)
+                SirajBackgroundWorkNotifier.shared.postFailed(
+                    workId: workId,
+                    title: self.loc("quran_video_notice_failed"),
+                    body: detail,
+                    route: "quran_video"
+                )
+            }
+        }
+    }
+
+    func cancel() {
+        exportTask?.cancel()
+        exportTask = nil
+        SirajBackgroundDownloader.shared.cancelGroup("video-ayah")
+        status = .idle
+        SirajBackgroundWorkNotifier.shared.clear(workId: "quran_video")
+    }
+
+    func reset() {
+        exportedPlayer?.pause()
+        exportedPlayer = nil
+        if !status.isWorking {
+            status = .idle
         }
     }
 }

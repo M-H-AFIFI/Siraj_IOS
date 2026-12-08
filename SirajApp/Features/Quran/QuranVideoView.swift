@@ -26,15 +26,20 @@ struct QuranVideoView: View {
     @State private var surahAyahsBySurah: [Int: [Ayah]] = [:]
     @State private var openingAyah: Ayah?
     @State private var underTexts: [Int: String] = [:]
-    @State private var status: QuranVideoStatus = .idle
-    @State private var exportTask: Task<Void, Never>?
     @State private var previewPlayer: AVPlayer?
-    @State private var exportedPlayer: AVPlayer?
     @State private var isPreviewingVoice = false
     @State private var showSurahPicker = false
     @State private var showReciterPicker = false
     @State private var pickedPhotoItem: PhotosPickerItem?
     @State private var toastText: String?
+
+    private var videoJobStore: QuranVideoJobStore {
+        appState.videoJobStore
+    }
+
+    private var status: QuranVideoStatus {
+        videoJobStore.status
+    }
 
     private var ayahReciters: [Reciter] {
         Reciter.readerReciters.filter { ReciterAudioURLs.hasAyahAudio($0.id) }
@@ -194,7 +199,7 @@ struct QuranVideoView: View {
         let previewHeight: CGFloat = activeShape == .story ? 320 : (activeShape == .square ? 260 : 200)
 
         return ZStack {
-            if case .ready = status, let exportedPlayer {
+            if case .ready = status, let exportedPlayer = videoJobStore.exportedPlayer {
                 VideoPlayer(player: exportedPlayer)
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             } else {
@@ -251,9 +256,7 @@ struct QuranVideoView: View {
             ProgressView(value: fraction, total: 1.0)
                 .tint(theme.primary)
             Button(theme.t("quran_video_cancel")) {
-                exportTask?.cancel()
-                exportTask = nil
-                status = .idle
+                videoJobStore.cancel()
             }
             .font(theme.scaledFont(size: 14, weight: .semibold))
             .foregroundStyle(theme.onSurfaceVariant)
@@ -296,9 +299,7 @@ struct QuranVideoView: View {
             }
 
             Button(theme.t("quran_video_make_another")) {
-                exportedPlayer?.pause()
-                exportedPlayer = nil
-                status = .idle
+                videoJobStore.reset()
             }
             .font(theme.scaledFont(size: 13.5, weight: .semibold))
             .foregroundStyle(theme.onSurfaceVariant)
@@ -792,48 +793,18 @@ struct QuranVideoView: View {
         stopVoicePreview()
         let parts = previewParts
         guard !parts.isEmpty else { return }
-        let labels = buildLabels()
-        let curDesign = design
-        let curBg = background
-        let curShape = shape
-        let curQuality = quality
-        let curReciter = reciterId
-        let curUnder = underTexts
-        let curAppName = theme.t("app_name")
-        let curAppIcon = activeAppIcon
-
-        status = .fetching(done: 0, total: parts.count)
-        exportTask?.cancel()
-        exportTask = Task {
-            do {
-                let outURL = try await QuranVideoExportPipeline.exportVideo(
-                    parts: parts,
-                    reciterId: curReciter,
-                    underTexts: curUnder,
-                    labels: labels,
-                    design: curDesign,
-                    background: curBg,
-                    shape: curShape,
-                    quality: curQuality,
-                    appName: curAppName,
-                    appIcon: curAppIcon
-                ) { update in
-                    Task { @MainActor in
-                        self.status = update
-                    }
-                }
-                await MainActor.run {
-                    self.exportedPlayer = AVPlayer(url: outURL)
-                    self.status = .ready(url: outURL, shape: curShape)
-                }
-            } catch is CancellationError {
-                await MainActor.run { self.status = .idle }
-            } catch {
-                await MainActor.run {
-                    self.status = .failed(self.theme.t("quran_video_failed_offline"))
-                }
-            }
-        }
+        videoJobStore.startExport(
+            parts: parts,
+            reciterId: reciterId,
+            underTexts: underTexts,
+            labels: buildLabels(),
+            design: design,
+            background: background,
+            shape: shape,
+            quality: quality,
+            appName: theme.t("app_name"),
+            appIcon: activeAppIcon
+        )
     }
 
     private func saveVideoToPhotos(_ url: URL) {
@@ -920,7 +891,8 @@ private struct QuranVideoLivePreviewCanvas: View {
 
     var body: some View {
         let shouldPause = paused || !theme.motionEnabled || scenePhase != .active
-        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: shouldPause)) { ctx in
+        let interval = ProcessInfo.processInfo.isLowPowerModeEnabled ? (1.0 / 20.0) : (1.0 / 30.0)
+        TimelineView(.animation(minimumInterval: interval, paused: shouldPause)) { ctx in
             let elapsed = max(0, ctx.date.timeIntervalSince(startDate))
             let durSec = max(1.0, Double(script.durationUs) / 1_000_000.0)
             let timeUs = Int64(elapsed.truncatingRemainder(dividingBy: durSec) * 1_000_000.0)
