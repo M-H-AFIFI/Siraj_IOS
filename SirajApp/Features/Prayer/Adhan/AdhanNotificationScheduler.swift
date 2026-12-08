@@ -11,9 +11,11 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
 
     static let categoryId = "SIRAJ_ADHAN"
     static let preFajrCategoryId = "SIRAJ_PRE_FAJR_WAKE"
+    static let backgroundWorkCategoryId = "SIRAJ_BG_WORK"
     static let openActionId = "SIRAJ_OPEN_ADHAN"
     static let dismissActionId = "SIRAJ_DISMISS_ADHAN"
     static let markAwakeActionId = "SIRAJ_MARK_FAJR_AWAKE"
+    static let cancelWorkActionId = "SIRAJ_CANCEL_BG_WORK"
 
     // Read the compiled Info.plist identifier first so sideload bundle-ID rewriting stays in sync.
     static var refreshTaskIdentifier: String {
@@ -42,9 +44,19 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
     @ObservationIgnored var onMarkFajrAwake: ((Int64) -> Void)?
     @ObservationIgnored var shouldOpenAdhanScreen: ((PrayerType) -> Bool)?
     @ObservationIgnored var backgroundRefreshHandler: (@MainActor () async -> Void)?
+    @ObservationIgnored
+    var onOpenBackgroundWorkRoute: ((String) -> Void)? {
+        didSet {
+            if let pending = pendingWorkRoute, let handler = onOpenBackgroundWorkRoute {
+                pendingWorkRoute = nil
+                handler(pending)
+            }
+        }
+    }
 
     @ObservationIgnored private var hasRegisteredBGTask = false
     @ObservationIgnored private var pendingOpenedPrayer: PrayerType?
+    @ObservationIgnored private var pendingWorkRoute: String?
     @ObservationIgnored private var isRescheduling = false
     @ObservationIgnored private var pendingRescheduleArgs: (SettingsSnapshot, Place, Date, SirajLocalizer, AdhanAudioEngine)?
     @ObservationIgnored private var lastDeliveredPrayer: PrayerType?
@@ -52,6 +64,10 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
 
     func registerAtLaunch() {
         UNUserNotificationCenter.current().delegate = self
+        let appGroup = Bundle.main.object(forInfoDictionaryKey: "SirajAppGroupID") as? String
+        let lang = UserDataStore(appGroupId: appGroup).loadSettings().language
+        let localizer = SirajLocalizer(bundle: .main, subdirectory: "Data")
+        configure(localizer: localizer, language: lang)
         guard !hasRegisteredBGTask else { return }
         hasRegisteredBGTask = true
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTaskIdentifier, using: nil) { task in
@@ -109,7 +125,19 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
             options: []
         )
 
-        center.setNotificationCategories([adhanCategory, preFajrCategory])
+        let cancelWorkAction = UNNotificationAction(
+            identifier: Self.cancelWorkActionId,
+            title: localizer.string("settings_cancel", lang: language),
+            options: [.destructive]
+        )
+        let bgWorkCategory = UNNotificationCategory(
+            identifier: Self.backgroundWorkCategoryId,
+            actions: [cancelWorkAction],
+            intentIdentifiers: [],
+            options: []
+        )
+
+        center.setNotificationCategories([adhanCategory, preFajrCategory, bgWorkCategory])
     }
 
     func requestAuthorization() async -> Bool {
@@ -456,6 +484,14 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         let info = notification.request.content.userInfo
+        if (info["kind"] as? String) == "background_work" {
+            let state = info["state"] as? String ?? ""
+            if state == "progress" {
+                // Keep progress silently updated in Notification Center without dropping banners while active in the app.
+                return [.list]
+            }
+            return [.banner, .sound, .list]
+        }
         let isPrePrayer = (info["kind"] as? String) == "pre_prayer"
         let rawPrayer = info["prayer"] as? String
         let isTest = info["isTest"] as? Bool ?? false
@@ -498,6 +534,27 @@ final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelega
             return
         }
         let info = response.notification.request.content.userInfo
+        if response.actionIdentifier == Self.cancelWorkActionId {
+            if let workId = info["workId"] as? String, !workId.isEmpty {
+                await MainActor.run {
+                    SirajBackgroundWorkNotifier.shared.handleCancelAction(workId: workId)
+                }
+            }
+            return
+        }
+        if (info["kind"] as? String) == "background_work" {
+            if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+               let route = info["route"] as? String, !route.isEmpty {
+                await MainActor.run {
+                    if let handler = self.onOpenBackgroundWorkRoute {
+                        handler(route)
+                    } else {
+                        self.pendingWorkRoute = route
+                    }
+                }
+            }
+            return
+        }
         if response.actionIdentifier == Self.markAwakeActionId {
             let fajrMs = (info["prayerTimeMs"] as? Int64)
                 ?? (info["prayerTimeMs"] as? NSNumber)?.int64Value

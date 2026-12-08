@@ -35,6 +35,12 @@ final class QuranAudioStore {
     private let rareDir: URL
     private let ambientDir: URL
     private let userStore: UserDataStore
+    private let localizer: SirajLocalizer
+    var notificationLanguage: String = "en"
+    private var audioNoticeTotal: Int = 0
+    private var audioNoticeDone: Int = 0
+    private var audioNoticeFailed: Int = 0
+    private var audioNoticeLabel: String = ""
 
     // MARK: - Reader Ayah/Surah Playback
     var readerActive = false
@@ -120,8 +126,10 @@ final class QuranAudioStore {
     private var pitchTask: Task<Void, Never>?
     private let teacherCacheDir: URL
 
-    init(userStore: UserDataStore) {
+    init(userStore: UserDataStore, localizer: SirajLocalizer = SirajLocalizer(bundle: .main, subdirectory: "Data")) {
         self.userStore = userStore
+        self.localizer = localizer
+        self.notificationLanguage = userStore.loadSettings().language
         let fm = FileManager.default
         let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory
         let root = appSupport.appendingPathComponent("SirajAudio", isDirectory: true)
@@ -1362,6 +1370,40 @@ final class QuranAudioStore {
         rare.id
     }
 
+    private func loc(_ key: String) -> String {
+        localizer.string(key, lang: notificationLanguage)
+    }
+
+    private func loc(_ key: String, _ args: Any...) -> String {
+        localizer.formatArray(key, lang: notificationLanguage, args: args)
+    }
+
+    private func beginAudioDownloadNotification(addedCount: Int, title: String) {
+        guard addedCount > 0 else { return }
+        SirajBackgroundWorkNotifier.shared.ensurePermissionIfNeeded()
+        SirajBackgroundWorkNotifier.shared.registerCancel(workId: "quran_audio") { [weak self] in
+            self?.stopDownloads()
+        }
+        if audioNoticeTotal == 0 {
+            audioNoticeDone = 0
+            audioNoticeFailed = 0
+            audioNoticeLabel = title
+        }
+        audioNoticeTotal += addedCount
+        let body = audioNoticeTotal > 1
+            ? loc("listen_downloading_progress", String(audioNoticeDone), String(audioNoticeTotal))
+            : loc("media_downloading_percent", "0%")
+        SirajBackgroundWorkNotifier.shared.postProgress(
+            workId: "quran_audio",
+            title: audioNoticeLabel.isEmpty ? loc("nav_quran") : audioNoticeLabel,
+            body: body,
+            percent: 0,
+            stageKey: "audio_start_\(audioNoticeTotal)",
+            route: "listen",
+            force: true
+        )
+    }
+
     func downloadSurah(reciterId: String, surah: Int) {
         let key = downloadKey(reciterId: reciterId, surah: surah)
         guard activeDownloads[key] == nil, !isSurahDownloaded(reciterId: reciterId, surah: surah) else { return }
@@ -1369,6 +1411,8 @@ final class QuranAudioStore {
         activeDownloads[key] = 0.02
         let urls = ReciterAudioURLs.listeningSurahURLs(reciterId: reciterId, surah: surah)
         let dest = localSurahURL(reciterId: reciterId, surah: surah)
+        let reciterName = Reciter.byId(reciterId).shortDisplayName(language: notificationLanguage)
+        beginAudioDownloadNotification(addedCount: 1, title: reciterName)
         SirajBackgroundDownloader.shared.enqueue(
             id: key,
             groupId: "audio/single",
@@ -1381,7 +1425,7 @@ final class QuranAudioStore {
     func downloadAllSurahs(reciterId: String) {
         stopDownloads()
         let groupId = "audio/batch/\(reciterId)"
-        var queuedAny = false
+        var queuedCount = 0
         for s in 1...114 {
             if isSurahDownloaded(reciterId: reciterId, surah: s) { continue }
             let key = downloadKey(reciterId: reciterId, surah: s)
@@ -1396,9 +1440,13 @@ final class QuranAudioStore {
                 destination: dest,
                 minBytes: 4096
             )
-            queuedAny = true
+            queuedCount += 1
         }
-        batchDownloadingSourceId = queuedAny ? reciterId : nil
+        batchDownloadingSourceId = queuedCount > 0 ? reciterId : nil
+        if queuedCount > 0 {
+            let reciterName = Reciter.byId(reciterId).shortDisplayName(language: notificationLanguage)
+            beginAudioDownloadNotification(addedCount: queuedCount, title: reciterName)
+        }
     }
 
     func downloadRareTrack(_ track: RareTrack) {
@@ -1407,6 +1455,8 @@ final class QuranAudioStore {
         failedDownloads.remove(key)
         activeDownloads[key] = 0.02
         let dest = localRareURL(fileName: track.fileName)
+        let title = ListeningCatalog.rare(id: track.collectionId)?.localizedName(language: notificationLanguage) ?? loc("nav_quran")
+        beginAudioDownloadNotification(addedCount: 1, title: title)
         SirajBackgroundDownloader.shared.enqueue(
             id: key,
             groupId: "audio/single",
@@ -1419,7 +1469,7 @@ final class QuranAudioStore {
     func downloadAllRare(_ collection: RareCollection) {
         stopDownloads()
         let groupId = "audio/batch/\(collection.id)"
-        var queuedAny = false
+        var queuedCount = 0
         for track in collection.tracks {
             if isRareDownloaded(collectionId: collection.id, fileName: track.fileName) { continue }
             let key = downloadKey(rare: track)
@@ -1433,15 +1483,21 @@ final class QuranAudioStore {
                 destination: dest,
                 minBytes: 4096
             )
-            queuedAny = true
+            queuedCount += 1
         }
-        batchDownloadingSourceId = queuedAny ? collection.id : nil
+        batchDownloadingSourceId = queuedCount > 0 ? collection.id : nil
+        if queuedCount > 0 {
+            beginAudioDownloadNotification(addedCount: queuedCount, title: collection.localizedName(language: notificationLanguage))
+        }
     }
 
     func stopDownload(key: String) {
         SirajBackgroundDownloader.shared.cancel(id: key)
         activeDownloads.removeValue(forKey: key)
         refreshBatchDownloadSource()
+        if activeDownloads.isEmpty {
+            resetAudioDownloadNotice()
+        }
     }
 
     func stopDownloads() {
@@ -1454,6 +1510,15 @@ final class QuranAudioStore {
         }
         batchDownloadingSourceId = nil
         activeDownloads.removeAll()
+        resetAudioDownloadNotice()
+    }
+
+    private func resetAudioDownloadNotice() {
+        audioNoticeTotal = 0
+        audioNoticeDone = 0
+        audioNoticeFailed = 0
+        audioNoticeLabel = ""
+        SirajBackgroundWorkNotifier.shared.clear(workId: "quran_audio")
     }
 
     func reconcileBackgroundDownloads() {
@@ -1502,6 +1567,17 @@ final class QuranAudioStore {
                 return
             }
             activeDownloads[id] = frac
+            if audioNoticeTotal == 1 {
+                let pct = Int((frac * 100).rounded())
+                SirajBackgroundWorkNotifier.shared.postProgress(
+                    workId: "quran_audio",
+                    title: audioNoticeLabel.isEmpty ? loc("nav_quran") : audioNoticeLabel,
+                    body: loc("media_downloading_percent", "\(pct)%"),
+                    percent: pct,
+                    stageKey: "audio_single",
+                    route: "listen"
+                )
+            }
 
         case .completed(let id, _, let destination):
             if id.hasPrefix("ambient/") {
@@ -1535,6 +1611,8 @@ final class QuranAudioStore {
                 }
             }
             refreshBatchDownloadSource()
+            audioNoticeDone += 1
+            updateAudioNoticeAfterFileEnded(wasCancelled: false)
 
         case .failed(let id, let groupId, _, let wasCancelled):
             if id.hasPrefix("ambient/") {
@@ -1548,8 +1626,53 @@ final class QuranAudioStore {
             activeDownloads.removeValue(forKey: id)
             if !wasCancelled {
                 failedDownloads.insert(id)
+                audioNoticeFailed += 1
             }
             refreshBatchDownloadSource()
+            updateAudioNoticeAfterFileEnded(wasCancelled: wasCancelled)
+        }
+    }
+
+    private func updateAudioNoticeAfterFileEnded(wasCancelled: Bool) {
+        guard audioNoticeTotal > 0 else { return }
+        let title = audioNoticeLabel.isEmpty ? loc("nav_quran") : audioNoticeLabel
+        if activeDownloads.isEmpty {
+            let done = audioNoticeDone
+            let failed = audioNoticeFailed
+            audioNoticeTotal = 0
+            audioNoticeDone = 0
+            audioNoticeFailed = 0
+            audioNoticeLabel = ""
+            if wasCancelled && done == 0 {
+                SirajBackgroundWorkNotifier.shared.clear(workId: "quran_audio")
+            } else if done > 0 {
+                SirajBackgroundWorkNotifier.shared.postCompleted(
+                    workId: "quran_audio",
+                    title: title,
+                    body: loc("ply_downloaded_sub"),
+                    route: "listen"
+                )
+            } else if failed > 0 {
+                SirajBackgroundWorkNotifier.shared.postFailed(
+                    workId: "quran_audio",
+                    title: title,
+                    body: loc("setup_failed_body"),
+                    route: "listen"
+                )
+            } else {
+                SirajBackgroundWorkNotifier.shared.clear(workId: "quran_audio")
+            }
+        } else if audioNoticeTotal > 1 {
+            let completedOrFailed = audioNoticeDone + audioNoticeFailed
+            let pct = Int((min(1.0, Double(completedOrFailed) / Double(max(1, audioNoticeTotal))) * 100).rounded())
+            SirajBackgroundWorkNotifier.shared.postProgress(
+                workId: "quran_audio",
+                title: title,
+                body: loc("listen_downloading_progress", String(audioNoticeDone), String(audioNoticeTotal)),
+                percent: pct,
+                stageKey: "audio_batch",
+                route: "listen"
+            )
         }
     }
 

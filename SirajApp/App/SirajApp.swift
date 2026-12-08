@@ -166,6 +166,26 @@ struct SirajApp: App {
         scheduler.onMarkFajrAwake = { fajrMs in
             appState.updateSettings { $0.fajrAwakeForMillis = fajrMs }
         }
+        scheduler.onOpenBackgroundWorkRoute = { route in
+            switch route {
+            case "quran":
+                appState.selectedTab = .quran
+            case "quran_video":
+                appState.selectedTab = .quran
+                appState.requestedQuranRoute = "video"
+            case "listen":
+                appState.selectedTab = .quran
+                appState.requestedQuranRoute = "listen"
+            case "quran_settings":
+                appState.selectedTab = .settings
+                appState.requestedRoute = "quran_settings"
+            case "reminders":
+                appState.selectedTab = .settings
+                appState.requestedRoute = "reminders"
+            default:
+                appState.selectedTab = .quran
+            }
+        }
         scheduler.shouldOpenAdhanScreen = { prayer in
             let isAzan = appState.settings.azanReminderType.lowercased() == "azan"
             if prayer == .fajr && appState.settings.fajrWakeUpEnabled && isAzan {

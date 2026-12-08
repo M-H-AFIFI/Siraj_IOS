@@ -85,7 +85,7 @@ struct QuranSetupView: View {
                             title: stage == .database ? theme.t("setup_title") : theme.t("mushaf_name_madinah_v1"),
                             detail: "\(theme.digits(String(Int((progress * 100).rounded()))))%",
                             progress: progress,
-                            showCancel: false
+                            showCancel: true
                         )
 
                     case .failed:

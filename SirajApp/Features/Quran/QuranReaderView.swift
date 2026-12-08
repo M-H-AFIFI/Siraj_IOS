@@ -147,6 +147,7 @@ struct QuranReaderView: View {
                             sample: quranStore.opening1441Sample(inColour: edition.isTajweed),
                             inkColor: colors.ink,
                             onDownload: { quranStore.installTajweedFonts() },
+                            onCancel: { quranStore.cancelTajweedInstall() },
                             onChooseAnother: { showSettingsSheet = true }
                         )
                         .padding(.top, 64)

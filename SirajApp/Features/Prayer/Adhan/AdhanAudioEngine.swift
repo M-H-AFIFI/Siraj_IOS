@@ -182,6 +182,25 @@ final class AdhanAudioEngine: NSObject, AVAudioPlayerDelegate {
         downloadError = nil
         defer { downloadingVoiceIds.remove(voice.id) }
 
+        let appGroup = Bundle.main.object(forInfoDictionaryKey: "SirajAppGroupID") as? String
+        let lang = UserDataStore(appGroupId: appGroup).loadSettings().language
+        let localizer = SirajLocalizer(bundle: .main, subdirectory: "Data")
+        let title = voice.localizedTitle(language: lang)
+        let workId = "adhan.\(voice.id)"
+        SirajBackgroundWorkNotifier.shared.ensurePermissionIfNeeded()
+        SirajBackgroundWorkNotifier.shared.registerCancel(workId: workId) {
+            SirajBackgroundDownloader.shared.cancel(id: "adhan/\(voice.id)")
+        }
+        SirajBackgroundWorkNotifier.shared.postProgress(
+            workId: workId,
+            title: title,
+            body: localizer.formatArray("adhan_voice_downloading", lang: lang, args: ["0"]),
+            percent: 0,
+            stageKey: "dl_adhan",
+            route: "reminders",
+            force: true
+        )
+
         let urls = [voice.cdnUrl, voice.fallbackUrl].filter { !$0.isEmpty }
         let dest = audioStorageDir.appendingPathComponent(voice.fileName)
         do {
@@ -191,16 +210,42 @@ final class AdhanAudioEngine: NSObject, AVAudioPlayerDelegate {
                 urls: urls,
                 destination: dest,
                 minBytes: 4096
-            )
+            ) { received, expected in
+                let pct = expected > 0 ? Int((min(1.0, Double(received) / Double(expected)) * 100).rounded()) : 0
+                Task { @MainActor in
+                    SirajBackgroundWorkNotifier.shared.postProgress(
+                        workId: workId,
+                        title: title,
+                        body: localizer.formatArray("adhan_voice_downloading", lang: lang, args: ["\(pct)"]),
+                        percent: pct,
+                        stageKey: "dl_adhan",
+                        route: "reminders"
+                    )
+                }
+            }
             let cafDest = librarySoundsDir.appendingPathComponent(voice.cafFileName)
             try await SirajBackgroundTask.run(name: "ExportAdhanNotificationClip") {
                 try await Task.detached(priority: .utility) {
                     try Self.exportNotificationClip(from: dest, to: cafDest)
                 }.value
             }
+            SirajBackgroundWorkNotifier.shared.postCompleted(
+                workId: workId,
+                title: title,
+                body: localizer.string("ply_downloaded_sub", lang: lang),
+                route: "reminders"
+            )
+        } catch is CancellationError {
+            SirajBackgroundWorkNotifier.shared.clear(workId: workId)
         } catch {
             failedVoiceIds.insert(voice.id)
             downloadError = "adhan_voice_failed"
+            SirajBackgroundWorkNotifier.shared.postFailed(
+                workId: workId,
+                title: title,
+                body: localizer.string("setup_failed_body", lang: lang),
+                route: "reminders"
+            )
         }
     }
 

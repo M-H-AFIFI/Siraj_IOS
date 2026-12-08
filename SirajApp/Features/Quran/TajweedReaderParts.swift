@@ -54,6 +54,7 @@ struct MushafFontsDownloadView: View {
     let sample: PageFontAyahModel?
     let inkColor: Color
     let onDownload: () -> Void
+    var onCancel: (() -> Void)? = nil
     let onChooseAnother: () -> Void
 
     var body: some View {
@@ -113,6 +114,15 @@ struct MushafFontsDownloadView: View {
                             .font(theme.scaledFont(size: 13.5))
                             .foregroundStyle(quiet)
                             .multilineTextAlignment(.center)
+                        if let onCancel {
+                            Button(action: onCancel) {
+                                Text(theme.t("settings_cancel"))
+                                    .font(theme.scaledFont(size: 13.5, weight: .semibold))
+                                    .foregroundStyle(quiet)
+                                    .padding(.top, 2)
+                            }
+                            .buttonStyle(.plain)
+                        }
 
                     case .installing, .ready:
                         ProgressView()
@@ -121,6 +131,15 @@ struct MushafFontsDownloadView: View {
                             .font(theme.scaledFont(size: 13.5))
                             .foregroundStyle(quiet)
                             .multilineTextAlignment(.center)
+                        if case .installing = state, let onCancel {
+                            Button(action: onCancel) {
+                                Text(theme.t("settings_cancel"))
+                                    .font(theme.scaledFont(size: 13.5, weight: .semibold))
+                                    .foregroundStyle(quiet)
+                                    .padding(.top, 2)
+                            }
+                            .buttonStyle(.plain)
+                        }
 
                     case .idle, .failed:
                         if case .failed = state {

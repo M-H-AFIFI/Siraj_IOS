@@ -400,6 +400,8 @@ final class QuranStore {
     var bookmarks: [QuranBookmark] = []
     var notes: [QuranNote] = []
     var downloadedTafsirs: Set<String> = [TafsirBook.builtInId]
+    var activeTafsirDownloads: [String: Double] = [:]
+    var failedTafsirDownloads: Set<String> = []
 
     let qcfTable: QcfGlyphTable?
     let qcfV4Table: QcfGlyphTable?
@@ -415,10 +417,15 @@ final class QuranStore {
     private var installTask: Task<Void, Never>?
     private var v1BackgroundTask: Task<Void, Never>?
     private var tajweedInstallTask: Task<Void, Never>?
+    private var tafsirTasks: [String: Task<Void, Never>] = [:]
     private let userStore: UserDataStore
+    private let localizer: SirajLocalizer
+    var notificationLanguage: String = "en"
 
-    init(userStore: UserDataStore) {
+    init(userStore: UserDataStore, localizer: SirajLocalizer = SirajLocalizer(bundle: .main, subdirectory: "Data")) {
         self.userStore = userStore
+        self.localizer = localizer
+        self.notificationLanguage = userStore.loadSettings().language
         let fm = FileManager.default
         let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory
         let root = appSupport.appendingPathComponent("SirajAssets", isDirectory: true)
@@ -497,12 +504,25 @@ final class QuranStore {
         }
     }
 
+    private func loc(_ key: String) -> String {
+        localizer.string(key, lang: notificationLanguage)
+    }
+
+    private func loc(_ key: String, _ args: Any...) -> String {
+        localizer.formatArray(key, lang: notificationLanguage, args: args)
+    }
+
     func ensureV1FontsInBackground() {
         guard !fontCache.hasPageFontsInstalled, v1BackgroundTask == nil else { return }
+        let workId = "quran_v1_fonts"
+        SirajBackgroundWorkNotifier.shared.registerCancel(workId: workId) { [weak self] in
+            self?.cancelV1FontsInstall()
+        }
         v1BackgroundTask = Task { [weak self] in
             guard let self else { return }
             defer { self.v1BackgroundTask = nil }
             let fm = FileManager.default
+            let title = self.loc("mushaf_name_madinah_v1")
             do {
                 let stagedZip = SirajBackgroundDownloader.shared.stagingDirectory.appendingPathComponent("quran-page-fonts.zip")
                 let downloadedZip: URL
@@ -517,9 +537,33 @@ final class QuranStore {
                         urls: [url],
                         destination: stagedZip,
                         minBytes: 1_000_000
-                    )
+                    ) { [weak self] received, expected in
+                        let total = expected > 0 ? expected : Int64(57_100_000)
+                        let pct = Int((min(1.0, Double(received) / Double(total)) * 100).rounded())
+                        Task { @MainActor [weak self] in
+                            guard let self else { return }
+                            SirajBackgroundWorkNotifier.shared.postProgress(
+                                workId: workId,
+                                title: title,
+                                body: self.loc("media_downloading_percent", "\(pct)%"),
+                                percent: pct,
+                                stageKey: "dl_v1",
+                                route: "quran"
+                            )
+                        }
+                    }
                 }
                 defer { try? fm.removeItem(at: downloadedZip) }
+                try Task.checkCancellation()
+                SirajBackgroundWorkNotifier.shared.postProgress(
+                    workId: workId,
+                    title: title,
+                    body: self.loc("mushaf_fonts_installing"),
+                    percent: nil,
+                    stageKey: "unpack_v1",
+                    route: "quran",
+                    force: true
+                )
                 let staged = self.assetsRoot.appendingPathComponent("fonts.bg.staged", isDirectory: true)
                 try? fm.removeItem(at: staged)
                 try await SirajBackgroundTask.run(name: "UnpackV1Fonts") {
@@ -527,8 +571,10 @@ final class QuranStore {
                         try QuranArchiveUnpacker.unzipDirectory(source: downloadedZip, destination: staged, flattenBasename: true)
                     }.value
                 }
+                try Task.checkCancellation()
                 guard fm.fileExists(atPath: staged.appendingPathComponent("QCF_P001.ttf").path) else {
                     try? fm.removeItem(at: staged)
+                    SirajBackgroundWorkNotifier.shared.clear(workId: workId)
                     return
                 }
                 if fm.fileExists(atPath: self.fontsDir.path) {
@@ -538,14 +584,31 @@ final class QuranStore {
                 self.ayahQuoteCache.removeAll()
                 MushafLayoutCache.shared.clear()
                 self.v1FontsGeneration += 1
+                SirajBackgroundWorkNotifier.shared.postCompleted(
+                    workId: workId,
+                    title: title,
+                    body: self.loc("ply_downloaded_sub"),
+                    route: "quran"
+                )
             } catch {
-                // Silent background retry next launch if offline.
+                SirajBackgroundWorkNotifier.shared.clear(workId: workId)
             }
         }
     }
 
+    func cancelV1FontsInstall() {
+        v1BackgroundTask?.cancel()
+        v1BackgroundTask = nil
+        SirajBackgroundDownloader.shared.cancel(id: "quran-pack/quran-page-fonts.zip")
+        SirajBackgroundWorkNotifier.shared.clear(workId: "quran_v1_fonts")
+    }
+
     func startInstall(includePageFonts: Bool = true) {
         guard !assetState.isBusy else { return }
+        SirajBackgroundWorkNotifier.shared.ensurePermissionIfNeeded()
+        SirajBackgroundWorkNotifier.shared.registerCancel(workId: "quran_pack") { [weak self] in
+            self?.cancelInstall()
+        }
         installTask?.cancel()
         installTask = Task { [weak self] in
             guard let self else { return }
@@ -557,6 +620,7 @@ final class QuranStore {
         installTask?.cancel()
         installTask = nil
         SirajBackgroundDownloader.shared.cancelGroup("quran-pack")
+        SirajBackgroundWorkNotifier.shared.clear(workId: "quran_pack")
         checkExistingAssets()
     }
 
@@ -567,6 +631,10 @@ final class QuranStore {
             tajweedFontsGeneration += 1
             return
         }
+        SirajBackgroundWorkNotifier.shared.ensurePermissionIfNeeded()
+        SirajBackgroundWorkNotifier.shared.registerCancel(workId: "tajweed_fonts") { [weak self] in
+            self?.cancelTajweedInstall()
+        }
         tajweedInstallTask?.cancel()
         tajweedInstallTask = Task { [weak self] in
             guard let self else { return }
@@ -574,10 +642,29 @@ final class QuranStore {
         }
     }
 
+    func cancelTajweedInstall() {
+        tajweedInstallTask?.cancel()
+        tajweedInstallTask = nil
+        SirajBackgroundDownloader.shared.cancel(id: "quran-pack/quran-page-fonts-v4.zip")
+        SirajBackgroundWorkNotifier.shared.clear(workId: "tajweed_fonts")
+        tajweedFontsState = fontCache.hasTajweedFontsInstalled ? .ready : .idle
+    }
+
     private func runTajweedInstallPipeline() async {
         let fm = FileManager.default
         let approxBytes: Int64 = 68_640_000
+        let workId = "tajweed_fonts"
+        let title = loc("mushaf_fonts_title")
         tajweedFontsState = .downloading(progress: 0)
+        SirajBackgroundWorkNotifier.shared.postProgress(
+            workId: workId,
+            title: title,
+            body: loc("mushaf_fonts_downloading", "0%"),
+            percent: 0,
+            stageKey: "dl_v4",
+            route: "quran",
+            force: true
+        )
 
         do {
             try? fm.createDirectory(at: assetsRoot, withIntermediateDirectories: true)
@@ -599,6 +686,15 @@ final class QuranStore {
                     let frac = total > 0 ? min(1.0, Double(received) / Double(total)) : 0
                     Task { @MainActor in
                         guard let self else { return }
+                        let pct = Int((frac * 100).rounded())
+                        SirajBackgroundWorkNotifier.shared.postProgress(
+                            workId: workId,
+                            title: title,
+                            body: self.loc("mushaf_fonts_downloading", "\(pct)%"),
+                            percent: pct,
+                            stageKey: "dl_v4",
+                            route: "quran"
+                        )
                         if case .downloading(let prev) = self.tajweedFontsState, abs(frac - prev) < 0.01, frac < 0.99 {
                             return
                         }
@@ -610,6 +706,15 @@ final class QuranStore {
 
             try Task.checkCancellation()
             tajweedFontsState = .installing
+            SirajBackgroundWorkNotifier.shared.postProgress(
+                workId: workId,
+                title: title,
+                body: loc("mushaf_fonts_installing"),
+                percent: nil,
+                stageKey: "unpack_v4",
+                route: "quran",
+                force: true
+            )
             let staged = assetsRoot.appendingPathComponent("fonts_v4.staged", isDirectory: true)
             try? fm.removeItem(at: staged)
             try await SirajBackgroundTask.run(name: "UnpackTajweedFonts") {
@@ -633,9 +738,22 @@ final class QuranStore {
             MushafLayoutCache.shared.clear()
             tajweedFontsState = .ready
             tajweedFontsGeneration += 1
+            SirajBackgroundWorkNotifier.shared.postCompleted(
+                workId: workId,
+                title: title,
+                body: loc("ply_downloaded_sub"),
+                route: "quran"
+            )
         } catch is CancellationError {
+            SirajBackgroundWorkNotifier.shared.clear(workId: workId)
             tajweedFontsState = fontCache.hasTajweedFontsInstalled ? .ready : .idle
         } catch {
+            SirajBackgroundWorkNotifier.shared.postFailed(
+                workId: workId,
+                title: title,
+                body: loc("mushaf_fonts_failed"),
+                route: "quran"
+            )
             tajweedFontsState = .failed
         }
     }
@@ -739,8 +857,20 @@ final class QuranStore {
 
     private func runInstallPipeline(includePageFonts: Bool) async {
         let fm = FileManager.default
+        let workId = "quran_pack"
+        let title = loc("setup_title")
         try? fm.createDirectory(at: assetsRoot, withIntermediateDirectories: true)
         try? fm.createDirectory(at: fontsDir, withIntermediateDirectories: true)
+
+        SirajBackgroundWorkNotifier.shared.postProgress(
+            workId: workId,
+            title: title,
+            body: loc("setup_background_progress", "0%"),
+            percent: 0,
+            stageKey: "init",
+            route: "quran",
+            force: true
+        )
 
         do {
             // 1. Download & unpack quran_data.db.gz if missing or outdated
@@ -759,12 +889,30 @@ final class QuranStore {
 
                 try Task.checkCancellation()
                 assetState = .unpacking(stage: .database, progress: 0)
+                SirajBackgroundWorkNotifier.shared.postProgress(
+                    workId: workId,
+                    title: title,
+                    body: loc("mushaf_fonts_installing"),
+                    percent: 0,
+                    stageKey: "unpack_db",
+                    route: "quran",
+                    force: true
+                )
                 let stagedDB = assetsRoot.appendingPathComponent("quran_data.db.staged")
                 try await SirajBackgroundTask.run(name: "UnpackQuranDatabase") {
                     try await Task.detached(priority: .userInitiated) {
                         try QuranArchiveUnpacker.gunzipFile(source: downloadedGz, destination: stagedDB) { fraction in
+                            let pct = Int((min(1.0, max(0, fraction)) * 100).rounded())
                             Task { @MainActor in
                                 self.assetState = .unpacking(stage: .database, progress: fraction)
+                                SirajBackgroundWorkNotifier.shared.postProgress(
+                                    workId: workId,
+                                    title: title,
+                                    body: "\(self.loc("mushaf_fonts_installing")) \(pct)%",
+                                    percent: pct,
+                                    stageKey: "unpack_db",
+                                    route: "quran"
+                                )
                             }
                         }
                     }.value
@@ -790,13 +938,31 @@ final class QuranStore {
 
                 try Task.checkCancellation()
                 assetState = .unpacking(stage: .fonts, progress: 0)
+                SirajBackgroundWorkNotifier.shared.postProgress(
+                    workId: workId,
+                    title: loc("mushaf_name_madinah_v1"),
+                    body: loc("mushaf_fonts_installing"),
+                    percent: 0,
+                    stageKey: "unpack_fonts",
+                    route: "quran",
+                    force: true
+                )
                 let stagedFonts = assetsRoot.appendingPathComponent("fonts.staged", isDirectory: true)
                 try? fm.removeItem(at: stagedFonts)
                 try await SirajBackgroundTask.run(name: "UnpackQuranFonts") {
                     try await Task.detached(priority: .userInitiated) {
                         try QuranArchiveUnpacker.unzipDirectory(source: downloadedZip, destination: stagedFonts, flattenBasename: true) { fraction in
+                            let pct = Int((min(1.0, max(0, fraction)) * 100).rounded())
                             Task { @MainActor in
                                 self.assetState = .unpacking(stage: .fonts, progress: fraction)
+                                SirajBackgroundWorkNotifier.shared.postProgress(
+                                    workId: workId,
+                                    title: self.loc("mushaf_name_madinah_v1"),
+                                    body: "\(self.loc("mushaf_fonts_installing")) \(pct)%",
+                                    percent: pct,
+                                    stageKey: "unpack_fonts",
+                                    route: "quran"
+                                )
                             }
                         }
                     }.value
@@ -823,9 +989,22 @@ final class QuranStore {
             self.bookmarkedPagesCache.removeAll()
             MushafLayoutCache.shared.clear()
             self.assetState = .ready
+            SirajBackgroundWorkNotifier.shared.postCompleted(
+                workId: workId,
+                title: loc("nav_quran"),
+                body: loc("ply_downloaded_sub"),
+                route: "quran"
+            )
         } catch is CancellationError {
+            SirajBackgroundWorkNotifier.shared.clear(workId: workId)
             checkExistingAssets()
         } catch {
+            SirajBackgroundWorkNotifier.shared.postFailed(
+                workId: workId,
+                title: title,
+                body: loc("setup_background_failed"),
+                route: "quran"
+            )
             self.assetState = .failed(error.localizedDescription)
         }
     }
@@ -839,6 +1018,8 @@ final class QuranStore {
             return staged
         }
         let url = SirajAssetURLs.release(name).absoluteString
+        let stageTitle = stage == .database ? loc("setup_title") : loc("mushaf_name_madinah_v1")
+        let stageKey = stage == .database ? "dl_db" : "dl_fonts"
         return try await SirajBackgroundDownloader.shared.download(
             id: downloadId,
             groupId: "quran-pack",
@@ -850,6 +1031,15 @@ final class QuranStore {
             let frac = total > 0 ? min(1.0, Double(received) / Double(total)) : 0
             Task { @MainActor in
                 guard let self else { return }
+                let pct = Int((frac * 100).rounded())
+                SirajBackgroundWorkNotifier.shared.postProgress(
+                    workId: "quran_pack",
+                    title: stageTitle,
+                    body: self.loc("setup_background_progress", "\(pct)%"),
+                    percent: pct,
+                    stageKey: stageKey,
+                    route: "quran"
+                )
                 if case .downloading(let prevStage, let prevFrac, _, _) = self.assetState,
                    prevStage == stage, abs(frac - prevFrac) < 0.01, frac < 0.99 {
                     return
@@ -923,6 +1113,20 @@ final class QuranStore {
         database?.getPageForAyah(surah: surah, ayah: ayah, edition: edition) ?? QuranTables.pageForSurah(surah, edition: edition)
     }
 
+    func cachedJuzSummaries(for edition: MushafEdition) -> [JuzSummary] {
+        juzSummariesCache[edition] ?? []
+    }
+
+    func loadJuzSummariesAsync(for edition: MushafEdition) async -> [JuzSummary] {
+        if let cached = juzSummariesCache[edition] { return cached }
+        guard let db = database else { return [] }
+        let built = await Task.detached(priority: .userInitiated) {
+            db.getJuzSummaries(edition: edition)
+        }.value
+        if !built.isEmpty { juzSummariesCache[edition] = built }
+        return built
+    }
+
     func juzSummaries(for edition: MushafEdition) -> [JuzSummary] {
         if let cached = juzSummariesCache[edition] { return cached }
         guard let database else { return [] }
@@ -952,6 +1156,74 @@ final class QuranStore {
         return await Task.detached(priority: .userInitiated) {
             db.getTafsir(globalAyahNumber: globalAyah, edition: edition)
         }.value
+    }
+
+    func startTafsirDownload(book: TafsirBook, onFinished: (@MainActor () -> Void)? = nil) {
+        let edition = book.id
+        guard activeTafsirDownloads[edition] == nil else { return }
+        let workId = "tafsir.\(edition)"
+        SirajBackgroundWorkNotifier.shared.ensurePermissionIfNeeded()
+        SirajBackgroundWorkNotifier.shared.registerCancel(workId: workId) { [weak self] in
+            self?.cancelTafsirDownload(edition: edition)
+        }
+        failedTafsirDownloads.remove(edition)
+        activeTafsirDownloads[edition] = 0.02
+        SirajBackgroundWorkNotifier.shared.postProgress(
+            workId: workId,
+            title: book.title,
+            body: loc("tfs_state_downloading"),
+            percent: 2,
+            stageKey: "dl_tafsir",
+            route: "quran_settings",
+            force: true
+        )
+        tafsirTasks[edition]?.cancel()
+        tafsirTasks[edition] = Task { [weak self] in
+            guard let self else { return }
+            defer { self.tafsirTasks.removeValue(forKey: edition) }
+            do {
+                try await self.downloadTafsir(edition: edition) { p in
+                    self.activeTafsirDownloads[edition] = p
+                    let pct = Int((min(1.0, max(0, p)) * 100).rounded())
+                    SirajBackgroundWorkNotifier.shared.postProgress(
+                        workId: workId,
+                        title: book.title,
+                        body: self.loc("media_downloading_percent", "\(pct)%"),
+                        percent: pct,
+                        stageKey: "dl_tafsir",
+                        route: "quran_settings"
+                    )
+                }
+                self.activeTafsirDownloads.removeValue(forKey: edition)
+                SirajBackgroundWorkNotifier.shared.postCompleted(
+                    workId: workId,
+                    title: book.title,
+                    body: self.loc("ply_downloaded_sub"),
+                    route: "quran_settings"
+                )
+                onFinished?()
+            } catch is CancellationError {
+                self.activeTafsirDownloads.removeValue(forKey: edition)
+                SirajBackgroundWorkNotifier.shared.clear(workId: workId)
+            } catch {
+                self.activeTafsirDownloads.removeValue(forKey: edition)
+                self.failedTafsirDownloads.insert(edition)
+                SirajBackgroundWorkNotifier.shared.postFailed(
+                    workId: workId,
+                    title: book.title,
+                    body: self.loc("setup_failed_body"),
+                    route: "quran_settings"
+                )
+            }
+        }
+    }
+
+    func cancelTafsirDownload(edition: String) {
+        tafsirTasks[edition]?.cancel()
+        tafsirTasks.removeValue(forKey: edition)
+        activeTafsirDownloads.removeValue(forKey: edition)
+        SirajBackgroundDownloader.shared.cancel(id: "tafsir/\(edition)")
+        SirajBackgroundWorkNotifier.shared.clear(workId: "tafsir.\(edition)")
     }
 
     func downloadTafsir(edition: String, onProgress: @escaping @MainActor (Double) -> Void) async throws {

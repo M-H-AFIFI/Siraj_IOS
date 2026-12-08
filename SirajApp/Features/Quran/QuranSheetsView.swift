@@ -508,9 +508,6 @@ struct TafsirLibraryView: View {
 
     @State private var query = ""
     @State private var filter: TafsirFilterKind = .all
-    @State private var activeDownloadId: String?
-    @State private var downloadProgress: Double = 0
-    @State private var failedIds: Set<String> = []
     @State private var bookToRemove: TafsirBook?
 
     private var onDevice: Set<String> {
@@ -616,12 +613,22 @@ struct TafsirLibraryView: View {
                 Spacer()
             }
 
-            if let activeId = activeDownloadId, let book = TafsirBook.byId(activeId) {
+            if let activeEntry = quranStore.activeTafsirDownloads.first,
+               let book = TafsirBook.byId(activeEntry.key) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("\(book.shortTitle) • \(theme.t("tfs_percent", theme.digits(String(Int((downloadProgress * 100).rounded())))))")
-                        .font(theme.scaledFont(size: 12))
-                        .foregroundStyle(theme.onSurfaceVariant)
-                    ProgressView(value: downloadProgress, total: 1.0)
+                    HStack {
+                        Text("\(book.shortTitle) • \(theme.t("tfs_percent", theme.digits(String(Int((activeEntry.value * 100).rounded())))))")
+                            .font(theme.scaledFont(size: 12))
+                            .foregroundStyle(theme.onSurfaceVariant)
+                        Spacer()
+                        Button(theme.t("tfs_cancel")) {
+                            quranStore.cancelTafsirDownload(edition: activeEntry.key)
+                        }
+                        .font(theme.scaledFont(size: 12, weight: .bold))
+                        .foregroundStyle(theme.primary)
+                        .buttonStyle(.plain)
+                    }
+                    ProgressView(value: activeEntry.value, total: 1.0)
                         .tint(theme.primary)
                 }
             }
@@ -678,14 +685,16 @@ struct TafsirLibraryView: View {
     private func bookRow(_ book: TafsirBook) -> some View {
         let isSelected = appState.settings.selectedTafsirEdition == book.id
         let isDownloaded = onDevice.contains(book.id)
-        let isDownloading = activeDownloadId == book.id
-        let hasFailed = failedIds.contains(book.id)
+        let isDownloading = quranStore.activeTafsirDownloads[book.id] != nil
+        let hasFailed = quranStore.failedTafsirDownloads.contains(book.id)
 
         return HStack(spacing: 12) {
             Button {
                 if isDownloaded {
                     onSelectBook(book.id)
-                } else if activeDownloadId == nil {
+                } else if isDownloading {
+                    quranStore.cancelTafsirDownload(edition: book.id)
+                } else {
                     startBookDownload(book)
                 }
             } label: {
@@ -711,8 +720,13 @@ struct TafsirLibraryView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                     if isDownloading {
-                        ProgressView()
-                            .tint(theme.primary)
+                        HStack(spacing: 6) {
+                            ProgressView()
+                                .tint(theme.primary)
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 18))
+                                .foregroundStyle(theme.onSurfaceVariant)
+                        }
                     } else if isSelected {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 20))
@@ -753,20 +767,8 @@ struct TafsirLibraryView: View {
     }
 
     private func startBookDownload(_ book: TafsirBook) {
-        activeDownloadId = book.id
-        downloadProgress = 0
-        failedIds.remove(book.id)
-        Task {
-            do {
-                try await quranStore.downloadTafsir(edition: book.id) { p in
-                    downloadProgress = p
-                }
-                activeDownloadId = nil
-                onSelectBook(book.id)
-            } catch {
-                activeDownloadId = nil
-                failedIds.insert(book.id)
-            }
+        quranStore.startTafsirDownload(book: book) {
+            onSelectBook(book.id)
         }
     }
 }
