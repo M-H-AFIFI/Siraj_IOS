@@ -122,6 +122,7 @@ struct QuranVideoView: View {
                 .padding(.bottom, 128)
             }
             .scrollIndicators(.hidden)
+            .sirajScrollEdgeEffects()
 
             if let toastText {
                 Text(toastText)

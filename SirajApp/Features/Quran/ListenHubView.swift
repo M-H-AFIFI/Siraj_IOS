@@ -83,6 +83,8 @@ struct ListenHubView: View {
                             .foregroundStyle(theme.primary)
                         TextField(theme.t("listen_search_hint"), text: $searchQuery)
                             .font(theme.scaledFont(size: 14.5))
+                            .submitLabel(.search)
+                            .autocorrectionDisabled()
                         if !searchQuery.isEmpty {
                             Button { searchQuery = "" } label: {
                                 Image(systemName: "xmark.circle.fill")
@@ -180,6 +182,8 @@ struct ListenHubView: View {
             .padding(.bottom, 128)
         }
         .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .sirajScrollEdgeEffects()
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("listen_title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -664,6 +668,8 @@ struct ListenReciterView: View {
                         .foregroundStyle(theme.primary)
                     TextField(theme.t("listen_search_surah_hint"), text: $query)
                         .font(theme.scaledFont(size: 14))
+                        .submitLabel(.search)
+                        .autocorrectionDisabled()
                     if !query.isEmpty {
                         Button { query = "" } label: {
                             Image(systemName: "xmark.circle.fill")
@@ -686,6 +692,8 @@ struct ListenReciterView: View {
             .padding(.bottom, 128)
         }
         .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .sirajScrollEdgeEffects()
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
@@ -904,6 +912,7 @@ struct ListenRareView: View {
             .padding(.bottom, 128)
         }
         .scrollIndicators(.hidden)
+        .sirajScrollEdgeEffects()
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)

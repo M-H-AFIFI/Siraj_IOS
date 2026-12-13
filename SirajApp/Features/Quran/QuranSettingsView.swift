@@ -249,6 +249,7 @@ struct QuranSettingsView: View {
             .padding(.bottom, 108)
         }
         .scrollIndicators(.hidden)
+        .sirajScrollEdgeEffects()
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("settings_quran_mushaf"))
         .navigationBarTitleDisplayMode(.inline)

@@ -15,26 +15,18 @@ struct PrayerTimesDetailView: View {
     var body: some View {
         let isPinned = appState.pinnedSkyTime != nil
         let paused = isPinned || externallyPaused || !isVisible || scenePhase != .active
-        let schedule: AnimationTimelineSchedule = if !theme.motionEnabled {
-            .animation(minimumInterval: 1.0, paused: paused)
-        } else if ProcessInfo.processInfo.isLowPowerModeEnabled {
-            .animation(minimumInterval: 1.0 / 24.0, paused: paused)
-        } else {
-            .animation(paused: paused)
-        }
         let day = appState.prayerDay
         let moon = MoonPhase.at(appState.currentTime)
 
         ScrollView {
             VStack(spacing: 0) {
-                TimelineView(schedule) { timeline in
+                TimelineView(.animation(minimumInterval: 1.0, paused: paused)) { timeline in
                     let now = appState.pinnedSkyTime ?? timeline.date
                     let state = PrayerState.at(day: day, now: now)
                     let skyMoment = SkyTimeline.at(now, prayers: day.entries)
                     let skyColors = SkyPalette.tint(skyMoment.colors, accent: theme.scheme.primary)
                     let displayed = state?.prayer ?? day.entries.first(where: { $0.time > now }) ?? day.next ?? day[.fajr]
                     let arc = SolarArc.at(now, prayers: day.entries, next: displayed)
-                    let animT = (isPinned || !theme.motionEnabled) ? 4.2 : timeline.date.timeIntervalSinceReferenceDate
 
                     dynamicPrayerArcCard(
                         now: now,
@@ -44,7 +36,7 @@ struct PrayerTimesDetailView: View {
                         twilight: skyMoment.twilight,
                         arc: arc,
                         moon: moon,
-                        t: animT
+                        isCanvasPaused: paused || !theme.motionEnabled
                     )
                 }
                 .id(paused)
@@ -77,6 +69,7 @@ struct PrayerTimesDetailView: View {
             .padding(.bottom, 48)
         }
         .scrollIndicators(.hidden)
+        .sirajScrollEdgeEffects()
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("nav_prayer"))
         .navigationBarTitleDisplayMode(.inline)
@@ -92,7 +85,7 @@ struct PrayerTimesDetailView: View {
         twilight: SkyTwilight,
         arc: SolarArc,
         moon: MoonPhaseInfo,
-        t: Double
+        isCanvasPaused: Bool
     ) -> some View {
         let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
         let textLight = arc.isDaytime
@@ -108,13 +101,12 @@ struct PrayerTimesDetailView: View {
         )
 
         return ZStack {
-            CelestialArcCanvas(
+            AnimatedCelestialSkyLayer(
                 colors: skyColors,
                 twilight: twilight,
                 arc: arc,
                 moon: moon,
-                timeSeconds: t,
-                motionEnabled: theme.motionEnabled,
+                paused: isCanvasPaused,
                 cornerRadius: 32
             )
 

@@ -188,6 +188,7 @@ struct QiblaCompassView: View {
             .padding(.bottom, 124)
         }
         .scrollIndicators(.hidden)
+        .sirajScrollEdgeEffects()
         .scrollCollapseTracker(
             enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact
         ) { collapsed in

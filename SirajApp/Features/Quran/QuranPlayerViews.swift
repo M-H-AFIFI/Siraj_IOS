@@ -683,6 +683,8 @@ struct ReciterPickerSheet: View {
                         .foregroundStyle(theme.primary)
                     TextField(theme.t("reciter_picker_search_hint"), text: $query)
                         .font(theme.scaledFont(size: 14))
+                        .submitLabel(.search)
+                        .autocorrectionDisabled()
                     if !query.isEmpty {
                         Button { query = "" } label: {
                             Image(systemName: "xmark.circle.fill")
@@ -769,6 +771,7 @@ struct ReciterPickerSheet: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 6)
                     }
+                    .scrollDismissesKeyboard(.interactively)
                 }
             }
             .navigationTitle(theme.t("reciter_picker_title"))

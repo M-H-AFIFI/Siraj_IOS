@@ -19,26 +19,17 @@ struct AnimatedSkyCard: View {
     var body: some View {
         let isPinned = appState.pinnedSkyTime != nil
         let paused = isPinned || externallyPaused || !isVisible || scenePhase != .active
-        // Keep ticking once per second under Reduce Motion so the countdown clock never freezes,
-        // and let ProMotion run at native 120Hz when not in Low Power Mode.
-        let schedule: AnimationTimelineSchedule = if !theme.motionEnabled {
-            .animation(minimumInterval: 1.0, paused: paused)
-        } else if ProcessInfo.processInfo.isLowPowerModeEnabled {
-            .animation(minimumInterval: 1.0 / 24.0, paused: paused)
-        } else {
-            .animation(paused: paused)
-        }
         let day = appState.prayerDay
         let moon = MoonPhase.at(appState.currentTime)
 
-        TimelineView(schedule) { timeline in
+        // Tick text, countdown, and solar position once per second; CelestialArcCanvas animates in its own isolated layer.
+        TimelineView(.animation(minimumInterval: 1.0, paused: paused)) { timeline in
             let now = appState.pinnedSkyTime ?? timeline.date
             let state = PrayerState.at(day: day, now: now)
             let skyMoment = SkyTimeline.at(now, prayers: day.entries)
             let skyColors = SkyPalette.tint(skyMoment.colors, accent: theme.scheme.primary)
             let displayed = state?.prayer ?? day.entries.first(where: { $0.time > now }) ?? day.next ?? day[.fajr]
             let arc = SolarArc.at(now, prayers: day.entries, next: displayed)
-            let animT = (isPinned || !theme.motionEnabled) ? 4.2 : timeline.date.timeIntervalSinceReferenceDate
 
             cardBody(
                 now: now,
@@ -48,7 +39,7 @@ struct AnimatedSkyCard: View {
                 twilight: skyMoment.twilight,
                 arc: arc,
                 moon: moon,
-                t: animT
+                isCanvasPaused: paused || !theme.motionEnabled
             )
         }
         .id(paused)
@@ -64,7 +55,7 @@ struct AnimatedSkyCard: View {
         twilight: SkyTwilight,
         arc: SolarArc,
         moon: MoonPhaseInfo,
-        t: Double
+        isCanvasPaused: Bool
     ) -> some View {
         let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
         let isDuringAzan: Bool = { if case .azanCalled = state { return true }; return false }()
@@ -118,20 +109,16 @@ struct AnimatedSkyCard: View {
         let currentHijri = appState.hijriCalendar.toHijri(civilToday)
         let hijriText = HijriFormatter.format(currentHijri, lang: theme.language, numeralSystem: theme.settings.numeralSystem)
         let gregorianText = HijriFormatter.formatGregorian(civilToday, lang: theme.language, numeralSystem: theme.settings.numeralSystem)
-        let badgeAngle = arc.isDaytime
-            ? (theme.motionEnabled ? t * 6.0 : 0.0)
-            : (theme.motionEnabled ? 9.0 * sin(t * (2.0 * .pi / 7.0)) : 0.0)
 
         return ZStack(alignment: .bottom) {
             Button(action: onTapCard) {
                 ZStack(alignment: .top) {
-                    CelestialArcCanvas(
+                    AnimatedCelestialSkyLayer(
                         colors: skyColors,
                         twilight: twilight,
                         arc: arc,
                         moon: moon,
-                        timeSeconds: t,
-                        motionEnabled: theme.motionEnabled,
+                        paused: isCanvasPaused,
                         cornerRadius: 32
                     )
 
@@ -146,7 +133,6 @@ struct AnimatedSkyCard: View {
                             Image(systemName: arc.isDaytime ? "sun.max.fill" : "moon.fill")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(Color(argb: skyColors.orbGlow))
-                                .rotationEffect(.degrees(badgeAngle))
                         }
                         .environment(\.layoutDirection, theme.isRTL ? .rightToLeft : .leftToRight)
                         .padding(.horizontal, 12)
@@ -199,7 +185,7 @@ struct AnimatedSkyCard: View {
                             skyColors: skyColors,
                             countdownTemplate: countdownTemplate,
                             countdownNumber: countdownNumber,
-                            t: t
+                            pulsePhase: Int(now.timeIntervalSinceReferenceDate) % 2 == 0
                         )
                         .padding(.top, 6)
                     }
@@ -269,7 +255,7 @@ struct AnimatedSkyCard: View {
         skyColors: SkyColors,
         countdownTemplate: String?,
         countdownNumber: String,
-        t: Double
+        pulsePhase: Bool
     ) -> some View {
         let pillAccent: Color = {
             if isDuringAzan { return Color(argbHex: 0xFFFF9800) }
@@ -297,7 +283,7 @@ struct AnimatedSkyCard: View {
         }()
 
         let pulsing = isDuringAzan || isWaitingForIqama || isUrgent
-        let pulseAlpha = theme.motionEnabled ? (0.35 + 0.50 * (0.5 + 0.5 * sin(t * 2.6))) : 0.85
+        let pulseAlpha = (theme.motionEnabled && pulsing) ? (pulsePhase ? 0.85 : 0.42) : 0.85
         let borderWidth: CGFloat = (isDuringAzan || isUrgent) ? 1.5 : ((isWaitingForIqama || isInPrayer) ? 1.2 : 1.0)
         let accentAlpha: Double = isInPrayer ? 0.85 : (isSoon ? 0.70 : 0.60)
 

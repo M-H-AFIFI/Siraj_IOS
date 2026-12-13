@@ -357,6 +357,7 @@ struct KhatmaView: View {
             .padding(.bottom, 128)
         }
         .scrollIndicators(.hidden)
+        .sirajScrollEdgeEffects()
     }
 
     private func lengthCard(
@@ -481,7 +482,7 @@ struct KhatmaView: View {
                     }
                     .padding(.horizontal, 4)
 
-                    VStack(spacing: 8) {
+                    LazyVStack(spacing: 8) {
                         ForEach(visibleDays) { day in
                             scheduleRow(day)
                         }
@@ -535,6 +536,7 @@ struct KhatmaView: View {
             .padding(.bottom, 128)
         }
         .scrollIndicators(.hidden)
+        .sirajScrollEdgeEffects()
     }
 
     private func progressHero(_ plan: KhatmaPlan) -> some View {

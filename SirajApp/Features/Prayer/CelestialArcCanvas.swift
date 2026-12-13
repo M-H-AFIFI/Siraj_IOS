@@ -10,6 +10,7 @@ struct CelestialArcCanvas: View {
     let timeSeconds: Double
     let motionEnabled: Bool
     var cornerRadius: CGFloat = 32
+    var reduceBlur: Bool = false
 
     private static let twoPi = Double.pi * 2.0
     private static let referenceCardHeight: CGFloat = 318.0
@@ -482,7 +483,9 @@ struct CelestialArcCanvas: View {
         let rayColor = ArgbColor.lerp(colors.orbGlow, ArgbColor.hex(0xFFFFB070), low)
         let alpha = min(1.0, (0.045 + 0.02 * low) * strength)
         ctx.drawLayer { layer in
-            layer.addFilter(.blur(radius: 4.5))
+            if !reduceBlur {
+                layer.addFilter(.blur(radius: 4.5))
+            }
             layer.translateBy(x: orb.x, y: orb.y)
             layer.rotate(by: .degrees(turnDegrees))
             for k in 0..<12 {
@@ -634,7 +637,9 @@ struct CelestialArcCanvas: View {
 
         ctx.drawLayer { deck in
             deck.opacity = min(1.0, deckAlpha)
-            deck.addFilter(.blur(radius: targetLayer == 0 ? 2.4 : 1.8))
+            if !reduceBlur {
+                deck.addFilter(.blur(radius: targetLayer == 0 ? 2.4 : 1.8))
+            }
 
             for c in Self.cloudSpecs where c.layer == targetLayer {
                 let rawX = (c.x + drift).truncatingRemainder(dividingBy: Self.cloudLoop)
@@ -963,8 +968,10 @@ struct CelestialArcCanvas: View {
 
             // Soft mirrored mosque + palms silhouette in the pool
             pool.drawLayer { refl in
-                refl.addFilter(.blur(radius: 1.8 * u))
-                refl.opacity = 0.58
+                if !reduceBlur {
+                    refl.addFilter(.blur(radius: 1.8 * u))
+                }
+                refl.opacity = reduceBlur ? 0.42 : 0.58
                 let sway = motionEnabled ? CGFloat(0.65 * sin(waveTime * 1.6)) * u : 0
                 refl.translateBy(x: sway, y: top)
                 refl.scaleBy(x: 1.0, y: -0.88)
@@ -1511,5 +1518,38 @@ struct CelestialArcCanvas: View {
                 p.closeSubpath()
             }
         }
+    }
+}
+
+// Isolates sky Canvas redraws from parent text/countdown overlays and caps FPS under thermal or battery load.
+struct AnimatedCelestialSkyLayer: View {
+    @Environment(\.sirajTheme) private var theme
+    let colors: SkyColors
+    let twilight: SkyTwilight
+    let arc: SolarArc
+    let moon: MoonPhaseInfo
+    let paused: Bool
+    var cornerRadius: CGFloat = 32
+
+    var body: some View {
+        let targetFps: Double = {
+            if theme.isThermallyConstrained || theme.isLowPowerMode { return 24.0 }
+            if theme.settings.isGlassPerformanceMode { return 30.0 }
+            return 60.0
+        }()
+        TimelineView(.animation(minimumInterval: 1.0 / targetFps, paused: paused)) { timeline in
+            let t = paused ? 4.2 : timeline.date.timeIntervalSinceReferenceDate
+            CelestialArcCanvas(
+                colors: colors,
+                twilight: twilight,
+                arc: arc,
+                moon: moon,
+                timeSeconds: t,
+                motionEnabled: theme.motionEnabled,
+                cornerRadius: cornerRadius,
+                reduceBlur: theme.reduceGlassEffects
+            )
+        }
+        .id(paused)
     }
 }

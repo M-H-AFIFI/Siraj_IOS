@@ -137,6 +137,7 @@ struct BookmarksView: View {
                 .padding(.bottom, 108)
             }
             .scrollIndicators(.hidden)
+            .sirajScrollEdgeEffects()
         }
     }
 
@@ -227,6 +228,7 @@ struct BookmarksView: View {
                 .padding(.bottom, 108)
             }
             .scrollIndicators(.hidden)
+            .sirajScrollEdgeEffects()
         }
     }
 

@@ -263,6 +263,7 @@ struct SurahListView: View {
             .padding(.bottom, 118)
         }
         .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .sirajScrollEdgeEffects()
         .scrollCollapseTracker(
             enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact
@@ -285,6 +286,7 @@ struct SurahListView: View {
             TextField(theme.t("quran_index_search_hint"), text: $searchQuery)
                 .font(theme.scaledFont(size: 14.5))
                 .foregroundStyle(theme.onSurface)
+                .submitLabel(.search)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
 

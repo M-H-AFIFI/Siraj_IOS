@@ -453,15 +453,8 @@ struct ListenPlayerView: View {
             theme.background.ignoresSafeArea()
 
             if !theme.isBlack, let asset = artworkAsset {
-                Image(asset)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: w, height: h)
-                    .scaleEffect(1.22)
-                    .clipped()
-                    .saturation(theme.isDark ? 1.55 : 1.35)
-                    .blur(radius: 72)
-                    .opacity(theme.isDark ? 0.44 : 0.24)
+                PlayerArtworkAura(asset: asset, isDark: theme.isDark, width: w, height: h)
+                    .equatable()
                     .ignoresSafeArea()
                     .animation(theme.motionEnabled ? .easeInOut(duration: 0.45) : nil, value: artworkAsset)
             }

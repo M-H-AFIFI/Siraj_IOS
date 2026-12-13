@@ -74,10 +74,25 @@ struct LocationSettingsView: View {
                     .sirajCardSurface(cornerRadius: 14)
                 }
 
-                TextField(theme.t("settings_search_city_hint"), text: $query)
-                    .padding(13)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.surfaceVariant))
-                    .foregroundStyle(theme.onSurface)
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(theme.primary)
+                    TextField(theme.t("settings_search_city_hint"), text: $query)
+                        .font(theme.scaledFont(size: 14.5))
+                        .foregroundStyle(theme.onSurface)
+                        .submitLabel(.search)
+                        .autocorrectionDisabled()
+                    if !query.isEmpty {
+                        Button { query = "" } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(theme.outline)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .frame(minHeight: 46)
+                .sirajCardSurface(cornerRadius: 16)
 
                 LazyVStack(spacing: 8) {
                     ForEach(Cities.search(query)) { city in
@@ -110,6 +125,9 @@ struct LocationSettingsView: View {
             .padding(16)
             .padding(.bottom, 100)
         }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .sirajScrollEdgeEffects()
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("settings_location"))
         .navigationBarTitleDisplayMode(.inline)

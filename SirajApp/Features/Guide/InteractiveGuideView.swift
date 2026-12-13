@@ -296,6 +296,7 @@ struct InteractiveGuideView: View {
             .padding(.bottom, 124)
         }
         .scrollIndicators(.hidden)
+        .sirajScrollEdgeEffects()
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("guide_title"))
         .navigationBarTitleDisplayMode(.inline)

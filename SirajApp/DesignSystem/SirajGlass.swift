@@ -526,3 +526,27 @@ struct SirajRootBackdrop: View {
         .drawingGroup()
     }
 }
+
+// Pre-blurred 96x96 artwork texture scaled to fill full-screen players, avoiding full-resolution Gaussian blur passes.
+struct PlayerArtworkAura: View, Equatable {
+    let asset: String
+    let isDark: Bool
+    let width: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        let scale = max(1.0, max(width, height) / 96.0 * 1.24)
+        Image(asset)
+            .resizable()
+            .scaledToFill()
+            .frame(width: 96, height: 96)
+            .clipped()
+            .saturation(isDark ? 1.55 : 1.35)
+            .blur(radius: 14)
+            .drawingGroup()
+            .scaleEffect(scale)
+            .frame(width: width, height: height)
+            .clipped()
+            .opacity(isDark ? 0.44 : 0.24)
+    }
+}

@@ -59,6 +59,8 @@ struct ZakatView: View {
             .padding(.bottom, 124)
         }
         .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .sirajScrollEdgeEffects()
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("zakat_calculator_title"))
         .navigationBarTitleDisplayMode(.inline)

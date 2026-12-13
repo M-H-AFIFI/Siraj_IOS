@@ -142,6 +142,7 @@ struct WorshipHubView: View {
                 .padding(.bottom, 124)
             }
             .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .sirajScrollEdgeEffects()
             .scrollCollapseTracker(
                 enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact
@@ -647,6 +648,8 @@ struct WorshipHubView: View {
             TextField(theme.t("azkar_search_hint"), text: $searchQuery)
                 .font(theme.scaledFont(size: 14.5))
                 .foregroundStyle(theme.onSurface)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
             if !searchQuery.isEmpty {
                 Button { searchQuery = "" } label: {
                     Image(systemName: "xmark.circle.fill")

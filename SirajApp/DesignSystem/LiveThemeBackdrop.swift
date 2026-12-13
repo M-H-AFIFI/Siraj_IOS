@@ -404,11 +404,14 @@ struct LiveSceneArtwork: View {
         let def = LiveThemeCatalog.definition(for: themeId)
         let paused = !animate || !theme.motionEnabled || scenePhase != .active
         let ownsStars = def.id == "NightStars" || def.id == "Aurora" || def.id == "Space"
-        let schedule: AnimationTimelineSchedule = if let fps {
-            .animation(minimumInterval: 1.0 / max(5.0, fps), paused: paused)
-        } else {
-            .animation(paused: paused)
-        }
+        // Cap ambient sky canvas FPS under thermal/battery constraints while keeping UI scrolling at native 60/120Hz.
+        let targetFps: Double = {
+            if let fps { return max(5.0, fps) }
+            if theme.isThermallyConstrained || theme.isLowPowerMode { return 24.0 }
+            if theme.settings.isGlassPerformanceMode { return 30.0 }
+            return 60.0
+        }()
+        let schedule: AnimationTimelineSchedule = .animation(minimumInterval: 1.0 / targetFps, paused: paused)
 
         TimelineView(schedule) { timeline in
             let minutes = isTimeSyncEnabled
@@ -533,15 +536,12 @@ struct LiveThemeBackdrop: View {
         let upperMidAlpha = min(1.0, max(0.0, topAlpha * 0.44 + midAlpha * 0.56))
         let lowerMidAlpha = min(1.0, max(0.0, midAlpha * 0.52 + botAlpha * 0.48))
 
-        let targetFps: Double? = ProcessInfo.processInfo.isLowPowerModeEnabled ? 24.0 : nil
-
         ZStack {
             LiveSceneArtwork(
                 themeId: themeId,
                 intensity: intensity,
                 isTimeSyncEnabled: isTimeSyncEnabled,
-                animate: !isPaused,
-                fps: targetFps
+                animate: !isPaused
             )
             LinearGradient(
                 stops: [

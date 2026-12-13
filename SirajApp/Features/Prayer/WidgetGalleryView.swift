@@ -69,6 +69,7 @@ struct WidgetGalleryView: View {
             .padding(.bottom, 108)
         }
         .scrollIndicators(.hidden)
+        .sirajScrollEdgeEffects()
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("widget_settings_title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -136,16 +137,18 @@ struct WidgetGalleryView: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
-            Circle()
-                .fill(Color(argb: spec.primary).opacity(stageDark ? 0.26 : 0.20))
-                .frame(width: 220, height: 220)
-                .blur(radius: 36)
-                .offset(x: -70, y: -50)
-            Circle()
-                .fill(Color(argb: spec.gold).opacity(stageDark ? 0.20 : 0.16))
-                .frame(width: 180, height: 180)
-                .blur(radius: 32)
-                .offset(x: 80, y: 60)
+            RadialGradient(
+                colors: [Color(argb: spec.primary).opacity(stageDark ? 0.30 : 0.22), .clear],
+                center: UnitPoint(x: 0.24, y: 0.24),
+                startRadius: 8,
+                endRadius: 150
+            )
+            RadialGradient(
+                colors: [Color(argb: spec.gold).opacity(stageDark ? 0.24 : 0.18), .clear],
+                center: UnitPoint(x: 0.78, y: 0.76),
+                startRadius: 8,
+                endRadius: 130
+            )
 
             facePreview(face, spec: spec)
                 .padding(16)

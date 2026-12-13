@@ -54,6 +54,8 @@ struct NamesOfAllahView: View {
                     TextField(theme.t("names_of_allah_search_hint"), text: $searchQuery)
                         .font(theme.scaledFont(size: 14.5))
                         .foregroundStyle(theme.onSurface)
+                        .submitLabel(.search)
+                        .autocorrectionDisabled()
                     if !searchQuery.isEmpty {
                         Button { searchQuery = "" } label: {
                             Image(systemName: "xmark.circle.fill")
@@ -102,6 +104,8 @@ struct NamesOfAllahView: View {
             .padding(.bottom, 48)
         }
         .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .sirajScrollEdgeEffects()
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("names_of_allah_title"))
         .navigationBarTitleDisplayMode(.inline)

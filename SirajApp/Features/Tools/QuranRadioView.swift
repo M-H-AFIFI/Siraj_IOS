@@ -108,6 +108,8 @@ struct QuranRadioView: View {
             .padding(.bottom, 130)
         }
         .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .sirajScrollEdgeEffects()
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("radio_live_title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -164,6 +166,8 @@ struct QuranRadioView: View {
             TextField(theme.t("radio_search_hint"), text: $searchQuery)
                 .font(theme.scaledFont(size: 14.5))
                 .foregroundStyle(theme.onSurface)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
             if !searchQuery.isEmpty {
                 Button { searchQuery = "" } label: {
                     Image(systemName: "xmark.circle.fill")
@@ -262,7 +266,7 @@ struct QuranRadioView: View {
                 .padding(.horizontal, 4)
                 .padding(.top, 4)
 
-            VStack(spacing: 10) {
+            LazyVStack(spacing: 10) {
                 ForEach(stations) { station in
                     stationRow(station)
                 }
@@ -434,15 +438,8 @@ struct QuranRadioPlayerView: View {
                 theme.background.ignoresSafeArea()
 
                 if !theme.isBlack {
-                    Image(station.artworkAsset)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: w, height: h)
-                        .scaleEffect(1.22)
-                        .clipped()
-                        .saturation(theme.isDark ? 1.55 : 1.35)
-                        .blur(radius: 72)
-                        .opacity(theme.isDark ? 0.42 : 0.24)
+                    PlayerArtworkAura(asset: station.artworkAsset, isDark: theme.isDark, width: w, height: h)
+                        .equatable()
                         .ignoresSafeArea()
                         .animation(theme.motionEnabled ? .easeInOut(duration: 0.45) : nil, value: station.id)
 

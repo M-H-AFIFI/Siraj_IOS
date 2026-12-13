@@ -149,6 +149,8 @@ struct PrayerCalculationSettingsView: View {
             .padding(16)
             .padding(.bottom, 100)
         }
+        .scrollIndicators(.hidden)
+        .sirajScrollEdgeEffects()
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("settings_calc_method_title"))
         .navigationBarTitleDisplayMode(.inline)

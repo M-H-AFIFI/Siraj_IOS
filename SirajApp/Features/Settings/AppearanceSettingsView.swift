@@ -319,6 +319,7 @@ struct AppearanceSettingsView: View {
             .padding(.bottom, 36)
         }
         .scrollIndicators(.hidden)
+        .sirajScrollEdgeEffects()
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("settings_appearance_header"))
         .navigationBarTitleDisplayMode(.inline)

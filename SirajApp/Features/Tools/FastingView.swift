@@ -161,6 +161,7 @@ struct FastingView: View {
             .padding(.bottom, 124)
         }
         .scrollIndicators(.hidden)
+        .sirajScrollEdgeEffects()
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("fasting_title"))
         .navigationBarTitleDisplayMode(.inline)

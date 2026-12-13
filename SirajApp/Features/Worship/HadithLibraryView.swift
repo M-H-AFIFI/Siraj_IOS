@@ -56,6 +56,8 @@ struct HadithLibraryView: View {
                     TextField(theme.t("hadith_search_hint"), text: $searchQuery)
                         .font(theme.scaledFont(size: 14.5))
                         .foregroundStyle(theme.onSurface)
+                        .submitLabel(.search)
+                        .autocorrectionDisabled()
                     if !searchQuery.isEmpty {
                         Button { searchQuery = "" } label: {
                             Image(systemName: "xmark.circle.fill")
@@ -105,6 +107,8 @@ struct HadithLibraryView: View {
                     .padding(.bottom, 120)
                 }
                 .scrollIndicators(.hidden)
+                .scrollDismissesKeyboard(.interactively)
+                .sirajScrollEdgeEffects()
             }
 
             if showCopiedToast {

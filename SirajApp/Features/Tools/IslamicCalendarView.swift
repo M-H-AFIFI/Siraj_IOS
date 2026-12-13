@@ -76,6 +76,7 @@ struct IslamicCalendarView: View {
             .padding(.bottom, 124)
         }
         .scrollIndicators(.hidden)
+        .sirajScrollEdgeEffects()
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("calendar_title"))
         .navigationBarTitleDisplayMode(.inline)

@@ -553,6 +553,8 @@ struct TafsirLibraryView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .sirajScrollEdgeEffects()
             .navigationTitle(theme.t("tfs_library_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -644,6 +646,8 @@ struct TafsirLibraryView: View {
                 .foregroundStyle(theme.primary)
             TextField(theme.t("tafsir_search_hint"), text: $query)
                 .font(theme.scaledFont(size: 14))
+                .submitLabel(.search)
+                .autocorrectionDisabled()
             if !query.isEmpty {
                 Button { query = "" } label: {
                     Image(systemName: "xmark.circle.fill")
@@ -861,6 +865,8 @@ struct QuranNavigatorSheet: View {
                         .foregroundStyle(query.isEmpty ? theme.onSurfaceVariant : theme.primary)
                     TextField(theme.t("quran_index_search_hint"), text: $query)
                         .font(theme.scaledFont(size: 14))
+                        .submitLabel(.search)
+                        .autocorrectionDisabled()
                     if !query.isEmpty {
                         Button { query = "" } label: {
                             Image(systemName: "xmark.circle.fill")
@@ -990,6 +996,7 @@ struct QuranNavigatorSheet: View {
                     .padding(.horizontal, 18)
                     .padding(.bottom, 24)
                 }
+                .scrollDismissesKeyboard(.interactively)
             }
         }
         .presentationDetents([.large])

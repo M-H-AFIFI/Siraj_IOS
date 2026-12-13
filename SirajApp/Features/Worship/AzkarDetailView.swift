@@ -114,6 +114,7 @@ struct AzkarDetailView: View {
                         .padding(.bottom, 48)
                     }
                     .scrollIndicators(.hidden)
+                    .sirajScrollEdgeEffects()
                 }
             }
         }
