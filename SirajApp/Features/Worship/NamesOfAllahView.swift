@@ -47,50 +47,19 @@ struct NamesOfAllahView: View {
                     nameOfTheDayCard(hero)
                 }
 
-                // Search bar
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(theme.primary)
-                    TextField(theme.t("names_of_allah_search_hint"), text: $searchQuery)
-                        .font(theme.scaledFont(size: 14.5))
-                        .foregroundStyle(theme.onSurface)
-                        .submitLabel(.search)
-                        .autocorrectionDisabled()
-                    if !searchQuery.isEmpty {
-                        Button { searchQuery = "" } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(theme.outline)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(theme.t("tools_names_clear_search"))
-                    }
-                }
-                .padding(.horizontal, 14)
-                .frame(minHeight: 48)
-                .sirajCardSurface(cornerRadius: 18, isElevated: true)
-
                 if filteredNames.isEmpty {
-                    VStack(spacing: 8) {
-                        Text(theme.t("tools_names_empty_title"))
-                            .font(theme.scaledFont(size: 16, weight: .bold))
-                            .foregroundStyle(theme.onSurface)
-                            .multilineTextAlignment(.center)
+                    ContentUnavailableView {
+                        Label(theme.t("tools_names_empty_title"), systemImage: "magnifyingglass")
+                    } description: {
                         Text(theme.t("tools_names_empty_body"))
-                            .font(theme.scaledFont(size: 14))
-                            .foregroundStyle(theme.onSurfaceVariant)
-                            .multilineTextAlignment(.center)
-                        Button {
+                    } actions: {
+                        Button(theme.t("tools_names_clear_search")) {
                             searchQuery = ""
-                        } label: {
-                            Text(theme.t("tools_names_clear_search"))
-                                .font(theme.scaledFont(size: 14, weight: .bold))
-                                .foregroundStyle(theme.primary)
                         }
-                        .buttonStyle(.plain)
-                        .padding(.top, 4)
+                        .buttonStyle(.borderedProminent)
+                        .tint(theme.primary)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 48)
+                    .padding(.vertical, 36)
                 } else {
                     LazyVGrid(columns: gridColumns, spacing: 12) {
                         ForEach(filteredNames) { name in
@@ -109,6 +78,11 @@ struct NamesOfAllahView: View {
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("names_of_allah_title"))
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(
+            text: $searchQuery,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: theme.t("names_of_allah_search_hint")
+        )
         .onAppear {
             worshipStore.ensureCatalogLoaded()
         }
@@ -267,6 +241,17 @@ struct NamesOfAllahView: View {
             .sirajCardSurface(cornerRadius: 22)
         }
         .buttonStyle(ScalePressButtonStyle(scale: 0.975))
+        .contextMenu {
+            let shareText = "\(name.nameAr)\n\(name.transliteration)\n\(name.meaning(language: theme.language))\n\n\(name.description(language: theme.language))"
+            Button {
+                UIPasteboard.general.string = shareText
+            } label: {
+                Label(theme.t("quran_action_copy"), systemImage: "doc.on.doc")
+            }
+            ShareLink(item: shareText) {
+                Label(theme.t("quran_action_share"), systemImage: "square.and.arrow.up")
+            }
+        }
     }
 }
 

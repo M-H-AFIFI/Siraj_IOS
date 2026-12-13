@@ -26,7 +26,6 @@ struct ListenHubView: View {
     let onOpenPlayer: () -> Void
 
     @State private var searchQuery = ""
-    @State private var showSearch = false
     @State private var filter: ListenFilterTab = .all
     @State private var chooserGroup: ReciterGroup?
     @State private var showAmbientSheet = false
@@ -77,27 +76,6 @@ struct ListenHubView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                if showSearch {
-                    HStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(theme.primary)
-                        TextField(theme.t("listen_search_hint"), text: $searchQuery)
-                            .font(theme.scaledFont(size: 14.5))
-                            .submitLabel(.search)
-                            .autocorrectionDisabled()
-                        if !searchQuery.isEmpty {
-                            Button { searchQuery = "" } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundStyle(theme.onSurfaceVariant)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 14)
-                    .frame(height: 46)
-                    .sirajCardSurface(cornerRadius: 18)
-                }
-
                 // Filter chips
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -187,8 +165,9 @@ struct ListenHubView: View {
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("listen_title"))
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $searchQuery, prompt: theme.t("listen_search_hint"))
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     showAmbientSheet = true
                 } label: {
@@ -206,15 +185,6 @@ struct ListenHubView: View {
                                 .offset(y: 6)
                         }
                     }
-                }
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        showSearch.toggle()
-                        if !showSearch { searchQuery = "" }
-                    }
-                } label: {
-                    Image(systemName: showSearch ? "xmark" : "magnifyingglass")
-                        .foregroundStyle(theme.onSurface)
                 }
             }
         }
@@ -662,26 +632,6 @@ struct ListenReciterView: View {
                     }
                 }
 
-                // Search surahs
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(theme.primary)
-                    TextField(theme.t("listen_search_surah_hint"), text: $query)
-                        .font(theme.scaledFont(size: 14))
-                        .submitLabel(.search)
-                        .autocorrectionDisabled()
-                    if !query.isEmpty {
-                        Button { query = "" } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(theme.onSurfaceVariant)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 14)
-                .frame(height: 44)
-                .sirajCardSurface(cornerRadius: 16)
-
                 LazyVStack(spacing: 8) {
                     ForEach(surahs) { surah in
                         surahTrackRow(surah)
@@ -697,6 +647,7 @@ struct ListenReciterView: View {
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $query, prompt: theme.t("listen_search_surah_hint"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -790,6 +741,34 @@ struct ListenReciterView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .sirajCardSurface(cornerRadius: 16)
+        .contextMenu {
+            Button {
+                if isCurrent {
+                    audioStore.toggleListeningPlayPause()
+                } else {
+                    audioStore.playReciter(reciterId, surahNumber: surah.number, surahs: appState.quranStore.surahs, language: theme.language)
+                    onOpenPlayer()
+                }
+            } label: {
+                Label(
+                    theme.t(isPlaying ? "pause" : "play"),
+                    systemImage: isPlaying ? "pause.fill" : "play.fill"
+                )
+            }
+            if dlProgress != nil {
+                Button(role: .destructive) {
+                    audioStore.stopDownload(key: dlKey)
+                } label: {
+                    Label(theme.t("listen_cancel"), systemImage: "stop.circle")
+                }
+            } else if !isDownloaded {
+                Button {
+                    audioStore.downloadSurah(reciterId: reciterId, surah: surah.number)
+                } label: {
+                    Label(theme.t("listen_download_one"), systemImage: "arrow.down.circle")
+                }
+            }
+        }
     }
 }
 
@@ -1009,5 +988,33 @@ struct ListenRareView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .sirajCardSurface(cornerRadius: 16)
+        .contextMenu {
+            Button {
+                if isCurrent {
+                    audioStore.toggleListeningPlayPause()
+                } else {
+                    audioStore.playRare(collection.id, trackIndex: index, surahs: appState.quranStore.surahs, language: theme.language)
+                    onOpenPlayer()
+                }
+            } label: {
+                Label(
+                    theme.t(isPlaying ? "pause" : "play"),
+                    systemImage: isPlaying ? "pause.fill" : "play.fill"
+                )
+            }
+            if isDownloading {
+                Button(role: .destructive) {
+                    audioStore.stopDownload(key: dlKey)
+                } label: {
+                    Label(theme.t("listen_cancel"), systemImage: "stop.circle")
+                }
+            } else if !isDownloaded {
+                Button {
+                    audioStore.downloadRareTrack(track)
+                } label: {
+                    Label(theme.t("listen_download_one"), systemImage: "arrow.down.circle")
+                }
+            }
+        }
     }
 }

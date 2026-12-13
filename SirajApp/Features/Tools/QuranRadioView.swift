@@ -44,7 +44,6 @@ struct QuranRadioView: View {
 
     @State private var selectedFilter: QuranRadioFilter = .all
     @State private var searchQuery = ""
-    @State private var isSearchOpen = false
     @Namespace private var filterNamespace
 
     private var filteredStations: [QuranRadioStation] {
@@ -75,10 +74,6 @@ struct QuranRadioView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
                 headerBanner
-
-                if isSearchOpen {
-                    searchBar
-                }
 
                 if radioStore.activeStation == nil, let last = radioStore.lastStation, searchQuery.isEmpty {
                     lastListenedCard(last)
@@ -113,19 +108,7 @@ struct QuranRadioView: View {
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("radio_live_title"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    withAnimation(theme.motionEnabled ? .easeInOut(duration: 0.2) : nil) {
-                        isSearchOpen.toggle()
-                        if !isSearchOpen { searchQuery = "" }
-                    }
-                } label: {
-                    Image(systemName: isSearchOpen ? "xmark.circle.fill" : "magnifyingglass")
-                        .foregroundStyle(theme.primary)
-                }
-            }
-        }
+        .searchable(text: $searchQuery, prompt: theme.t("radio_search_hint"))
     }
 
     private var headerBanner: some View {
@@ -157,28 +140,6 @@ struct QuranRadioView: View {
         }
         .padding(14)
         .sirajCardSurface(cornerRadius: 22)
-    }
-
-    private var searchBar: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(theme.primary)
-            TextField(theme.t("radio_search_hint"), text: $searchQuery)
-                .font(theme.scaledFont(size: 14.5))
-                .foregroundStyle(theme.onSurface)
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-            if !searchQuery.isEmpty {
-                Button { searchQuery = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(theme.outline)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(.horizontal, 14)
-        .frame(minHeight: 46)
-        .sirajCardSurface(cornerRadius: 16)
     }
 
     private func lastListenedCard(_ station: QuranRadioStation) -> some View {
@@ -383,6 +344,28 @@ struct QuranRadioView: View {
         .overlay(
             shape.strokeBorder(isActive ? theme.primary.opacity(0.55) : Color.clear, lineWidth: isActive ? 1.2 : 0)
         )
+        .contextMenu {
+            Button {
+                if isActive {
+                    radioStore.togglePlayPause(station)
+                } else {
+                    radioStore.playStation(station)
+                }
+            } label: {
+                Label(
+                    theme.t(isPlaying ? "pause" : "play"),
+                    systemImage: isPlaying ? "pause.fill" : "play.fill"
+                )
+            }
+            Button {
+                radioStore.togglePin(station.id)
+            } label: {
+                Label(
+                    theme.t(isPinned ? "radio_unpin" : "radio_pin"),
+                    systemImage: isPinned ? "pin.slash" : "pin"
+                )
+            }
+        }
     }
 
     private func statusSubtitle(
@@ -400,16 +383,11 @@ struct QuranRadioView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "radio")
-                .font(.system(size: 36))
-                .foregroundStyle(theme.outline)
-            Text(theme.t("radio_no_results"))
-                .font(theme.scaledFont(size: 15, weight: .semibold))
-                .foregroundStyle(theme.onSurfaceVariant)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 48)
+        ContentUnavailableView(
+            theme.t("radio_no_results"),
+            systemImage: "radio"
+        )
+        .padding(.vertical, 36)
     }
 }
 

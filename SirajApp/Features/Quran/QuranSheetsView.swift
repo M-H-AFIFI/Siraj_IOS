@@ -536,14 +536,14 @@ struct TafsirLibraryView: View {
             ScrollView {
                 VStack(spacing: 12) {
                     summaryCard
-                    searchField
                     filterRow
 
                     if visibleBooks.isEmpty {
-                        Text(theme.t(filter == .onDevice && query.isEmpty ? "tfs_no_results_downloaded" : "tfs_no_results"))
-                            .font(theme.scaledFont(size: 14))
-                            .foregroundStyle(theme.onSurfaceVariant)
-                            .padding(.vertical, 32)
+                        ContentUnavailableView(
+                            theme.t(filter == .onDevice && query.isEmpty ? "tfs_no_results_downloaded" : "tfs_no_results"),
+                            systemImage: "books.vertical"
+                        )
+                        .padding(.vertical, 24)
                     } else {
                         ForEach(visibleBooks) { book in
                             bookRow(book)
@@ -557,6 +557,11 @@ struct TafsirLibraryView: View {
             .sirajScrollEdgeEffects()
             .navigationTitle(theme.t("tfs_library_title"))
             .navigationBarTitleDisplayMode(.inline)
+            .searchable(
+                text: $query,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: theme.t("tafsir_search_hint")
+            )
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(theme.t("close")) { dismiss() }
@@ -638,27 +643,6 @@ struct TafsirLibraryView: View {
         }
         .padding(16)
         .sirajCardSurface(cornerRadius: 24)
-    }
-
-    private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(theme.primary)
-            TextField(theme.t("tafsir_search_hint"), text: $query)
-                .font(theme.scaledFont(size: 14))
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-            if !query.isEmpty {
-                Button { query = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(theme.onSurfaceVariant)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(.horizontal, 14)
-        .frame(height: 46)
-        .sirajCardSurface(cornerRadius: 16)
     }
 
     private var filterRow: some View {

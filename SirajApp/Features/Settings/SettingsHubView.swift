@@ -43,123 +43,135 @@ struct SettingsHubView: View {
         let versionString = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
 
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(spacing: 24) {
-                    settingsHeader(
-                        cityName: cityName,
-                        languageName: languageNativeName(appState.settings.language),
-                        version: versionString
-                    )
+            ScrollViewReader { scrollProxy in
+                ScrollView {
+                    VStack(spacing: 24) {
+                        Color.clear.frame(height: 0).id("settings_top")
+                        settingsHeader(
+                            cityName: cityName,
+                            languageName: languageNativeName(appState.settings.language),
+                            version: versionString
+                        )
 
-                    SirajSettingsSection(title: theme.t("settings_section_prayer"), icon: "clock.fill") {
-                        SirajSettingsRow(
-                            icon: "location.fill",
-                            title: theme.t("settings_location_and_prayer_times"),
-                            value: cityName ?? theme.t("settings_not_set")
-                        ) {
-                            path.append(SettingsRoute.location)
+                        SirajSettingsSection(title: theme.t("settings_section_prayer"), icon: "clock.fill") {
+                            SirajSettingsRow(
+                                icon: "location.fill",
+                                title: theme.t("settings_location_and_prayer_times"),
+                                value: cityName ?? theme.t("settings_not_set")
+                            ) {
+                                path.append(SettingsRoute.location)
+                            }
+                            SirajSettingsDivider()
+                            SirajSettingsRow(
+                                icon: "clock.badge.checkmark.fill",
+                                title: theme.t("settings_prayer_calculation"),
+                                value: CalculationMethods.byId(appState.settings.calculationMethod)?.name(language: theme.language)
+                            ) {
+                                path.append(SettingsRoute.calculation)
+                            }
+                            SirajSettingsDivider()
+                            SirajSettingsRow(
+                                icon: "bell.badge.fill",
+                                title: theme.t("settings_reminders"),
+                                value: activeVoice
+                            ) {
+                                path.append(SettingsRoute.reminders)
+                            }
                         }
-                        Divider().padding(.leading, 16)
-                        SirajSettingsRow(
-                            icon: "clock.badge.checkmark.fill",
-                            title: theme.t("settings_prayer_calculation"),
-                            value: CalculationMethods.byId(appState.settings.calculationMethod)?.name(language: theme.language)
-                        ) {
-                            path.append(SettingsRoute.calculation)
+
+                        appearanceHeroCardSection
+
+                        SirajSettingsSection(title: theme.t("settings_section_quran"), icon: "book.closed.fill") {
+                            SirajSettingsRow(
+                                icon: "book.pages.fill",
+                                title: theme.t("settings_quran_mushaf"),
+                                subtitle: theme.t("settings_quran_mushaf_desc")
+                            ) {
+                                path.append(SettingsRoute.quranSettings)
+                            }
+                            SirajSettingsDivider()
+                            SirajSettingsRow(
+                                icon: "bookmark.fill",
+                                title: theme.t("bookmarks_screen_title"),
+                                value: appState.quranStore.bookmarks.isEmpty ? nil : theme.digits(String(appState.quranStore.bookmarks.count))
+                            ) {
+                                path.append(SettingsRoute.bookmarks)
+                            }
+                            SirajSettingsDivider()
+                            SirajSettingsRow(
+                                icon: "film.stack.fill",
+                                title: theme.t("settings_quran_video_title"),
+                                subtitle: theme.t("settings_quran_video_desc")
+                            ) {
+                                path.append(SettingsRoute.quranVideo)
+                            }
                         }
-                        Divider().padding(.leading, 16)
-                        SirajSettingsRow(
-                            icon: "bell.badge.fill",
-                            title: theme.t("settings_reminders"),
-                            value: activeVoice
-                        ) {
-                            path.append(SettingsRoute.reminders)
+
+                        SirajSettingsSection(title: theme.t("settings_section_language"), icon: "globe") {
+                            SirajSettingsRow(
+                                icon: "globe",
+                                title: theme.t("settings_language"),
+                                value: "\(languageNativeName(appState.settings.language)) | \(digitsSample)"
+                            ) {
+                                path.append(SettingsRoute.language)
+                            }
                         }
+
+                        SirajSettingsSection(title: theme.t("settings_support_header"), icon: "info.circle.fill") {
+                            SirajSettingsRow(
+                                icon: "book.and.wrench.fill",
+                                title: theme.t("settings_guide_title"),
+                                subtitle: theme.t("settings_guide_body")
+                            ) {
+                                path.append(SettingsRoute.guide)
+                            }
+                            SirajSettingsDivider()
+                            SirajSettingsRow(
+                                icon: "sparkles",
+                                title: theme.t("whatsnew_title"),
+                                value: "v\(theme.digits(versionString))"
+                            ) {
+                                appState.showWhatsNew = true
+                            }
+                            SirajSettingsDivider()
+                            SirajSettingsRow(
+                                icon: "info.circle.fill",
+                                title: theme.t("settings_about_siraj"),
+                                value: "v\(versionString)"
+                            ) {
+                                path.append(SettingsRoute.about)
+                            }
+                        }
+
+                        Text("« وَدَاعِيًا إِلَى اللَّهِ بِإِذْنِهِ وَسِرَاجًا مُّنِيرًا »")
+                            .font(theme.amiriFont(size: 14.5))
+                            .foregroundStyle(theme.outline)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 4)
+                            .padding(.bottom, 20)
                     }
-
-                    appearanceHeroCardSection
-
-                    SirajSettingsSection(title: theme.t("settings_section_quran"), icon: "book.closed.fill") {
-                        SirajSettingsRow(
-                            icon: "book.pages.fill",
-                            title: theme.t("settings_quran_mushaf"),
-                            subtitle: theme.t("settings_quran_mushaf_desc")
-                        ) {
-                            path.append(SettingsRoute.quranSettings)
-                        }
-                        Divider().padding(.leading, 16)
-                        SirajSettingsRow(
-                            icon: "bookmark.fill",
-                            title: theme.t("bookmarks_screen_title"),
-                            value: appState.quranStore.bookmarks.isEmpty ? nil : theme.digits(String(appState.quranStore.bookmarks.count))
-                        ) {
-                            path.append(SettingsRoute.bookmarks)
-                        }
-                        Divider().padding(.leading, 16)
-                        SirajSettingsRow(
-                            icon: "film.stack.fill",
-                            title: theme.t("settings_quran_video_title"),
-                            subtitle: theme.t("settings_quran_video_desc")
-                        ) {
-                            path.append(SettingsRoute.quranVideo)
-                        }
-                    }
-
-                    SirajSettingsSection(title: theme.t("settings_section_language"), icon: "globe") {
-                        SirajSettingsRow(
-                            icon: "globe",
-                            title: theme.t("settings_language"),
-                            value: "\(languageNativeName(appState.settings.language)) | \(digitsSample)"
-                        ) {
-                            path.append(SettingsRoute.language)
-                        }
-                    }
-
-                    SirajSettingsSection(title: theme.t("settings_support_header"), icon: "info.circle.fill") {
-                        SirajSettingsRow(
-                            icon: "book.and.wrench.fill",
-                            title: theme.t("settings_guide_title"),
-                            subtitle: theme.t("settings_guide_body")
-                        ) {
-                            path.append(SettingsRoute.guide)
-                        }
-                        Divider().padding(.leading, 16)
-                        SirajSettingsRow(
-                            icon: "sparkles",
-                            title: theme.t("whatsnew_title"),
-                            value: "v\(theme.digits(versionString))"
-                        ) {
-                            appState.showWhatsNew = true
-                        }
-                        Divider().padding(.leading, 16)
-                        SirajSettingsRow(
-                            icon: "info.circle.fill",
-                            title: theme.t("settings_about_siraj"),
-                            value: "v\(versionString)"
-                        ) {
-                            path.append(SettingsRoute.about)
-                        }
-                    }
-
-                    Text("« وَدَاعِيًا إِلَى اللَّهِ بِإِذْنِهِ وَسِرَاجًا مُّنِيرًا »")
-                        .font(theme.amiriFont(size: 14.5))
-                        .foregroundStyle(theme.outline)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 4)
-                        .padding(.bottom, 20)
+                    .padding(.horizontal, 18)
+                    .padding(.top, 10)
+                    .padding(.bottom, 104)
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 10)
-                .padding(.bottom, 104)
-            }
-            .scrollIndicators(.hidden)
-            .sirajScrollEdgeEffects()
-            .scrollCollapseTracker(
-                enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact
-            ) { collapsed in
-                if appState.isTabBarCollapsed != collapsed {
-                    appState.isTabBarCollapsed = collapsed
+                .scrollIndicators(.hidden)
+                .sirajScrollEdgeEffects()
+                .scrollCollapseTracker(
+                    enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact
+                ) { collapsed in
+                    if appState.isTabBarCollapsed != collapsed {
+                        appState.isTabBarCollapsed = collapsed
+                    }
+                }
+                .onChange(of: appState.tabReselectTokens[.settings] ?? 0) { _, _ in
+                    if theme.motionEnabled {
+                        withAnimation(.easeOut(duration: 0.28)) {
+                            scrollProxy.scrollTo("settings_top", anchor: .top)
+                        }
+                    } else {
+                        scrollProxy.scrollTo("settings_top", anchor: .top)
+                    }
                 }
             }
             .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)

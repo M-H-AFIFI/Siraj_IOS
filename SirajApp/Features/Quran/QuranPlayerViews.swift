@@ -678,26 +678,6 @@ struct ReciterPickerSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 10) {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(theme.primary)
-                    TextField(theme.t("reciter_picker_search_hint"), text: $query)
-                        .font(theme.scaledFont(size: 14))
-                        .submitLabel(.search)
-                        .autocorrectionDisabled()
-                    if !query.isEmpty {
-                        Button { query = "" } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(theme.onSurfaceVariant)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 14)
-                .frame(height: 44)
-                .sirajCardSurface(cornerRadius: 16)
-                .padding(.horizontal, 16)
-
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(ReciterPickerFilter.allCases) { f in
@@ -715,21 +695,20 @@ struct ReciterPickerSheet: View {
                     }
                     .padding(.horizontal, 16)
                 }
+                .padding(.top, 4)
 
                 if filtered.isEmpty {
-                    VStack(spacing: 10) {
-                        Text(theme.t("reciter_picker_empty_title"))
-                            .font(theme.scaledFont(size: 16, weight: .bold))
-                            .foregroundStyle(theme.onSurface)
+                    ContentUnavailableView {
+                        Label(theme.t("reciter_picker_empty_title"), systemImage: "person.wave.2")
+                    } description: {
                         Text(theme.t("reciter_picker_empty_body"))
-                            .font(theme.scaledFont(size: 13))
-                            .foregroundStyle(theme.onSurfaceVariant)
+                    } actions: {
                         Button(theme.t("reciter_picker_empty_clear")) {
                             query = ""
                             filter = .all
                         }
-                        .font(theme.scaledFont(size: 13.5, weight: .bold))
-                        .foregroundStyle(theme.primary)
+                        .buttonStyle(.borderedProminent)
+                        .tint(theme.primary)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -776,6 +755,11 @@ struct ReciterPickerSheet: View {
             }
             .navigationTitle(theme.t("reciter_picker_title"))
             .navigationBarTitleDisplayMode(.inline)
+            .searchable(
+                text: $query,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: theme.t("reciter_picker_search_hint")
+            )
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(theme.t("reciter_picker_close")) { dismiss() }

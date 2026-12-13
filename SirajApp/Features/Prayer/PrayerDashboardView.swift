@@ -30,9 +30,11 @@ struct PrayerDashboardView: View {
         let hadith = DailyQuotesCatalog.hadithForDayIndex(dayIndex)
 
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(spacing: 0) {
-                    MihrabLocationHeader(place: appState.activePlace) {
+            ScrollViewReader { scrollProxy in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        Color.clear.frame(height: 0).id("prayer_top")
+                        MihrabLocationHeader(place: appState.activePlace) {
                         path.append(PrayerRoute.location)
                     }
 
@@ -126,14 +128,24 @@ struct PrayerDashboardView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
                 .padding(.bottom, 118)
-            }
-            .scrollIndicators(.hidden)
-            .sirajScrollEdgeEffects()
-            .scrollCollapseTracker(
-                enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact
-            ) { collapsed in
-                if appState.isTabBarCollapsed != collapsed {
-                    appState.isTabBarCollapsed = collapsed
+                }
+                .scrollIndicators(.hidden)
+                .sirajScrollEdgeEffects()
+                .scrollCollapseTracker(
+                    enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact
+                ) { collapsed in
+                    if appState.isTabBarCollapsed != collapsed {
+                        appState.isTabBarCollapsed = collapsed
+                    }
+                }
+                .onChange(of: appState.tabReselectTokens[.prayer] ?? 0) { _, _ in
+                    if theme.motionEnabled {
+                        withAnimation(.easeOut(duration: 0.28)) {
+                            scrollProxy.scrollTo("prayer_top", anchor: .top)
+                        }
+                    } else {
+                        scrollProxy.scrollTo("prayer_top", anchor: .top)
+                    }
                 }
             }
             .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)

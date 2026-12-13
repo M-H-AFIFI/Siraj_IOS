@@ -606,7 +606,7 @@ struct WidgetGalleryView: View {
         case .ayah:
             let verse = WidgetQuotesCatalog.verse(forSlot: 0)
             VStack(spacing: 6) {
-                (Text("﴿ ").foregroundColor(accent) + Text(verse.textAr).foregroundColor(fg) + Text(" ﴾").foregroundColor(accent))
+                (Text("﴿ ").foregroundStyle(accent) + Text(verse.textAr).foregroundStyle(fg) + Text(" ﴾").foregroundStyle(accent))
                     .font(.custom("Amiri-Regular", size: 18))
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
@@ -643,7 +643,7 @@ struct WidgetGalleryView: View {
                     }
                 }
                 VStack(spacing: 6) {
-                    (Text("﴿ ").foregroundColor(accent) + Text(verse.textAr).foregroundColor(fg) + Text(" ﴾").foregroundColor(accent))
+                    (Text("﴿ ").foregroundStyle(accent) + Text(verse.textAr).foregroundStyle(fg) + Text(" ﴾").foregroundStyle(accent))
                         .font(.custom("Amiri-Regular", size: 17))
                         .multilineTextAlignment(.center)
                         .lineLimit(2)

@@ -18,85 +18,40 @@ struct SirajSegmentedPills<Option: Identifiable & Hashable>: View {
     let options: [Option]
     @Binding var selection: Option
     let label: (Option) -> String
-    @Namespace private var thumbNamespace
 
     var body: some View {
-        HStack(spacing: 4) {
+        Picker("", selection: $selection) {
             ForEach(options) { option in
-                let active = option == selection
-                Button {
-                    guard option != selection else { return }
-                    if theme.settings.isHapticEnabled {
-                        UISelectionFeedbackGenerator().selectionChanged()
-                    }
-                    if theme.motionEnabled {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.80)) {
-                            selection = option
-                        }
-                    } else {
-                        selection = option
-                    }
-                } label: {
-                    Text(label(option))
-                        .font(theme.scaledFont(size: 13, weight: active ? .bold : .medium))
-                        .foregroundStyle(active ? theme.onPrimary : theme.onSurfaceVariant)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 9)
-                        .padding(.horizontal, 8)
-                        .background {
-                            if active {
-                                Capsule()
-                                    .fill(theme.primary)
-                                    .overlay {
-                                        if theme.isGlass {
-                                            Capsule().fill(
-                                                LinearGradient(
-                                                    stops: [
-                                                        .init(color: Color.white.opacity(0.28), location: 0.0),
-                                                        .init(color: .clear, location: 0.55)
-                                                    ],
-                                                    startPoint: .top,
-                                                    endPoint: .bottom
-                                                )
-                                            )
-                                            Capsule().strokeBorder(
-                                                LinearGradient(
-                                                    colors: [Color.white.opacity(0.50), Color.white.opacity(0.08)],
-                                                    startPoint: .top,
-                                                    endPoint: .bottom
-                                                ),
-                                                lineWidth: 0.75
-                                            )
-                                        }
-                                    }
-                                    .shadow(color: theme.primary.opacity(0.28), radius: 5, y: 2)
-                                    .matchedGeometryEffect(id: "sirajSegThumb", in: thumbNamespace)
-                            }
-                        }
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
+                Text(label(option)).tag(option)
             }
         }
-        .padding(4)
-        .background {
-            if theme.isGlass {
-                let spec = SirajGlassSpec.resolve(theme: theme)
-                Capsule().fill(spec.cardOpticalTint)
-            } else {
-                Capsule().fill(theme.surfaceContainerLow)
+        .labelsHidden()
+        .pickerStyle(.segmented)
+        .onChange(of: selection) { _, _ in
+            if theme.settings.isHapticEnabled {
+                UISelectionFeedbackGenerator().selectionChanged()
             }
         }
-        .overlay {
-            if theme.isGlass {
-                let spec = SirajGlassSpec.resolve(theme: theme)
-                Capsule().strokeBorder(spec.specularRimGradient, lineWidth: 0.75)
-            } else {
-                Capsule().strokeBorder(theme.outlineVariant.opacity(0.35), lineWidth: 0.66)
-            }
-        }
+    }
+}
+
+struct SirajSettingsRowButtonStyle: ButtonStyle {
+    @Environment(\.sirajTheme) private var theme
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(
+                configuration.isPressed
+                    ? theme.onSurface.opacity(theme.isDark ? 0.08 : 0.05)
+                    : Color.clear
+            )
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+struct SirajSettingsDivider: View {
+    var body: some View {
+        Divider().padding(.leading, 60)
     }
 }
 
@@ -113,26 +68,26 @@ struct SirajSettingsSection<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 if let icon {
                     Image(systemName: icon)
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(theme.primary)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(theme.onSurfaceVariant)
                 }
                 Text(title)
-                    .font(theme.scaledFont(size: 12, weight: .black))
-                    .foregroundStyle(theme.primary)
+                    .font(theme.scaledFont(size: 12.5, weight: .semibold))
+                    .foregroundStyle(theme.onSurfaceVariant)
                     .textCase(.uppercase)
-                    .tracking(0.8)
+                    .tracking(0.4)
             }
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 16)
 
             VStack(spacing: 0) {
                 content
             }
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .sirajCardSurface(cornerRadius: 22)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .sirajCardSurface(cornerRadius: 20)
         }
     }
 }
@@ -149,18 +104,21 @@ struct SirajSettingsRow: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 Image(systemName: icon)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(theme.primary)
-                    .frame(width: 34, height: 34)
-                    .background(Circle().fill(theme.primary.opacity(0.12)))
+                    .frame(width: 30, height: 30)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(theme.primary.opacity(theme.isDark ? 0.18 : 0.12))
+                    )
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(theme.scaledFont(size: 15, weight: .semibold))
+                        .font(theme.scaledFont(size: 15.5, weight: .medium))
                         .foregroundStyle(theme.onSurface)
                     if let subtitle, !subtitle.isEmpty {
                         Text(subtitle)
-                            .font(theme.scaledFont(size: 12))
+                            .font(theme.scaledFont(size: 12.5))
                             .foregroundStyle(theme.onSurfaceVariant)
                             .lineLimit(2)
                     }
@@ -168,19 +126,19 @@ struct SirajSettingsRow: View {
                 Spacer(minLength: 8)
                 if let value, !value.isEmpty {
                     Text(value)
-                        .font(theme.scaledFont(size: 13, weight: .medium))
+                        .font(theme.scaledFont(size: 14, weight: .regular))
                         .foregroundStyle(theme.onSurfaceVariant)
                         .lineLimit(1)
                 }
-                Image(systemName: theme.isRTL ? "chevron.left" : "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(theme.outline)
+                Image(systemName: "chevron.forward")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(theme.outline.opacity(0.65))
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 14)
+            .padding(.vertical, 12.5)
             .contentShape(Rectangle())
         }
-        .buttonStyle(ScalePressButtonStyle(scale: 0.985))
+        .buttonStyle(SirajSettingsRowButtonStyle())
     }
 }
 
@@ -194,18 +152,21 @@ struct SirajSettingsToggleRow: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: icon)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(theme.primary)
-                .frame(width: 34, height: 34)
-                .background(Circle().fill(theme.primary.opacity(0.12)))
+                .frame(width: 30, height: 30)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(theme.primary.opacity(theme.isDark ? 0.18 : 0.12))
+                )
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(theme.scaledFont(size: 15, weight: .semibold))
+                    .font(theme.scaledFont(size: 15.5, weight: .medium))
                     .foregroundStyle(theme.onSurface)
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle)
-                        .font(theme.scaledFont(size: 12))
+                        .font(theme.scaledFont(size: 12.5))
                         .foregroundStyle(theme.onSurfaceVariant)
                         .lineLimit(3)
                 }
@@ -214,7 +175,7 @@ struct SirajSettingsToggleRow: View {
             SirajSwitch(isOn: $isOn)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.vertical, 11)
     }
 }
 

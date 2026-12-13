@@ -19,6 +19,7 @@ final class AppState {
     var settings: SettingsSnapshot
     var onboardingComplete: Bool
     var selectedTab: SirajTab = .prayer
+    var tabReselectTokens: [SirajTab: Int] = [:]
     var isTabBarCollapsed: Bool = false
     var detailDepthByTab: [SirajTab: Int] = [:]
     var pinnedSkyTime: Date?
@@ -122,6 +123,13 @@ final class AppState {
         (detailDepthByTab[selectedTab] ?? 0) > 0
     }
 
+    func reselectTab(_ tab: SirajTab) {
+        tabReselectTokens[tab, default: 0] &+= 1
+        if isTabBarCollapsed {
+            isTabBarCollapsed = false
+        }
+    }
+
     func setDetailDepth(_ depth: Int, for tab: SirajTab) {
         let clamped = max(0, depth)
         if detailDepthByTab[tab] != clamped {
@@ -154,7 +162,13 @@ final class AppState {
         if !isUITesting {
             store.saveSettings(copy)
         }
-        refreshPrayers()
+        let prayersChanged = old.cachedLocation != copy.cachedLocation
+            || old.calculationSettings != copy.calculationSettings
+            || old.hijriMethod != copy.hijriMethod
+            || old.hijriAdjustment != copy.hijriAdjustment
+        if prayersChanged {
+            refreshPrayers()
+        }
 
         let widgetsChanged = old.cachedLocation != copy.cachedLocation
             || old.calculationSettings != copy.calculationSettings

@@ -116,7 +116,10 @@ struct RootView: View {
                             FloatingTabBar(
                                 selectedTab: $appState.selectedTab,
                                 isCollapsed: appState.isTabBarCollapsed,
-                                dockNamespace: dockGlassNamespace
+                                dockNamespace: dockGlassNamespace,
+                                onReselectTab: { tab in
+                                    appState.reselectTab(tab)
+                                }
                             )
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                         }

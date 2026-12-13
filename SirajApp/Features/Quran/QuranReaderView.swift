@@ -226,16 +226,22 @@ struct QuranReaderView: View {
 
                 if let toastMessage {
                     VStack {
+                        HStack(spacing: 8) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(accentColor)
+                            Text(toastMessage)
+                                .font(theme.scaledFont(size: 13.5, weight: .semibold))
+                                .foregroundStyle(colors.ink)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .sirajFloatingGlass(in: Capsule(), interactive: false, alwaysGlass: true, fallbackFill: dockBg, fallbackBorder: dockBorder)
+                        .padding(.top, barsVisible ? 64 : 18)
                         Spacer()
-                        Text(toastMessage)
-                            .font(theme.scaledFont(size: 13, weight: .bold))
-                            .foregroundStyle(theme.onPrimary)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
-                            .background(theme.primary, in: Capsule())
-                            .padding(.bottom, isImmersive ? 36 : 94)
                     }
-                    .transition(.opacity)
+                    .allowsHitTesting(false)
+                    .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
             .preferredColorScheme(isReaderDark ? .dark : .light)
@@ -250,6 +256,8 @@ struct QuranReaderView: View {
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
             autoScroll.stop()
+            autoScroll.onAdvancePage = nil
+            appState.audioStore.onReaderAyahChanged = nil
         }
         .onChange(of: scenePhase) { _, phase in
             UIApplication.shared.isIdleTimerDisabled = (phase == .active)

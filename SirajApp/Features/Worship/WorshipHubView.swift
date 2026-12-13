@@ -74,9 +74,11 @@ struct WorshipHubView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    screenHeader
+            ScrollViewReader { scrollProxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        Color.clear.frame(height: 0).id("worship_top")
+                        screenHeader
                         .padding(.horizontal, 20)
                         .padding(.top, 10)
                         .padding(.bottom, 14)
@@ -140,15 +142,25 @@ struct WorshipHubView: View {
                     }
                 }
                 .padding(.bottom, 124)
-            }
-            .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .sirajScrollEdgeEffects()
-            .scrollCollapseTracker(
-                enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact
-            ) { collapsed in
-                if appState.isTabBarCollapsed != collapsed {
-                    appState.isTabBarCollapsed = collapsed
+                }
+                .scrollIndicators(.hidden)
+                .scrollDismissesKeyboard(.interactively)
+                .sirajScrollEdgeEffects()
+                .scrollCollapseTracker(
+                    enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact
+                ) { collapsed in
+                    if appState.isTabBarCollapsed != collapsed {
+                        appState.isTabBarCollapsed = collapsed
+                    }
+                }
+                .onChange(of: appState.tabReselectTokens[.azkar] ?? 0) { _, _ in
+                    if theme.motionEnabled {
+                        withAnimation(.easeOut(duration: 0.28)) {
+                            scrollProxy.scrollTo("worship_top", anchor: .top)
+                        }
+                    } else {
+                        scrollProxy.scrollTo("worship_top", anchor: .top)
+                    }
                 }
             }
             .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)

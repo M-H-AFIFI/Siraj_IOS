@@ -125,13 +125,20 @@ struct QuranVideoView: View {
             .sirajScrollEdgeEffects()
 
             if let toastText {
-                Text(toastText)
-                    .font(theme.scaledFont(size: 13, weight: .bold))
-                    .foregroundStyle(theme.onPrimary)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(theme.primary, in: Capsule())
-                    .padding(.bottom, 26)
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(theme.primary)
+                    Text(toastText)
+                        .font(theme.scaledFont(size: 13.5, weight: .semibold))
+                        .foregroundStyle(theme.onSurface)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .sirajFloatingGlass(in: Capsule(), interactive: false)
+                .padding(.bottom, 26)
+                .allowsHitTesting(false)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)

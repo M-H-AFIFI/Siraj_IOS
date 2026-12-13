@@ -48,83 +48,66 @@ struct HadithLibraryView: View {
         let isArabic = theme.language.hasPrefix("ar")
 
         ZStack(alignment: .bottom) {
-            VStack(spacing: 0) {
-                // Search Bar
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(theme.outline)
-                    TextField(theme.t("hadith_search_hint"), text: $searchQuery)
-                        .font(theme.scaledFont(size: 14.5))
-                        .foregroundStyle(theme.onSurface)
-                        .submitLabel(.search)
-                        .autocorrectionDisabled()
-                    if !searchQuery.isEmpty {
-                        Button { searchQuery = "" } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(theme.outline)
+            ScrollView {
+                LazyVStack(spacing: 14) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            let allLabel = theme.t("hadith_filter_all", theme.digits(String(allHadiths.count)))
+                            categoryChip(title: allLabel, selected: selectedCategory == nil) {
+                                selectedCategory = nil
+                            }
+                            ForEach(categories, id: \.self) { category in
+                                categoryChip(title: category, selected: selectedCategory == category) {
+                                    selectedCategory = (selectedCategory == category) ? nil : category
+                                }
+                            }
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(theme.t("tools_hadith_clear_search"))
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 4)
+                    }
+                    .padding(.horizontal, -20)
+
+                    if filteredHadiths.isEmpty {
+                        hadithEmptyState
+                    } else {
+                        ForEach(filteredHadiths) { hadith in
+                            hadithCard(hadith, isArabic: isArabic)
+                        }
                     }
                 }
-                .padding(.horizontal, 16)
-                .frame(minHeight: 48)
-                .sirajCardSurface(cornerRadius: 16, isElevated: true)
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
-                .padding(.bottom, 6)
-
-                // Category Chips
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        let allLabel = theme.t("hadith_filter_all", theme.digits(String(allHadiths.count)))
-                        categoryChip(title: allLabel, selected: selectedCategory == nil) {
-                            selectedCategory = nil
-                        }
-                        ForEach(categories, id: \.self) { category in
-                            categoryChip(title: category, selected: selectedCategory == category) {
-                                selectedCategory = (selectedCategory == category) ? nil : category
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 6)
-                }
-
-                // Hadith Cards
-                ScrollView {
-                    LazyVStack(spacing: 14) {
-                        if filteredHadiths.isEmpty {
-                            hadithEmptyState
-                        } else {
-                            ForEach(filteredHadiths) { hadith in
-                                hadithCard(hadith, isArabic: isArabic)
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 8)
-                    .padding(.bottom, 120)
-                }
-                .scrollIndicators(.hidden)
-                .scrollDismissesKeyboard(.interactively)
-                .sirajScrollEdgeEffects()
+                .padding(.bottom, 120)
             }
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .sirajScrollEdgeEffects()
 
             if showCopiedToast {
-                Text(theme.t("hadith_copied"))
-                    .font(theme.scaledFont(size: 13, weight: .bold))
-                    .foregroundStyle(theme.onPrimary)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(Capsule().fill(theme.primary))
-                    .padding(.bottom, 104)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(theme.primary)
+                    Text(theme.t("hadith_copied"))
+                        .font(theme.scaledFont(size: 13.5, weight: .semibold))
+                        .foregroundStyle(theme.onSurface)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .sirajFloatingGlass(in: Capsule(), interactive: false)
+                .padding(.bottom, 104)
+                .allowsHitTesting(false)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("hub_hadith_title"))
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(
+            text: $searchQuery,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: theme.t("hadith_search_hint")
+        )
         .onAppear {
             if let initialHadithId, detailHadith == nil {
                 detailHadith = allHadiths.first { $0.id == initialHadithId }
@@ -275,38 +258,32 @@ struct HadithLibraryView: View {
         }
         .padding(18)
         .sirajCardSurface(cornerRadius: 22)
+        .contextMenu {
+            Button {
+                copyHadith(hadith)
+            } label: {
+                Label(theme.t("quran_action_copy"), systemImage: "doc.on.doc")
+            }
+            ShareLink(item: shareBody(for: hadith)) {
+                Label(theme.t("quran_action_share"), systemImage: "square.and.arrow.up")
+            }
+        }
     }
 
     private var hadithEmptyState: some View {
-        VStack(spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(theme.primary.opacity(0.10))
-                    .frame(width: 64, height: 64)
-                Image(systemName: "book.closed.fill")
-                    .font(.system(size: 26))
-                    .foregroundStyle(theme.primary)
-            }
-            Text(theme.t("tools_hadith_empty_title"))
-                .font(theme.scaledFont(size: 16, weight: .bold))
-                .foregroundStyle(theme.onSurface)
-                .multilineTextAlignment(.center)
+        ContentUnavailableView {
+            Label(theme.t("tools_hadith_empty_title"), systemImage: "book.closed")
+        } description: {
             Text(theme.t("tools_hadith_empty_body"))
-                .font(theme.scaledFont(size: 14))
-                .foregroundStyle(theme.onSurfaceVariant)
-                .multilineTextAlignment(.center)
-            Button {
+        } actions: {
+            Button(theme.t("tools_hadith_clear_search")) {
                 searchQuery = ""
                 selectedCategory = nil
-            } label: {
-                Text(theme.t("tools_hadith_clear_search"))
-                    .font(theme.scaledFont(size: 14, weight: .bold))
-                    .foregroundStyle(theme.primary)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.borderedProminent)
+            .tint(theme.primary)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
+        .padding(.vertical, 32)
     }
 
     private func shareBody(for hadith: OfflineDailyHadith) -> String {

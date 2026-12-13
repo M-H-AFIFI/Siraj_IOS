@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import SirajCore
 
 struct BookmarksView: View {
@@ -63,172 +64,184 @@ struct BookmarksView: View {
     @ViewBuilder
     private var bookmarksList: some View {
         if quranStore.bookmarks.isEmpty {
-            VStack(spacing: 12) {
-                Spacer()
-                Image(systemName: "bookmark")
-                    .font(.system(size: 48))
-                    .foregroundStyle(theme.outline.opacity(0.5))
+            ContentUnavailableView {
+                Label(theme.t("quran_action_bookmarks"), systemImage: "bookmark")
+            } description: {
                 Text(theme.t("quran_no_bookmarks"))
-                    .font(theme.scaledFont(size: 15, weight: .medium))
-                    .foregroundStyle(theme.outline)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-                Spacer()
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollView {
-                LazyVStack(spacing: 10) {
-                    ForEach(quranStore.bookmarks) { bm in
-                        HStack(spacing: 10) {
-                            Button {
-                                onOpenAyah(bm.surahNumber, bm.ayahNumber)
-                            } label: {
-                                HStack(spacing: 14) {
-                                    ZStack {
-                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                            .fill(theme.primary.opacity(0.12))
-                                            .frame(width: 40, height: 40)
-                                        Image(systemName: bm.isPageBookmark ? "book.fill" : "bookmark.fill")
+            List {
+                ForEach(quranStore.bookmarks) { bm in
+                    Button {
+                        onOpenAyah(bm.surahNumber, bm.ayahNumber)
+                    } label: {
+                        HStack(spacing: 14) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(theme.primary.opacity(0.12))
+                                    .frame(width: 40, height: 40)
+                                Image(systemName: bm.isPageBookmark ? "book.fill" : "bookmark.fill")
+                                    .foregroundStyle(theme.primary)
+                            }
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                if let page = bm.pageNumber {
+                                    Text(theme.t("reader_page_bookmark_name", theme.digits(String(page))))
+                                        .font(theme.scaledFont(size: 15.5, weight: .black))
+                                        .foregroundStyle(theme.onSurface)
+                                    Text(theme.t("reader_page_bookmark_detail", bm.surahName, theme.digits(String(bm.ayahNumber))))
+                                        .font(theme.scaledFont(size: 12.5))
+                                        .foregroundStyle(theme.onSurfaceVariant)
+                                } else {
+                                    Text(bm.surahName)
+                                        .font(theme.scaledFont(size: 15.5, weight: .black))
+                                        .foregroundStyle(theme.onSurface)
+                                    Text(theme.t("quran_ayah_label", theme.digits(String(bm.ayahNumber))))
+                                        .font(theme.scaledFont(size: 12.5))
+                                        .foregroundStyle(theme.onSurfaceVariant)
+                                    if let custom = bm.name, !custom.isEmpty {
+                                        Text(custom)
+                                            .font(theme.scaledFont(size: 12.5, weight: .semibold))
                                             .foregroundStyle(theme.primary)
                                     }
-
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        if let page = bm.pageNumber {
-                                            Text(theme.t("reader_page_bookmark_name", theme.digits(String(page))))
-                                                .font(theme.scaledFont(size: 15.5, weight: .black))
-                                                .foregroundStyle(theme.onSurface)
-                                            Text(theme.t("reader_page_bookmark_detail", bm.surahName, theme.digits(String(bm.ayahNumber))))
-                                                .font(theme.scaledFont(size: 12.5))
-                                                .foregroundStyle(theme.onSurfaceVariant)
-                                        } else {
-                                            Text(bm.surahName)
-                                                .font(theme.scaledFont(size: 15.5, weight: .black))
-                                                .foregroundStyle(theme.onSurface)
-                                            Text(theme.t("quran_ayah_label", theme.digits(String(bm.ayahNumber))))
-                                                .font(theme.scaledFont(size: 12.5))
-                                                .foregroundStyle(theme.onSurfaceVariant)
-                                            if let custom = bm.name, !custom.isEmpty {
-                                                Text(custom)
-                                                    .font(theme.scaledFont(size: 12.5, weight: .semibold))
-                                                    .foregroundStyle(theme.primary)
-                                            }
-                                        }
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
                                 }
-                                .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .frame(maxWidth: .infinity, alignment: .leading)
 
-                            Button {
-                                quranStore.removeBookmark(bm)
-                            } label: {
-                                Image(systemName: "trash")
-                                    .foregroundStyle(theme.error.opacity(0.75))
-                                    .frame(width: 36, height: 36)
-                            }
-                            .buttonStyle(.plain)
+                            Image(systemName: "chevron.forward")
+                                .font(.system(size: 12.5, weight: .semibold))
+                                .foregroundStyle(theme.outline.opacity(0.65))
                         }
                         .padding(14)
                         .sirajCardSurface(cornerRadius: 20)
+                        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 5, leading: 18, bottom: 5, trailing: 18))
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        Button(role: .destructive) {
+                            quranStore.removeBookmark(bm)
+                        } label: {
+                            Label(theme.t("action_delete"), systemImage: "trash")
+                        }
+                    }
+                    .contextMenu {
+                        Button {
+                            onOpenAyah(bm.surahNumber, bm.ayahNumber)
+                        } label: {
+                            Label(theme.t("quran_continue_reading"), systemImage: "book.pages")
+                        }
+                        Button(role: .destructive) {
+                            quranStore.removeBookmark(bm)
+                        } label: {
+                            Label(theme.t("action_delete"), systemImage: "trash")
+                        }
                     }
                 }
-                .padding(.horizontal, 18)
-                .padding(.bottom, 108)
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .scrollIndicators(.hidden)
             .sirajScrollEdgeEffects()
+            .safeAreaInset(edge: .bottom) {
+                Color.clear.frame(height: 88)
+            }
         }
     }
 
     @ViewBuilder
     private var notesList: some View {
         if quranStore.notes.isEmpty {
-            VStack(spacing: 12) {
-                Spacer()
-                Image(systemName: "note.text")
-                    .font(.system(size: 48))
-                    .foregroundStyle(theme.outline.opacity(0.5))
+            ContentUnavailableView {
+                Label(theme.t("bookmarks_saved_notes"), systemImage: "note.text")
+            } description: {
                 Text(theme.t("quran_polish_action_note_description"))
-                    .font(theme.scaledFont(size: 15, weight: .medium))
-                    .foregroundStyle(theme.outline)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
-                Spacer()
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollView {
-                LazyVStack(spacing: 10) {
-                    ForEach(quranStore.notes) { note in
-                        let sName = quranStore.surahs.first(where: { $0.number == note.surahNumber })
-                            .map { SurahNames.forLanguage($0, language: theme.language) }
-                            ?? theme.t("surah_number_fallback", theme.digits(String(note.surahNumber)))
+            List {
+                ForEach(quranStore.notes) { note in
+                    let sName = quranStore.surahs.first(where: { $0.number == note.surahNumber })
+                        .map { SurahNames.forLanguage($0, language: theme.language) }
+                        ?? theme.t("surah_number_fallback", theme.digits(String(note.surahNumber)))
+                    Button {
+                        onOpenAyah(note.surahNumber, note.ayahNumber)
+                    } label: {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack {
-                                Button {
-                                    onOpenAyah(note.surahNumber, note.ayahNumber)
-                                } label: {
-                                    Text("\(sName) • \(theme.t("ayah_number_label", theme.digits(String(note.ayahNumber))))")
-                                        .font(theme.scaledFont(size: 12, weight: .bold))
-                                        .foregroundStyle(theme.primary)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 4)
-                                        .background(theme.primary.opacity(0.11), in: RoundedRectangle(cornerRadius: 8))
-                                }
-                                .buttonStyle(.plain)
+                                Text("\(sName) • \(theme.t("ayah_number_label", theme.digits(String(note.ayahNumber))))")
+                                    .font(theme.scaledFont(size: 12, weight: .bold))
+                                    .foregroundStyle(theme.primary)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 4)
+                                    .background(theme.primary.opacity(0.11), in: RoundedRectangle(cornerRadius: 8))
 
                                 Spacer()
 
-                                Button {
-                                    editedContent = note.content
-                                    editingNote = note
-                                } label: {
-                                    Image(systemName: "pencil")
-                                        .font(.system(size: 14))
-                                        .foregroundStyle(theme.onSurfaceVariant)
-                                        .frame(width: 32, height: 32)
-                                }
-                                .buttonStyle(.plain)
-
-                                Button {
-                                    quranStore.deleteNote(note)
-                                } label: {
-                                    Image(systemName: "trash")
-                                        .font(.system(size: 14))
-                                        .foregroundStyle(theme.error.opacity(0.75))
-                                        .frame(width: 32, height: 32)
-                                }
-                                .buttonStyle(.plain)
+                                Text(Date(timeIntervalSince1970: note.timestamp).formatted(date: .abbreviated, time: .shortened))
+                                    .font(theme.scaledFont(size: 11))
+                                    .foregroundStyle(theme.outline)
                             }
 
-                            Button {
-                                onOpenAyah(note.surahNumber, note.ayahNumber)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text(note.content)
-                                        .font(theme.scaledFont(size: 15))
-                                        .foregroundStyle(theme.onSurface)
-                                        .lineLimit(6)
-                                        .multilineTextAlignment(.leading)
-
-                                    Text(Date(timeIntervalSince1970: note.timestamp).formatted(date: .abbreviated, time: .shortened))
-                                        .font(theme.scaledFont(size: 11))
-                                        .foregroundStyle(theme.outline)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
+                            Text(note.content)
+                                .font(theme.scaledFont(size: 15))
+                                .foregroundStyle(theme.onSurface)
+                                .lineLimit(6)
+                                .multilineTextAlignment(.leading)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
                         .sirajCardSurface(cornerRadius: 20)
+                        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 5, leading: 18, bottom: 5, trailing: 18))
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        Button(role: .destructive) {
+                            quranStore.deleteNote(note)
+                        } label: {
+                            Label(theme.t("action_delete"), systemImage: "trash")
+                        }
+                        Button {
+                            editedContent = note.content
+                            editingNote = note
+                        } label: {
+                            Label(theme.t("bookmarks_edit_note"), systemImage: "pencil")
+                        }
+                        .tint(theme.primary)
+                    }
+                    .contextMenu {
+                        Button {
+                            editedContent = note.content
+                            editingNote = note
+                        } label: {
+                            Label(theme.t("bookmarks_edit_note"), systemImage: "pencil")
+                        }
+                        Button {
+                            UIPasteboard.general.string = note.content
+                        } label: {
+                            Label(theme.t("quran_action_copy"), systemImage: "doc.on.doc")
+                        }
+                        Button(role: .destructive) {
+                            quranStore.deleteNote(note)
+                        } label: {
+                            Label(theme.t("action_delete"), systemImage: "trash")
+                        }
                     }
                 }
-                .padding(.horizontal, 18)
-                .padding(.bottom, 108)
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .scrollIndicators(.hidden)
             .sirajScrollEdgeEffects()
+            .safeAreaInset(edge: .bottom) {
+                Color.clear.frame(height: 88)
+            }
         }
     }
 

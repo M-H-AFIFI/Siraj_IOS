@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import SirajCore
 
 struct ReaderDestination: Identifiable, Hashable {
@@ -152,12 +153,12 @@ struct SurahListView: View {
         let directPage = isSearching ? QuranSearchParser.parseDirectPage(searchQuery, totalPages: edition.totalPages) : nil
         let juzSummaries = loadedJuzSummaries.isEmpty ? quranStore.cachedJuzSummaries(for: edition) : loadedJuzSummaries
 
-        return ScrollView {
-            LazyVStack(spacing: 10) {
-                searchBar
-                    .padding(.top, 4)
+        return ScrollViewReader { scrollProxy in
+            ScrollView {
+                LazyVStack(spacing: 10) {
+                    Color.clear.frame(height: 0).id("quran_top")
 
-                if isSearching {
+                    if isSearching {
                     searchFilterChips(surahCount: filteredSurahs.count, ayahCount: ayahSearchResults.count)
                     searchResultsContent(
                         surahs: filteredSurahs,
@@ -259,50 +260,38 @@ struct SurahListView: View {
                     }
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.bottom, 118)
-        }
-        .scrollIndicators(.hidden)
-        .scrollDismissesKeyboard(.interactively)
-        .sirajScrollEdgeEffects()
-        .scrollCollapseTracker(
-            enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact
-        ) { collapsed in
-            if appState.isTabBarCollapsed != collapsed {
-                appState.isTabBarCollapsed = collapsed
+                .padding(.horizontal, 18)
+                .padding(.top, 6)
+                .padding(.bottom, 118)
             }
-        }
-        .onChange(of: searchQuery) { _, newValue in
-            runSearch(newValue)
-        }
-    }
-
-    private var searchBar: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(searchQuery.isEmpty ? theme.onSurfaceVariant : theme.primary)
-
-            TextField(theme.t("quran_index_search_hint"), text: $searchQuery)
-                .font(theme.scaledFont(size: 14.5))
-                .foregroundStyle(theme.onSurface)
-                .submitLabel(.search)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-
-            if !searchQuery.isEmpty {
-                Button {
-                    searchQuery = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(theme.onSurfaceVariant)
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .sirajScrollEdgeEffects()
+            .scrollCollapseTracker(
+                enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact
+            ) { collapsed in
+                if appState.isTabBarCollapsed != collapsed {
+                    appState.isTabBarCollapsed = collapsed
                 }
-                .buttonStyle(.plain)
+            }
+            .searchable(
+                text: $searchQuery,
+                placement: .navigationBarDrawer(displayMode: .automatic),
+                prompt: theme.t("quran_index_search_hint")
+            )
+            .onChange(of: searchQuery) { _, newValue in
+                runSearch(newValue)
+            }
+            .onChange(of: appState.tabReselectTokens[.quran] ?? 0) { _, _ in
+                if theme.motionEnabled {
+                    withAnimation(.easeOut(duration: 0.28)) {
+                        scrollProxy.scrollTo("quran_top", anchor: .top)
+                    }
+                } else {
+                    scrollProxy.scrollTo("quran_top", anchor: .top)
+                }
             }
         }
-        .padding(.horizontal, 14)
-        .frame(height: 48)
-        .sirajCardSurface(cornerRadius: 20)
     }
 
     private func continueReadingHero(position: ReadingPosition, surahs: [Surah]) -> some View {
@@ -415,6 +404,18 @@ struct SurahListView: View {
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(ScalePressButtonStyle(scale: 0.985))
+        .contextMenu {
+            Button {
+                onOpenReader(ReaderDestination(page: startPage, surahNumber: surah.number, ayahNumber: 1))
+            } label: {
+                Label(theme.t("quran_continue_reading"), systemImage: "book.pages")
+            }
+            Button {
+                UIPasteboard.general.string = SurahNames.forLanguage(surah, language: theme.language)
+            } label: {
+                Label(theme.t("quran_action_copy"), systemImage: "doc.on.doc")
+            }
+        }
     }
 
     private func juzRow(number: Int, summary: JuzSummary?) -> some View {
@@ -475,6 +476,18 @@ struct SurahListView: View {
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(ScalePressButtonStyle(scale: 0.985))
+        .contextMenu {
+            Button {
+                onOpenReader(ReaderDestination(page: startPage, surahNumber: boundary.surah, ayahNumber: boundary.ayah))
+            } label: {
+                Label(theme.t("quran_continue_reading"), systemImage: "book.pages")
+            }
+            Button {
+                UIPasteboard.general.string = theme.t("quran_juz_label", theme.digits(String(number)))
+            } label: {
+                Label(theme.t("quran_action_copy"), systemImage: "doc.on.doc")
+            }
+        }
     }
 
     private func searchFilterChips(surahCount: Int, ayahCount: Int) -> some View {
@@ -617,19 +630,12 @@ struct SurahListView: View {
                     .buttonStyle(.plain)
                 }
             } else if surahs.isEmpty && exactRef == nil && directPage == nil {
-                VStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 28))
-                        .foregroundStyle(theme.primary.opacity(0.65))
-                    Text(theme.t("quran_polish_no_results_title"))
-                        .font(theme.scaledFont(size: 16, weight: .bold))
-                        .foregroundStyle(theme.onSurface)
+                ContentUnavailableView {
+                    Label(theme.t("quran_polish_no_results_title"), systemImage: "magnifyingglass")
+                } description: {
                     Text(theme.t("quran_polish_no_results_body"))
-                        .font(theme.scaledFont(size: 13))
-                        .foregroundStyle(theme.onSurfaceVariant)
-                        .multilineTextAlignment(.center)
                 }
-                .padding(.vertical, 36)
+                .padding(.vertical, 28)
             }
         }
     }
@@ -637,7 +643,7 @@ struct SurahListView: View {
     private func highlightedAyahText(_ text: String, normalizedQuery: String) -> Text {
         let ranges = ArabicSearchText.matchRanges(in: text, normalizedQuery: normalizedQuery)
         guard !ranges.isEmpty else {
-            return Text(text).foregroundColor(theme.onSurface)
+            return Text(text).foregroundStyle(theme.onSurface)
         }
         var attr = AttributedString(text)
         attr.foregroundColor = theme.onSurface

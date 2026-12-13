@@ -74,51 +74,37 @@ struct LocationSettingsView: View {
                     .sirajCardSurface(cornerRadius: 14)
                 }
 
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(theme.primary)
-                    TextField(theme.t("settings_search_city_hint"), text: $query)
-                        .font(theme.scaledFont(size: 14.5))
-                        .foregroundStyle(theme.onSurface)
-                        .submitLabel(.search)
-                        .autocorrectionDisabled()
-                    if !query.isEmpty {
-                        Button { query = "" } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(theme.outline)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 14)
-                .frame(minHeight: 46)
-                .sirajCardSurface(cornerRadius: 16)
-
-                LazyVStack(spacing: 8) {
-                    ForEach(Cities.search(query)) { city in
-                        Button {
-                            apply(place: Place.fromCity(city), manual: true)
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(city.displayName(language: theme.language))
-                                        .font(theme.scaledFont(size: 15, weight: .semibold))
-                                        .foregroundStyle(theme.onSurface)
-                                    Text(city.displayCountry(language: theme.language))
-                                        .font(theme.scaledFont(size: 12))
-                                        .foregroundStyle(theme.onSurfaceVariant)
+                let matchingCities = Cities.search(query)
+                if matchingCities.isEmpty {
+                    ContentUnavailableView.search(text: query)
+                        .padding(.vertical, 32)
+                } else {
+                    LazyVStack(spacing: 8) {
+                        ForEach(matchingCities) { city in
+                            Button {
+                                apply(place: Place.fromCity(city), manual: true)
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(city.displayName(language: theme.language))
+                                            .font(theme.scaledFont(size: 15, weight: .semibold))
+                                            .foregroundStyle(theme.onSurface)
+                                        Text(city.displayCountry(language: theme.language))
+                                            .font(theme.scaledFont(size: 12))
+                                            .foregroundStyle(theme.onSurfaceVariant)
+                                    }
+                                    Spacer()
+                                    if appState.activePlace.cityName == city.name {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundStyle(theme.primary)
+                                    }
                                 }
-                                Spacer()
-                                if appState.activePlace.cityName == city.name {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(theme.primary)
-                                }
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 12)
+                                .sirajCardSurface(cornerRadius: 15)
                             }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 12)
-                            .sirajCardSurface(cornerRadius: 15)
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -131,6 +117,11 @@ struct LocationSettingsView: View {
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("settings_location"))
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(
+            text: $query,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: theme.t("settings_search_city_hint")
+        )
     }
 
     private func apply(place: Place, manual: Bool) {
