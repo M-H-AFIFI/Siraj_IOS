@@ -9,13 +9,13 @@ import SirajCore
 final class AdhanNotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
     static let shared = AdhanNotificationScheduler()
 
-    static let categoryId = "SIRAJ_ADHAN"
-    static let preFajrCategoryId = "SIRAJ_PRE_FAJR_WAKE"
-    static let backgroundWorkCategoryId = "SIRAJ_BG_WORK"
-    static let openActionId = "SIRAJ_OPEN_ADHAN"
-    static let dismissActionId = "SIRAJ_DISMISS_ADHAN"
-    static let markAwakeActionId = "SIRAJ_MARK_FAJR_AWAKE"
-    static let cancelWorkActionId = "SIRAJ_CANCEL_BG_WORK"
+    nonisolated static let categoryId = "SIRAJ_ADHAN"
+    nonisolated static let preFajrCategoryId = "SIRAJ_PRE_FAJR_WAKE"
+    nonisolated static let backgroundWorkCategoryId = "SIRAJ_BG_WORK"
+    nonisolated static let openActionId = "SIRAJ_OPEN_ADHAN"
+    nonisolated static let dismissActionId = "SIRAJ_DISMISS_ADHAN"
+    nonisolated static let markAwakeActionId = "SIRAJ_MARK_FAJR_AWAKE"
+    nonisolated static let cancelWorkActionId = "SIRAJ_CANCEL_BG_WORK"
 
     // Read the compiled Info.plist identifier first so sideload bundle-ID rewriting stays in sync.
     static var refreshTaskIdentifier: String {

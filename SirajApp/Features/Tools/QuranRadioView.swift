@@ -108,7 +108,11 @@ struct QuranRadioView: View {
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("radio_live_title"))
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $searchQuery, prompt: theme.t("radio_search_hint"))
+        .searchable(
+            text: $searchQuery,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: theme.t("radio_search_hint")
+        )
     }
 
     private var headerBanner: some View {

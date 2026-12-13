@@ -50,6 +50,7 @@ struct FloatingTabBar: View {
     var dockNamespace: Namespace.ID? = nil
     var onReselectTab: ((SirajTab) -> Void)? = nil
     @Namespace private var pillNamespace
+    @GestureState private var isScrubbingGesture = false
     @State private var scrubbingTab: SirajTab?
     @State private var dockWidth: CGFloat = 0
 
@@ -129,6 +130,9 @@ struct FloatingTabBar: View {
         .sirajGlassEffectID("floating_tab_dock", in: dockNamespace)
         .simultaneousGesture(
             DragGesture(minimumDistance: 10, coordinateSpace: .local)
+                .updating($isScrubbingGesture) { _, state, _ in
+                    state = true
+                }
                 .onChanged { value in
                     guard dockWidth > 0 else { return }
                     let tabs = SirajTab.allCases
@@ -144,16 +148,17 @@ struct FloatingTabBar: View {
                     }
                 }
                 .onEnded { _ in
-                    if let target = scrubbingTab {
-                        if selectedTab == target {
-                            onReselectTab?(target)
-                        } else {
-                            selectedTab = target
-                        }
+                    if let target = scrubbingTab, selectedTab != target {
+                        selectedTab = target
                     }
                     scrubbingTab = nil
                 }
         )
+        .onChange(of: isScrubbingGesture) { _, active in
+            if !active && scrubbingTab != nil {
+                scrubbingTab = nil
+            }
+        }
         .padding(.horizontal, horizontalInset)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity)

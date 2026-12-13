@@ -78,54 +78,58 @@ struct RootView: View {
                     }
                 }
 
-                SirajGlassContainer(spacing: 12) {
-                    VStack(spacing: 8) {
-                        if appState.radioStore.hasMiniPlayer && (appState.radioStore.isPlaying || appState.radioStore.isBuffering || !appState.audioStore.hasAnyMiniPlayer) {
-                            QuranRadioMiniPlayer(
-                                radioStore: appState.radioStore,
-                                dockNamespace: dockGlassNamespace,
-                                onOpenPlayer: { appState.showRadioPlayer = true }
-                            )
-                            .padding(.horizontal, dockCollapsed ? 24 : 0)
-                            .padding(.bottom, showTabBar ? 0 : 8)
-                            .animation(theme.motionEnabled ? .spring(response: 0.32, dampingFraction: 0.84) : nil, value: dockCollapsed)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-                        } else if appState.audioStore.hasAnyMiniPlayer {
-                            QuranMiniPlayer(
-                                appState: appState,
-                                audioStore: appState.audioStore,
-                                dockNamespace: dockGlassNamespace,
-                                onOpenReader: { dest in
-                                    if appState.quranStore.assetState.isReady {
-                                        appState.activeReader = dest
-                                    } else {
-                                        appState.selectedTab = .quran
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    SirajGlassContainer(spacing: 12) {
+                        VStack(spacing: 8) {
+                            if appState.radioStore.hasMiniPlayer && (appState.radioStore.isPlaying || appState.radioStore.isBuffering || !appState.audioStore.hasAnyMiniPlayer) {
+                                QuranRadioMiniPlayer(
+                                    radioStore: appState.radioStore,
+                                    dockNamespace: dockGlassNamespace,
+                                    onOpenPlayer: { appState.showRadioPlayer = true }
+                                )
+                                .padding(.horizontal, dockCollapsed ? 24 : 0)
+                                .padding(.bottom, showTabBar ? 0 : 8)
+                                .animation(theme.motionEnabled ? .spring(response: 0.32, dampingFraction: 0.84) : nil, value: dockCollapsed)
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                            } else if appState.audioStore.hasAnyMiniPlayer {
+                                QuranMiniPlayer(
+                                    appState: appState,
+                                    audioStore: appState.audioStore,
+                                    dockNamespace: dockGlassNamespace,
+                                    onOpenReader: { dest in
+                                        if appState.quranStore.assetState.isReady {
+                                            appState.activeReader = dest
+                                        } else {
+                                            appState.selectedTab = .quran
+                                        }
+                                    },
+                                    onOpenListenPlayer: {
+                                        appState.showListenPlayer = true
                                     }
-                                },
-                                onOpenListenPlayer: {
-                                    appState.showListenPlayer = true
-                                }
-                            )
-                            .padding(.horizontal, dockCollapsed ? 24 : 0)
-                            .padding(.bottom, showTabBar ? 0 : 8)
-                            .animation(theme.motionEnabled ? .spring(response: 0.32, dampingFraction: 0.84) : nil, value: dockCollapsed)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-                        }
+                                )
+                                .padding(.horizontal, dockCollapsed ? 24 : 0)
+                                .padding(.bottom, showTabBar ? 0 : 8)
+                                .animation(theme.motionEnabled ? .spring(response: 0.32, dampingFraction: 0.84) : nil, value: dockCollapsed)
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                            }
 
-                        if showTabBar {
-                            FloatingTabBar(
-                                selectedTab: $appState.selectedTab,
-                                isCollapsed: appState.isTabBarCollapsed,
-                                dockNamespace: dockGlassNamespace,
-                                onReselectTab: { tab in
-                                    appState.reselectTab(tab)
-                                }
-                            )
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                            if showTabBar {
+                                FloatingTabBar(
+                                    selectedTab: $appState.selectedTab,
+                                    isCollapsed: appState.isTabBarCollapsed,
+                                    dockNamespace: dockGlassNamespace,
+                                    onReselectTab: { tab in
+                                        appState.reselectTab(tab)
+                                    }
+                                )
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                            }
                         }
                     }
+                    .animation(theme.motionEnabled ? .spring(response: 0.28, dampingFraction: 0.86) : nil, value: showTabBar)
                 }
-                .animation(theme.motionEnabled ? .spring(response: 0.28, dampingFraction: 0.86) : nil, value: showTabBar)
+                .ignoresSafeArea(.keyboard, edges: .bottom)
             }
         }
         .onChange(of: appState.activeAdhanAlert) { _, alert in

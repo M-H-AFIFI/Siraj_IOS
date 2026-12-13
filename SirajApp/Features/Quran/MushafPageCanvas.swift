@@ -1464,7 +1464,7 @@ final class PageFontAyahUIView: UIView {
             var kept = Array(lines.prefix(maxLines))
             if var last = kept.last {
                 let ellipsisRoom = textPx * 0.9
-                while last.count > 1 && last.reduce(CGFloat(0)) { $0 + $1.emWidth * textPx } + ellipsisRoom > limit {
+                while last.count > 1 && last.reduce(CGFloat(0), { $0 + $1.emWidth * textPx }) + ellipsisRoom > limit {
                     last.removeLast()
                 }
                 kept[kept.count - 1] = last

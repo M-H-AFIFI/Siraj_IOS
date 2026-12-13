@@ -165,7 +165,11 @@ struct ListenHubView: View {
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(theme.t("listen_title"))
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $searchQuery, prompt: theme.t("listen_search_hint"))
+        .searchable(
+            text: $searchQuery,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: theme.t("listen_search_hint")
+        )
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -647,7 +651,11 @@ struct ListenReciterView: View {
         .sirajScreenBackdrop(activePrayer: appState.prayerDay.next?.type)
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, prompt: theme.t("listen_search_surah_hint"))
+        .searchable(
+            text: $query,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: theme.t("listen_search_surah_hint")
+        )
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {

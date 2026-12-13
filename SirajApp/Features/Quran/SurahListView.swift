@@ -276,7 +276,7 @@ struct SurahListView: View {
             }
             .searchable(
                 text: $searchQuery,
-                placement: .navigationBarDrawer(displayMode: .automatic),
+                placement: .navigationBarDrawer(displayMode: .always),
                 prompt: theme.t("quran_index_search_hint")
             )
             .onChange(of: searchQuery) { _, newValue in

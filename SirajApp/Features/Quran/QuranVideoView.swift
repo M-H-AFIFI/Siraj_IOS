@@ -834,10 +834,16 @@ struct QuranVideoView: View {
     }
 
     private func showToast(_ text: String) {
-        toastText = text
+        withAnimation(theme.motionEnabled ? .easeInOut(duration: 0.2) : nil) {
+            toastText = text
+        }
         Task {
             try? await Task.sleep(for: .seconds(2))
-            if toastText == text { toastText = nil }
+            if toastText == text {
+                withAnimation(theme.motionEnabled ? .easeInOut(duration: 0.2) : nil) {
+                    toastText = nil
+                }
+            }
         }
     }
 }
