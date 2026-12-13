@@ -897,20 +897,21 @@ struct QuranRadioMiniPlayer: View {
                     } label: {
                         ZStack {
                             Circle()
-                                .fill(theme.primary.opacity(0.14))
-                                .frame(width: 34, height: 34)
+                                .fill(theme.primary.opacity(theme.isDark ? 0.22 : 0.14))
+                                .frame(width: 36, height: 36)
                             if isBusy {
                                 ProgressView()
-                                    .scaleEffect(0.8)
+                                    .scaleEffect(0.76)
                                     .tint(theme.primary)
                             } else {
                                 Image(systemName: radioStore.hasError ? "arrow.clockwise" : (radioStore.isPlaying ? "pause.fill" : "play.fill"))
-                                    .font(.system(size: 13, weight: .bold))
+                                    .font(.system(size: 14.5, weight: .bold))
                                     .foregroundStyle(theme.primary)
+                                    .offset(x: (radioStore.isPlaying || radioStore.hasError) ? 0 : 1)
                             }
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ScalePressButtonStyle(scale: 0.90))
 
                     Button {
                         radioStore.stop()
@@ -918,20 +919,24 @@ struct QuranRadioMiniPlayer: View {
                         Image(systemName: "xmark")
                             .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(theme.onSurfaceVariant)
-                            .frame(width: 30, height: 34)
+                            .frame(width: 28, height: 36)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ScalePressButtonStyle(scale: 0.88))
                     .accessibilityLabel(theme.t("radio_stop"))
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.leading, 10)
+            .padding(.trailing, 8)
+            .frame(height: 56)
             .sirajFloatingGlass(
-                in: RoundedRectangle(cornerRadius: 24, style: .continuous),
+                in: RoundedRectangle(
+                    cornerRadius: theme.settings.navBarStyle == .rounded ? 22 : 28,
+                    style: .continuous
+                ),
                 interactive: true
             )
             .sirajGlassEffectID("bottom_mini_player", in: dockNamespace)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 16)
         }
     }
 }

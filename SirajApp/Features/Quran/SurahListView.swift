@@ -263,6 +263,7 @@ struct SurahListView: View {
             .padding(.bottom, 118)
         }
         .scrollIndicators(.hidden)
+        .sirajScrollEdgeEffects()
         .scrollCollapseTracker(
             enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact
         ) { collapsed in

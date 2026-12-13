@@ -15,7 +15,7 @@
     "about_share_desc": "انشر سراج واكسب أجر من يقرأ أو يصلي به",
     "about_share_dialog_title": "مشاركة تطبيق سراج",
     "about_share_label": "شارك التطبيق (الدال على الخير كفاعله)",
-    "about_share_text": "سراج: القرآن ومواقيت الصلاة والأذكار في تطبيق واحد مجاني بلا إعلانات.\nرابط التطبيق:\nhttps://play.google.com/store/apps/details?id=com.siiraj.app\nصفحة التطبيق:\nhttps://siiraj.vercel.app",
+    "about_share_text": "سراج: القرآن ومواقيت الصلاة والأذكار في تطبيق واحد مجاني بلا إعلانات.\nhttps://siiraj.vercel.app",
     "about_siraj_badge": "صُنع بحبٍّ للأمة الإسلامية",
     "about_siraj_screen_title": "عن سِراج",
     "about_story_body": "سراج مساحة هادئة وصادقة للعبادة: بلا إعلانات ولا اشتراكات ولا حسابات ولا تتبّع، ولا يرفع سراج شيئاً مما تقرؤه أو تحفظه. رفيق بسيط يعينك على قراءة القرآن، والمحافظة على صلاتك في وقتها، ومداومة الذكر.",
@@ -2360,7 +2360,9 @@
     "zakat_silver_price_label": "سعر غرام الفضة ({0})",
     "zakat_total_assets": "إجمالي الأصول",
     "zakat_total_cash": "إجمالي الأصول النقدية",
-    "zakat_total_due": "إجمالي الزكاة المستحقة"
+    "zakat_total_due": "إجمالي الزكاة المستحقة",
+    "about_contact_label": "تواصل معنا",
+    "about_contact_desc": "لسؤال أو اقتراح، أو خطأ وجدته"
   },
   "plurals": {
     "adhan_group_recordings": {

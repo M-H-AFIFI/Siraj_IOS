@@ -318,65 +318,81 @@ struct QuranMiniPlayer: View {
             HStack(spacing: 2) {
                 HStack(spacing: 2) {
                     Button(action: onPrev) {
-                        Image(systemName: "backward.end.fill")
-                            .font(.system(size: 14))
-                            .foregroundStyle(theme.onSurfaceVariant)
-                            .frame(width: 30, height: 34)
+                        Image(systemName: "backward.fill")
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(theme.onSurface.opacity(0.75))
+                            .frame(width: 30, height: 36)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ScalePressButtonStyle(scale: 0.88))
 
                     Button(action: onPlayPause) {
                         ZStack {
                             Circle()
-                                .stroke(theme.primary.opacity(0.20), lineWidth: 2.5)
-                            Circle()
-                                .trim(from: 0, to: progress)
-                                .stroke(theme.primary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                                .rotationEffect(.degrees(-90))
-                            Circle()
-                                .fill(theme.primary)
-                                .padding(3)
+                                .fill(theme.primary.opacity(theme.isDark ? 0.22 : 0.14))
                             if isBuffering {
                                 ProgressView()
-                                    .scaleEffect(0.7)
-                                    .tint(theme.onPrimary)
+                                    .scaleEffect(0.72)
+                                    .tint(theme.primary)
                             } else {
                                 Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                                    .font(.system(size: 14, weight: .bold))
-                                    .foregroundStyle(theme.onPrimary)
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(theme.primary)
+                                    .offset(x: isPlaying ? 0 : 1)
                             }
                         }
-                        .frame(width: 38, height: 38)
+                        .frame(width: 36, height: 36)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ScalePressButtonStyle(scale: 0.90))
 
                     Button(action: onNext) {
-                        Image(systemName: "forward.end.fill")
-                            .font(.system(size: 14))
-                            .foregroundStyle(theme.onSurfaceVariant)
-                            .frame(width: 30, height: 34)
+                        Image(systemName: "forward.fill")
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(theme.onSurface.opacity(0.75))
+                            .frame(width: 30, height: 36)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ScalePressButtonStyle(scale: 0.88))
                 }
                 .environment(\.layoutDirection, .leftToRight)
 
                 Button(action: onClose) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(theme.onSurfaceVariant)
-                        .frame(width: 26, height: 34)
+                        .frame(width: 28, height: 36)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ScalePressButtonStyle(scale: 0.88))
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.leading, 10)
+        .padding(.trailing, 8)
+        .frame(height: 56)
+        .overlay(alignment: .bottom) {
+            if progress > 0.002 {
+                GeometryReader { geo in
+                    let clamped = min(1.0, max(0.0, progress))
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(theme.onSurface.opacity(0.08))
+                        Capsule()
+                            .fill(theme.primary)
+                            .frame(width: max(4, geo.size.width * clamped))
+                    }
+                }
+                .frame(height: 2.5)
+                .padding(.horizontal, theme.settings.navBarStyle == .rounded ? 18 : 26)
+                .padding(.bottom, 3)
+                .environment(\.layoutDirection, .leftToRight)
+                .allowsHitTesting(false)
+            }
+        }
         .sirajFloatingGlass(
-            in: RoundedRectangle(cornerRadius: 24, style: .continuous),
+            in: RoundedRectangle(
+                cornerRadius: theme.settings.navBarStyle == .rounded ? 22 : 28,
+                style: .continuous
+            ),
             interactive: true
         )
         .sirajGlassEffectID("bottom_mini_player", in: dockNamespace)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 16)
     }
 }
 

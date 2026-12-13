@@ -51,21 +51,17 @@ struct FloatingTabBar: View {
     var body: some View {
         let collapsed = theme.settings.isNavAlwaysCompact || (theme.settings.isNavShrinkEnabled && isCollapsed)
         let isRoundedStyle = theme.settings.navBarStyle == .rounded
-        let dockHeight: CGFloat = collapsed ? 52 : 66
-        let horizontalInset: CGFloat = collapsed ? 44 : 12
-        let cornerRadius: CGFloat = isRoundedStyle ? (collapsed ? 18 : 22) : dockHeight / 2
-        let pillHeight: CGFloat = collapsed ? 36 : 32
-        let pillCorner: CGFloat = isRoundedStyle ? (collapsed ? 11 : 12) : pillHeight / 2
+        let dockHeight: CGFloat = collapsed ? 50 : 62
+        let horizontalInset: CGFloat = collapsed ? 46 : 16
+        let cornerRadius: CGFloat = isRoundedStyle ? (collapsed ? 18 : 24) : dockHeight / 2
+        let innerRadius: CGFloat = isRoundedStyle ? (collapsed ? 14 : 20) : (dockHeight - 8) / 2
         let dockShape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        let pillShape = RoundedRectangle(cornerRadius: pillCorner, style: .continuous)
+        let lensShape = RoundedRectangle(cornerRadius: innerRadius, style: .continuous)
 
         let selectedColor = theme.primary
-        let idleColor = theme.onSurfaceVariant.opacity(theme.isDark ? 0.85 : 0.78)
-        let pillFillColor = theme.isGlass
-            ? theme.primary.opacity(theme.isDark ? 0.24 : 0.14)
-            : (theme.isDark ? theme.primary.opacity(0.20) : theme.primary.opacity(0.12))
+        let idleColor = theme.onSurface.opacity(theme.isDark ? 0.68 : 0.62)
 
-        HStack(spacing: 0) {
+        HStack(spacing: 2) {
             ForEach(SirajTab.allCases) { tab in
                 let isSelected = selectedTab == tab
                 Button {
@@ -75,41 +71,37 @@ struct FloatingTabBar: View {
                     guard selectedTab != tab else { return }
                     selectedTab = tab
                 } label: {
-                    VStack(spacing: collapsed ? 0 : 2) {
-                        ZStack {
-                            if isSelected {
-                                activePill(
-                                    shape: pillShape,
-                                    fill: pillFillColor,
-                                    accent: selectedColor
-                                )
+                    // Full-height Apple Liquid Glass lens wraps icon and label together inside the dock.
+                    ZStack {
+                        if isSelected {
+                            activeSelectionLens(shape: lensShape, accent: selectedColor)
                                 .matchedGeometryEffect(id: "active_tab_pill", in: pillNamespace)
-                            }
-                            tabIcon(for: tab, selected: isSelected)
-                                .frame(width: 23, height: 23)
-                                .foregroundStyle(isSelected ? selectedColor : idleColor)
-                                .scaleEffect(isSelected ? 1.05 : 1.0)
                         }
-                        .frame(maxWidth: collapsed ? 44 : 58)
-                        .frame(height: pillHeight)
-                        .padding(.horizontal, 3)
 
-                        if !collapsed {
-                            Text(theme.t(tab.titleKey))
-                                .font(.system(size: min(11 * theme.textScale, 13.0), weight: isSelected ? .bold : .medium))
+                        VStack(spacing: collapsed ? 0 : 2.5) {
+                            tabIcon(for: tab, selected: isSelected)
+                                .frame(width: collapsed ? 22 : 21, height: collapsed ? 22 : 21)
                                 .foregroundStyle(isSelected ? selectedColor : idleColor)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
+                                .scaleEffect(isSelected ? 1.04 : 1.0)
+
+                            if !collapsed {
+                                Text(theme.t(tab.titleKey))
+                                    .font(.system(size: min(10.5 * theme.textScale, 12.0), weight: isSelected ? .semibold : .medium))
+                                    .foregroundStyle(isSelected ? selectedColor : idleColor)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
+                            }
                         }
+                        .padding(.horizontal, 4)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
+                    .contentShape(lensShape)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("tab_\(tab.titleKey)")
             }
         }
-        .padding(.horizontal, isRoundedStyle ? 6 : 4)
+        .padding(4)
         .frame(height: dockHeight)
         .sirajFloatingGlass(in: dockShape, interactive: true)
         .sirajGlassEffectID("floating_tab_dock", in: dockNamespace)
@@ -119,13 +111,13 @@ struct FloatingTabBar: View {
         .background(alignment: .bottom) {
             if !theme.isLiveBackground && !theme.isGlass {
                 Color.clear
-                    .frame(height: dockHeight + 30)
+                    .frame(height: dockHeight + 28)
                     .background(
                         LinearGradient(
                             stops: [
                                 .init(color: theme.background.opacity(0.0), location: 0.0),
-                                .init(color: theme.background.opacity(0.75), location: 0.45),
-                                .init(color: theme.background.opacity(0.96), location: 0.85),
+                                .init(color: theme.background.opacity(0.72), location: 0.45),
+                                .init(color: theme.background.opacity(0.95), location: 0.85),
                                 .init(color: theme.background.opacity(0.98), location: 1.0)
                             ],
                             startPoint: .top,
@@ -137,19 +129,19 @@ struct FloatingTabBar: View {
             }
         }
         .animation(theme.motionEnabled ? .spring(response: 0.30, dampingFraction: 0.80) : nil, value: collapsed)
-        .animation(theme.motionEnabled ? .spring(response: 0.28, dampingFraction: 0.78) : nil, value: selectedTab)
+        .animation(theme.motionEnabled ? .spring(response: 0.30, dampingFraction: 0.78) : nil, value: selectedTab)
     }
 
     @ViewBuilder
-    private func activePill(shape: RoundedRectangle, fill: Color, accent: Color) -> some View {
+    private func activeSelectionLens(shape: RoundedRectangle, accent: Color) -> some View {
         if theme.isGlass {
             shape
                 .fill(
                     LinearGradient(
                         stops: [
-                            .init(color: Color.white.opacity(theme.isDark ? 0.16 : 0.46), location: 0.0),
-                            .init(color: fill, location: 0.56),
-                            .init(color: accent.opacity(theme.isDark ? 0.18 : 0.12), location: 1.0)
+                            .init(color: Color.white.opacity(theme.isDark ? 0.14 : 0.52), location: 0.0),
+                            .init(color: accent.opacity(theme.isDark ? 0.22 : 0.13), location: 0.60),
+                            .init(color: accent.opacity(theme.isDark ? 0.16 : 0.10), location: 1.0)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
@@ -159,9 +151,9 @@ struct FloatingTabBar: View {
                     shape.strokeBorder(
                         LinearGradient(
                             stops: [
-                                .init(color: Color.white.opacity(theme.isDark ? 0.30 : 0.72), location: 0.0),
-                                .init(color: Color.white.opacity(0.04), location: 0.65),
-                                .init(color: accent.opacity(0.18), location: 1.0)
+                                .init(color: Color.white.opacity(theme.isDark ? 0.28 : 0.78), location: 0.0),
+                                .init(color: Color.white.opacity(0.04), location: 0.60),
+                                .init(color: accent.opacity(0.16), location: 1.0)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -171,10 +163,7 @@ struct FloatingTabBar: View {
                 }
         } else {
             shape
-                .fill(fill)
-                .overlay {
-                    shape.strokeBorder(accent.opacity(0.20), lineWidth: 1.0)
-                }
+                .fill(accent.opacity(theme.isDark ? 0.18 : 0.12))
         }
     }
 
@@ -187,7 +176,7 @@ struct FloatingTabBar: View {
                 .scaledToFit()
         } else {
             Image(systemName: selected ? "gearshape.fill" : "gearshape")
-                .font(.system(size: 20, weight: selected ? .semibold : .regular))
+                .font(.system(size: 19, weight: selected ? .semibold : .regular))
         }
     }
 }

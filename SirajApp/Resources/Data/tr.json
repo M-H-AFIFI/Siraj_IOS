@@ -15,7 +15,7 @@
     "about_share_desc": "Aileniz ve sevdiklerinizle paylaşarak sevaba ortak olun",
     "about_share_dialog_title": "Siraj Uygulamasını Paylaş",
     "about_share_label": "Uygulamayı Paylaş (Hayra Vesile Ol)",
-    "about_share_text": "Siraj: Kur'an, namaz vakitleri ve zikirler tek bir ücretsiz ve reklamsız uygulamada.\nGoogle Play:\nhttps://play.google.com/store/apps/details?id=com.siiraj.app\nWeb sitesi:\nhttps://siiraj.vercel.app",
+    "about_share_text": "Siraj: Kur'an, namaz vakitleri ve zikirler tek bir ücretsiz ve reklamsız uygulamada.\nhttps://siiraj.vercel.app",
     "about_siraj_badge": "Ümmet için sevgiyle yapıldı",
     "about_siraj_screen_title": "Siraj Hakkında",
     "about_story_body": "Siraj, ibadet için sakin ve dürüst bir alandır. Reklam, abonelik, hesap ya da takip yoktur ve Siraj okuduğunuz veya kaydettiğiniz hiçbir şeyi yüklemez. Kur'an okumanıza, namazlarınızı vaktinde kılmanıza ve zikrinizi sürdürmenize yardım eden sade bir yol arkadaşıdır.",
@@ -2360,7 +2360,9 @@
     "zakat_silver_price_label": "Gram Gümüş Fiyatı ({0})",
     "zakat_total_assets": "Toplam Varlık",
     "zakat_total_cash": "Toplam Nakit Varlıklar",
-    "zakat_total_due": "ÖDENECEK TOPLAM ZEKÂT"
+    "zakat_total_due": "ÖDENECEK TOPLAM ZEKÂT",
+    "about_contact_label": "Bize ulaşın",
+    "about_contact_desc": "Sorularınız, önerileriniz ya da bulduğunuz bir hata için"
   },
   "plurals": {
     "adhan_group_recordings": {

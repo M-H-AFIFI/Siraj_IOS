@@ -75,7 +75,7 @@ struct WorshipHubView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     screenHeader
                         .padding(.horizontal, 20)
                         .padding(.top, 10)
@@ -91,58 +91,58 @@ struct WorshipHubView: View {
                         .padding(.horizontal, 16)
                         .padding(.top, 22)
 
-                    Section {
-                        if !filteredCategories.isEmpty {
-                            sectionHeader(
-                                title: theme.t("categories"),
-                                subtitle: nil,
-                                trailing: theme.plural(
-                                    "azkar_category_count",
-                                    count: filteredCategories.count,
-                                    theme.digits(String(filteredCategories.count))
-                                )
+                    filterBar
+                        .padding(.top, 8)
+
+                    if !filteredCategories.isEmpty {
+                        sectionHeader(
+                            title: theme.t("categories"),
+                            subtitle: nil,
+                            trailing: theme.plural(
+                                "azkar_category_count",
+                                count: filteredCategories.count,
+                                theme.digits(String(filteredCategories.count))
                             )
-                            .padding(.horizontal, 20)
-                            .padding(.top, 14)
-                            .padding(.bottom, 10)
+                        )
+                        .padding(.horizontal, 20)
+                        .padding(.top, 12)
+                        .padding(.bottom, 10)
 
-                            LazyVGrid(columns: twoColGrid, spacing: 12) {
-                                ForEach(filteredCategories) { cat in
-                                    categoryCard(cat)
-                                }
-                            }
-                            .padding(.horizontal, 16)
-                        }
-
-                        if !filteredChapters.isEmpty {
-                            sectionHeader(
-                                title: theme.t("azkar_chapters_title"),
-                                subtitle: theme.t("azkar_chapter_source_badge"),
-                                trailing: theme.t("azkar_chapters_count", theme.digits(String(filteredChapters.count)))
-                            )
-                            .padding(.horizontal, 20)
-                            .padding(.top, 22)
-                            .padding(.bottom, 10)
-
-                            ForEach(filteredChapters) { chapter in
-                                chapterCard(chapter)
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 5)
+                        LazyVGrid(columns: twoColGrid, spacing: 12) {
+                            ForEach(filteredCategories) { cat in
+                                categoryCard(cat)
                             }
                         }
+                        .padding(.horizontal, 16)
+                    }
 
-                        if filteredCategories.isEmpty && filteredChapters.isEmpty {
-                            emptyResultsView
-                                .padding(.horizontal, 24)
-                                .padding(.vertical, 40)
+                    if !filteredChapters.isEmpty {
+                        sectionHeader(
+                            title: theme.t("azkar_chapters_title"),
+                            subtitle: theme.t("azkar_chapter_source_badge"),
+                            trailing: theme.t("azkar_chapters_count", theme.digits(String(filteredChapters.count)))
+                        )
+                        .padding(.horizontal, 20)
+                        .padding(.top, 22)
+                        .padding(.bottom, 10)
+
+                        ForEach(filteredChapters) { chapter in
+                            chapterCard(chapter)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 5)
                         }
-                    } header: {
-                        pinnedFilterBar
+                    }
+
+                    if filteredCategories.isEmpty && filteredChapters.isEmpty {
+                        emptyResultsView
+                            .padding(.horizontal, 24)
+                            .padding(.vertical, 40)
                     }
                 }
                 .padding(.bottom, 124)
             }
             .scrollIndicators(.hidden)
+            .sirajScrollEdgeEffects()
             .scrollCollapseTracker(
                 enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact
             ) { collapsed in
@@ -661,59 +661,56 @@ struct WorshipHubView: View {
         .sirajCardSurface(cornerRadius: 18)
     }
 
-    private var pinnedFilterBar: some View {
+    private var filterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(AzkarFilterTab.allCases) { tab in
-                    let isSelected = selectedTab == tab
-                    Button {
-                        if appState.settings.isHapticEnabled {
-                            UISelectionFeedbackGenerator().selectionChanged()
-                        }
-                        if theme.motionEnabled {
-                            withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+            SirajGlassContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    ForEach(AzkarFilterTab.allCases) { tab in
+                        let isSelected = selectedTab == tab
+                        Button {
+                            if appState.settings.isHapticEnabled {
+                                UISelectionFeedbackGenerator().selectionChanged()
+                            }
+                            if theme.motionEnabled {
+                                withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
+                                    selectedTab = tab
+                                }
+                            } else {
                                 selectedTab = tab
                             }
-                        } else {
-                            selectedTab = tab
-                        }
-                    } label: {
-                        Text(tab.label(language: theme.language))
-                            .font(theme.scaledFont(size: 13.5, weight: .semibold))
-                            .foregroundStyle(isSelected ? theme.onPrimary : theme.onSurface)
-                            .padding(.horizontal, 18)
-                            .frame(height: 40)
-                            .background {
-                                if isSelected {
-                                    Capsule()
-                                        .fill(theme.primary)
-                                        .shadow(color: theme.primary.opacity(0.4), radius: 6, y: 2)
-                                        .matchedGeometryEffect(id: "azkarFilterPill", in: filterPillNamespace)
-                                } else {
-                                    Capsule()
-                                        .fill(theme.isGlass ? SirajGlassSpec.resolve(theme: theme).cardOpticalTint : theme.surface)
-                                        .overlay(
-                                            Capsule().strokeBorder(
-                                                theme.isGlass
-                                                    ? AnyShapeStyle(SirajGlassSpec.resolve(theme: theme).specularRimGradient)
-                                                    : AnyShapeStyle(theme.outlineVariant.opacity(0.55)),
-                                                lineWidth: theme.isGlass ? 0.8 : 1
+                        } label: {
+                            Text(tab.label(language: theme.language))
+                                .font(theme.scaledFont(size: 13.5, weight: isSelected ? .bold : .semibold))
+                                .foregroundStyle(isSelected ? theme.onPrimary : theme.onSurface)
+                                .padding(.horizontal, 16)
+                                .frame(height: 38)
+                                .background {
+                                    if isSelected {
+                                        Capsule()
+                                            .fill(theme.primary)
+                                            .shadow(color: theme.primary.opacity(0.32), radius: 6, y: 2)
+                                            .matchedGeometryEffect(id: "azkarFilterPill", in: filterPillNamespace)
+                                    } else {
+                                        Capsule()
+                                            .fill(theme.isGlass ? SirajGlassSpec.resolve(theme: theme).cardOpticalTint : theme.surface)
+                                            .overlay(
+                                                Capsule().strokeBorder(
+                                                    theme.isGlass
+                                                        ? AnyShapeStyle(SirajGlassSpec.resolve(theme: theme).specularRimGradient)
+                                                        : AnyShapeStyle(theme.outlineVariant.opacity(0.45)),
+                                                    lineWidth: theme.isGlass ? 0.75 : 0.85
+                                                )
                                             )
-                                        )
+                                    }
                                 }
-                            }
+                        }
+                        .buttonStyle(ScalePressButtonStyle(scale: 0.96))
                     }
-                    .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .padding(.vertical, 6)
         }
-        .background(
-            (theme.isLiveBackground || theme.isGlass) && !theme.reduceGlassEffects
-                ? AnyShapeStyle(.ultraThinMaterial)
-                : AnyShapeStyle(theme.background.opacity(theme.isGlass ? 0.86 : 0.96))
-        )
     }
 
     // MARK: - Categories & Chapters

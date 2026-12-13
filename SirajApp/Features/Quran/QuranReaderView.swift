@@ -424,6 +424,7 @@ struct QuranReaderView: View {
                         }
                     }
             }
+            .sirajSheetSurface()
         }
         .sheet(isPresented: $showAudioOptions) {
             let activeSurah = appState.audioStore.readerActive ? appState.audioStore.readerSurah : (pageOpeningAyah?.surah ?? currentSurahNumber)
@@ -810,30 +811,31 @@ struct QuranReaderView: View {
             if isReaderDark { return colors.paper.opacity(0.48) }
             return colors.paper.opacity(0.42)
         }()
-        let corner: CGFloat = appState.settings.navBarStyle == .compact ? 24 : 16
+        let isPill = appState.settings.navBarStyle == .compact
+        let corner: CGFloat = isPill ? 23 : 16
         let islandShape = RoundedRectangle(cornerRadius: corner, style: .continuous)
         let juzNum = QuranTables.juzForPage(currentPage, edition: edition)
 
         return SirajGlassContainer(spacing: 8, alwaysActive: true) {
             HStack(spacing: 8) {
                 Button { dismiss() } label: {
-                    Image(systemName: theme.isRTL ? "arrow.right" : "arrow.left")
-                        .font(.system(size: 18, weight: .semibold))
+                    Image(systemName: theme.isRTL ? "chevron.right" : "chevron.left")
+                        .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(colors.ink)
-                        .frame(width: 48, height: 48)
+                        .frame(width: 46, height: 46)
                         .sirajFloatingGlass(in: islandShape, tint: islandBg, interactive: true, alwaysGlass: true)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ScalePressButtonStyle(scale: 0.92))
 
                 Button {
                     activeNavigatorTab = .surahs
                 } label: {
                     HStack(spacing: 8) {
                         Text(theme.digits(String(surahNumber)))
-                            .font(.system(size: 13, weight: .bold))
+                            .font(.system(size: 12.5, weight: .bold))
                             .foregroundStyle(accentColor)
-                            .frame(width: 32, height: 32)
-                            .background(accentColor.opacity(isReaderDark ? 0.22 : 0.13), in: RoundedRectangle(cornerRadius: corner > 20 ? 16 : 10))
+                            .frame(width: 30, height: 30)
+                            .background(accentColor.opacity(isReaderDark ? 0.22 : 0.13), in: RoundedRectangle(cornerRadius: isPill ? 15 : 10, style: .continuous))
 
                         VStack(alignment: .leading, spacing: 1) {
                             Text(surahTitle)
@@ -850,53 +852,53 @@ struct QuranReaderView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
 
                         Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(colors.ink.opacity(0.55))
                     }
                     .padding(.horizontal, 10)
-                    .frame(height: 48)
+                    .frame(height: 46)
                     .sirajFloatingGlass(in: islandShape, tint: islandBg, interactive: true, alwaysGlass: true)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ScalePressButtonStyle(scale: 0.97))
 
                 HStack(spacing: 0) {
                     Button {
                         togglePageBookmark(surahTitle: surahTitle)
                     } label: {
                         Image(systemName: isCurrentPageBookmarked ? "bookmark.fill" : "bookmark")
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(.system(size: 16.5, weight: .semibold))
                             .foregroundStyle(isCurrentPageBookmarked ? accentColor : colors.ink)
                             .scaleEffect(bookmarkBounce)
-                            .frame(width: 40, height: 48)
+                            .frame(width: 38, height: 46)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ScalePressButtonStyle(scale: 0.90))
 
                     Button {
                         appState.updateSettings { $0.isQuranPageView.toggle() }
                         Task { await reloadSurahAyahs() }
                     } label: {
                         Image(systemName: isPageView ? "list.bullet" : "book.pages")
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(.system(size: 16.5, weight: .semibold))
                             .foregroundStyle(colors.ink)
-                            .frame(width: 40, height: 48)
+                            .frame(width: 38, height: 46)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ScalePressButtonStyle(scale: 0.90))
 
                     Button {
                         showSettingsSheet = true
                     } label: {
                         Image(systemName: "gearshape")
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(.system(size: 16.5, weight: .semibold))
                             .foregroundStyle(colors.ink)
-                            .frame(width: 40, height: 48)
+                            .frame(width: 38, height: 46)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ScalePressButtonStyle(scale: 0.90))
                 }
-                .padding(.horizontal, 2)
+                .padding(.horizontal, 4)
                 .sirajFloatingGlass(in: islandShape, tint: islandBg, interactive: true, alwaysGlass: true)
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 14)
         .padding(.top, 6)
     }
 
@@ -904,7 +906,10 @@ struct QuranReaderView: View {
         let barBg: Color = isMushafBlack
             ? Color(hex: 0xFF141418).opacity(0.72)
             : (isReaderDark ? colors.paper.opacity(0.50) : colors.paper.opacity(0.44))
-        let barShape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let barShape = RoundedRectangle(
+            cornerRadius: appState.settings.navBarStyle == .compact ? 28 : 22,
+            style: .continuous
+        )
         let reciter = Reciter.byId(appState.settings.selectedReciterId)
         let audio = appState.audioStore
         let activeAyah = audio.readerActive ? audio.readerAyah : (selectedAyahNumber ?? pageOpeningAyah?.ayah ?? 1)

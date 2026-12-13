@@ -154,6 +154,7 @@ struct SettingsHubView: View {
                 .padding(.bottom, 104)
             }
             .scrollIndicators(.hidden)
+            .sirajScrollEdgeEffects()
             .scrollCollapseTracker(
                 enabled: appState.settings.isNavShrinkEnabled && !appState.settings.isNavAlwaysCompact
             ) { collapsed in
@@ -201,7 +202,7 @@ struct SettingsHubView: View {
                         activeGuideSession = GuideSheetSession(topic: topic, isTour: isTour)
                     }
                 case .about:
-                    AboutSirajView(onShowWhatsNew: { appState.showWhatsNew = true })
+                    AboutSirajView(appState: appState, onShowWhatsNew: { appState.showWhatsNew = true })
                 }
             }
             .fullScreenCover(item: $activeGuideSession) { session in

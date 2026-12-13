@@ -704,6 +704,7 @@ struct QuranVideoView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle(theme.t("quran_video_pick_surah"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -712,6 +713,7 @@ struct QuranVideoView: View {
                 }
             }
         }
+        .sirajSheetSurface()
     }
 
     // MARK: - Actions

@@ -455,6 +455,19 @@ extension View {
     func sirajSheetSurface() -> some View {
         modifier(SirajSheetSurfaceModifier())
     }
+
+    @ViewBuilder
+    func sirajScrollEdgeEffects(_ edges: Edge.Set = [.top, .bottom]) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            self.scrollEdgeEffectStyle(.soft, for: edges)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
 }
 
 struct SirajRootBackdrop: View {

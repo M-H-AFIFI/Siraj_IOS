@@ -578,6 +578,7 @@ struct TafsirLibraryView: View {
                 Text(theme.t("tfs_remove_body"))
             }
         }
+        .sirajSheetSurface()
     }
 
     private var summaryCard: some View {

@@ -699,6 +699,7 @@ struct ListenPlayerView: View {
                         .id(idx)
                     }
                 }
+                .scrollContentBackground(.hidden)
                 .onAppear {
                     if audioStore.listeningIndex >= 0 {
                         proxy.scrollTo(audioStore.listeningIndex, anchor: .center)

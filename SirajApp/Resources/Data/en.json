@@ -15,7 +15,7 @@
     "about_share_desc": "Share Siraj with family and friends to earn ongoing reward",
     "about_share_dialog_title": "Share Siraj",
     "about_share_label": "Share Siraj",
-    "about_share_text": "Siraj: the Quran, prayer times and adhkar in one free app with no ads.\nGoogle play:\nhttps://play.google.com/store/apps/details?id=com.siiraj.app\nWebsite:\nhttps://siiraj.vercel.app",
+    "about_share_text": "Siraj: the Quran, prayer times and adhkar in one free app with no ads.\nhttps://siiraj.vercel.app",
     "about_siraj_badge": "Made with care for the Ummah",
     "about_siraj_screen_title": "About Siraj",
     "about_story_body": "Siraj is a quiet, honest place for worship. There are no ads, no subscriptions, no accounts and no tracking, and Siraj never uploads what you read or save. It is simply here to help you read the Quran, keep your prayers on time and stay with your dhikr.",
@@ -2360,7 +2360,9 @@
     "zakat_silver_price_label": "Silver Price / gram ({0})",
     "zakat_total_assets": "Total Assets",
     "zakat_total_cash": "Total cash",
-    "zakat_total_due": "TOTAL ZAKAT DUE"
+    "zakat_total_due": "TOTAL ZAKAT DUE",
+    "about_contact_label": "Contact us",
+    "about_contact_desc": "Questions, ideas, or a mistake you found"
   },
   "plurals": {
     "adhan_group_recordings": {

@@ -15,7 +15,7 @@
     "about_share_desc": "سراج کو اہل خانہ اور دوستوں کے ساتھ شیئر کریں اور ثواب کمائیں",
     "about_share_dialog_title": "سراج ایپ شیئر کریں",
     "about_share_label": "ایپ شیئر کریں (صدقہ جاریہ)",
-    "about_share_text": "سراج: قرآن، نماز کے اوقات اور اذکار ایک ہی مفت اور بغیر اشتہار ایپ میں۔\nگوگل پلے (Google Play):\nhttps://play.google.com/store/apps/details?id=com.siiraj.app\nویب سائٹ:\nhttps://siiraj.vercel.app",
+    "about_share_text": "سراج: قرآن، نماز کے اوقات اور اذکار ایک ہی مفت اور اشتہارات سے پاک ایپ میں۔\nhttps://siiraj.vercel.app",
     "about_siraj_badge": "امت کے لیے محبت سے بنایا",
     "about_siraj_screen_title": "سراج کے بارے میں",
     "about_story_body": "سراج عبادت کے لیے ایک پُرسکون اور دیانت دار جگہ ہے: نہ اشتہار، نہ سبسکرپشن، نہ اکاؤنٹ اور نہ ٹریکنگ، اور سراج آپ کا پڑھا یا محفوظ کیا ہوا کچھ بھی اپ لوڈ نہیں کرتا۔ یہ قرآن پڑھنے، نماز وقت پر ادا کرنے اور ذکر جاری رکھنے میں ایک سادہ ساتھی ہے۔",
@@ -2360,7 +2360,9 @@
     "zakat_silver_price_label": "فی گرام چاندی کی قیمت ({0})",
     "zakat_total_assets": "کل اثاثے",
     "zakat_total_cash": "کل نقد اثاثے",
-    "zakat_total_due": "کل واجب الادا زکوٰۃ"
+    "zakat_total_due": "کل واجب الادا زکوٰۃ",
+    "about_contact_label": "ہم سے رابطہ کریں",
+    "about_contact_desc": "سوال، تجویز، یا کوئی غلطی جو آپ کو ملی"
   },
   "plurals": {
     "adhan_group_recordings": {

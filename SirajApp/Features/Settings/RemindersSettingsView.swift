@@ -719,7 +719,6 @@ struct RemindersSettingsView: View {
                 Spacer()
             }
             .padding(20)
-            .background(theme.background.ignoresSafeArea())
             .navigationTitle(theme.t("reminders_new_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

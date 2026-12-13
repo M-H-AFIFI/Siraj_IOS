@@ -78,7 +78,7 @@ struct RootView: View {
                     }
                 }
 
-                SirajGlassContainer(spacing: 14) {
+                SirajGlassContainer(spacing: 12) {
                     VStack(spacing: 8) {
                         if appState.radioStore.hasMiniPlayer && (appState.radioStore.isPlaying || appState.radioStore.isBuffering || !appState.audioStore.hasAnyMiniPlayer) {
                             QuranRadioMiniPlayer(
@@ -86,7 +86,7 @@ struct RootView: View {
                                 dockNamespace: dockGlassNamespace,
                                 onOpenPlayer: { appState.showRadioPlayer = true }
                             )
-                            .padding(.horizontal, dockCollapsed ? 22 : 0)
+                            .padding(.horizontal, dockCollapsed ? 24 : 0)
                             .padding(.bottom, showTabBar ? 0 : 8)
                             .animation(theme.motionEnabled ? .spring(response: 0.32, dampingFraction: 0.84) : nil, value: dockCollapsed)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -106,7 +106,7 @@ struct RootView: View {
                                     appState.showListenPlayer = true
                                 }
                             )
-                            .padding(.horizontal, dockCollapsed ? 22 : 0)
+                            .padding(.horizontal, dockCollapsed ? 24 : 0)
                             .padding(.bottom, showTabBar ? 0 : 8)
                             .animation(theme.motionEnabled ? .spring(response: 0.32, dampingFraction: 0.84) : nil, value: dockCollapsed)
                             .transition(.move(edge: .bottom).combined(with: .opacity))

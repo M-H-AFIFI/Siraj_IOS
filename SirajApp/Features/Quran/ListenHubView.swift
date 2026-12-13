@@ -499,6 +499,7 @@ struct ListenHubView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle(group.name)
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: ListenRoute.self) { route in
