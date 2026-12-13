@@ -140,9 +140,14 @@ struct WhatsNewSheetView: View {
                     .padding(.horizontal, 18)
                     .padding(.vertical, 12)
                 }
-                .background(.ultraThinMaterial)
+                .background {
+                    if !theme.isGlass || theme.reduceGlassEffects {
+                        theme.background.opacity(0.95)
+                    } else {
+                        Rectangle().fill(.ultraThinMaterial)
+                    }
+                }
             }
-            .background(theme.background.ignoresSafeArea())
             .navigationTitle(theme.t("whatsnew_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -154,7 +159,7 @@ struct WhatsNewSheetView: View {
                 }
             }
         }
-        .presentationDragIndicator(.visible)
+        .sirajSheetSurface()
         .onDisappear {
             onDismissComplete()
         }

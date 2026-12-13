@@ -55,7 +55,7 @@ struct AppIconPickerSheet: View {
                 }
                 .padding(20)
             }
-            .background(theme.background.ignoresSafeArea())
+            .scrollIndicators(.hidden)
             .navigationTitle(theme.t("app_icon_sheet_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -64,6 +64,7 @@ struct AppIconPickerSheet: View {
                 }
             }
         }
+        .sirajSheetSurface()
     }
 
     private func applyIcon(_ icon: SirajAppIconDefinition) {

@@ -432,7 +432,7 @@ struct KhatmaView: View {
         }
         .padding(24)
         .presentationDetents([.medium])
-        .presentationDragIndicator(.visible)
+        .sirajSheetSurface()
     }
 
     // MARK: - Active Phase

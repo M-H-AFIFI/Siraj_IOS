@@ -316,46 +316,49 @@ struct QuranMiniPlayer: View {
             .buttonStyle(.plain)
 
             HStack(spacing: 2) {
-                Button(action: onPrev) {
-                    Image(systemName: theme.isRTL ? "forward.end.fill" : "backward.end.fill")
-                        .font(.system(size: 14))
-                        .foregroundStyle(theme.onSurfaceVariant)
-                        .frame(width: 30, height: 34)
-                }
-                .buttonStyle(.plain)
-
-                Button(action: onPlayPause) {
-                    ZStack {
-                        Circle()
-                            .stroke(theme.primary.opacity(0.20), lineWidth: 2.5)
-                        Circle()
-                            .trim(from: 0, to: progress)
-                            .stroke(theme.primary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                        Circle()
-                            .fill(theme.primary)
-                            .padding(3)
-                        if isBuffering {
-                            ProgressView()
-                                .scaleEffect(0.7)
-                                .tint(theme.onPrimary)
-                        } else {
-                            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(theme.onPrimary)
-                        }
+                HStack(spacing: 2) {
+                    Button(action: onPrev) {
+                        Image(systemName: "backward.end.fill")
+                            .font(.system(size: 14))
+                            .foregroundStyle(theme.onSurfaceVariant)
+                            .frame(width: 30, height: 34)
                     }
-                    .frame(width: 38, height: 38)
-                }
-                .buttonStyle(.plain)
+                    .buttonStyle(.plain)
 
-                Button(action: onNext) {
-                    Image(systemName: theme.isRTL ? "backward.end.fill" : "forward.end.fill")
-                        .font(.system(size: 14))
-                        .foregroundStyle(theme.onSurfaceVariant)
-                        .frame(width: 30, height: 34)
+                    Button(action: onPlayPause) {
+                        ZStack {
+                            Circle()
+                                .stroke(theme.primary.opacity(0.20), lineWidth: 2.5)
+                            Circle()
+                                .trim(from: 0, to: progress)
+                                .stroke(theme.primary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                            Circle()
+                                .fill(theme.primary)
+                                .padding(3)
+                            if isBuffering {
+                                ProgressView()
+                                    .scaleEffect(0.7)
+                                    .tint(theme.onPrimary)
+                            } else {
+                                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                    .font(.system(size: 14, weight: .bold))
+                                    .foregroundStyle(theme.onPrimary)
+                            }
+                        }
+                        .frame(width: 38, height: 38)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button(action: onNext) {
+                        Image(systemName: "forward.end.fill")
+                            .font(.system(size: 14))
+                            .foregroundStyle(theme.onSurfaceVariant)
+                            .frame(width: 30, height: 34)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+                .environment(\.layoutDirection, .leftToRight)
 
                 Button(action: onClose) {
                     Image(systemName: "xmark")
@@ -452,7 +455,7 @@ struct AudioOptionsSheet: View {
                 HStack(spacing: 0) {
                     transportBtn(icon: "gobackward.10") { audioStore.seekReader(deltaSeconds: -10) }
                     Spacer()
-                    transportBtn(icon: theme.isRTL ? "forward.end.fill" : "backward.end.fill") { audioStore.previousReaderAyah() }
+                    transportBtn(icon: "backward.end.fill") { audioStore.previousReaderAyah() }
                     Spacer()
                     Button {
                         if audioStore.readerActive {
@@ -479,10 +482,11 @@ struct AudioOptionsSheet: View {
                     }
                     .buttonStyle(.plain)
                     Spacer()
-                    transportBtn(icon: theme.isRTL ? "backward.end.fill" : "forward.end.fill") { audioStore.nextReaderAyah() }
+                    transportBtn(icon: "forward.end.fill") { audioStore.nextReaderAyah() }
                     Spacer()
                     transportBtn(icon: "goforward.10") { audioStore.seekReader(deltaSeconds: 10) }
                 }
+                .environment(\.layoutDirection, .leftToRight)
                 .padding(.horizontal, 8)
 
                 // 3. Scope pills
@@ -587,7 +591,7 @@ struct AudioOptionsSheet: View {
             .padding(20)
         }
         .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .sirajSheetSurface()
     }
 
     private func transportBtn(icon: String, action: @escaping () -> Void) -> some View {
@@ -751,7 +755,6 @@ struct ReciterPickerSheet: View {
                     }
                 }
             }
-            .background(theme.background.ignoresSafeArea())
             .navigationTitle(theme.t("reciter_picker_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -760,5 +763,6 @@ struct ReciterPickerSheet: View {
                 }
             }
         }
+        .sirajSheetSurface()
     }
 }

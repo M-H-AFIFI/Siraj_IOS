@@ -982,54 +982,57 @@ struct QuranReaderView: View {
                     }
                     .buttonStyle(.plain)
 
-                    Button {
-                        audio.previousReaderAyah()
-                    } label: {
-                        Image(systemName: theme.isRTL ? "forward.end.fill" : "backward.end.fill")
-                            .font(.system(size: 14))
-                            .foregroundStyle(colors.ink.opacity(0.8))
-                            .frame(width: 30, height: 38)
-                    }
-                    .buttonStyle(.plain)
-
-                    Button {
-                        startOrToggleAudio(surahTitle: surahTitle, forceRestart: false)
-                    } label: {
-                        ZStack {
-                            Circle()
-                                .stroke(accentColor.opacity(0.20), lineWidth: 2.5)
-                            if audio.readerDurationSec > 0 && !appState.settings.isPlayerProgressBarEnabled {
-                                Circle()
-                                    .trim(from: 0, to: audio.readerProgress)
-                                    .stroke(accentColor, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                                    .rotationEffect(.degrees(-90))
-                            }
-                            Circle()
-                                .fill(accentColor)
-                                .padding(3)
-                            if audio.readerIsBuffering {
-                                ProgressView()
-                                    .scaleEffect(0.72)
-                                    .tint(theme.onPrimary)
-                            } else {
-                                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                                    .font(.system(size: 14, weight: .bold))
-                                    .foregroundStyle(theme.onPrimary)
-                            }
+                    HStack(spacing: 2) {
+                        Button {
+                            audio.previousReaderAyah()
+                        } label: {
+                            Image(systemName: "backward.end.fill")
+                                .font(.system(size: 14))
+                                .foregroundStyle(colors.ink.opacity(0.8))
+                                .frame(width: 30, height: 38)
                         }
-                        .frame(width: 40, height: 40)
-                    }
-                    .buttonStyle(.plain)
+                        .buttonStyle(.plain)
 
-                    Button {
-                        audio.nextReaderAyah()
-                    } label: {
-                        Image(systemName: theme.isRTL ? "backward.end.fill" : "forward.end.fill")
-                            .font(.system(size: 14))
-                            .foregroundStyle(colors.ink.opacity(0.8))
-                            .frame(width: 30, height: 38)
+                        Button {
+                            startOrToggleAudio(surahTitle: surahTitle, forceRestart: false)
+                        } label: {
+                            ZStack {
+                                Circle()
+                                    .stroke(accentColor.opacity(0.20), lineWidth: 2.5)
+                                if audio.readerDurationSec > 0 && !appState.settings.isPlayerProgressBarEnabled {
+                                    Circle()
+                                        .trim(from: 0, to: audio.readerProgress)
+                                        .stroke(accentColor, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                                        .rotationEffect(.degrees(-90))
+                                }
+                                Circle()
+                                    .fill(accentColor)
+                                    .padding(3)
+                                if audio.readerIsBuffering {
+                                    ProgressView()
+                                        .scaleEffect(0.72)
+                                        .tint(theme.onPrimary)
+                                } else {
+                                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                        .font(.system(size: 14, weight: .bold))
+                                        .foregroundStyle(theme.onPrimary)
+                                }
+                            }
+                            .frame(width: 40, height: 40)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            audio.nextReaderAyah()
+                        } label: {
+                            Image(systemName: "forward.end.fill")
+                                .font(.system(size: 14))
+                                .foregroundStyle(colors.ink.opacity(0.8))
+                                .frame(width: 30, height: 38)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                    .environment(\.layoutDirection, .leftToRight)
                 }
             }
 
@@ -1188,5 +1191,6 @@ struct QuranReaderView: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .sirajSheetSurface()
     }
 }

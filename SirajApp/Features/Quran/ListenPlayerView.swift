@@ -228,7 +228,7 @@ struct ListenPlayerView: View {
                         .environment(\.layoutDirection, .leftToRight)
                         .padding(.top, 14)
 
-                        // Primary Apple transport cluster
+                        // Primary Apple transport cluster (media transport always runs LTR to match the scrubber)
                         HStack {
                             Button {
                                 hapticSelect()
@@ -247,7 +247,7 @@ struct ListenPlayerView: View {
                                 hapticSelect()
                                 audioStore.previousListeningTrack()
                             } label: {
-                                Image(systemName: theme.isRTL ? "forward.fill" : "backward.fill")
+                                Image(systemName: "backward.fill")
                                     .font(.system(size: 27))
                                     .foregroundStyle(theme.onSurface)
                                     .frame(width: 50, height: 50)
@@ -296,7 +296,7 @@ struct ListenPlayerView: View {
                                 hapticSelect()
                                 audioStore.nextListeningTrack()
                             } label: {
-                                Image(systemName: theme.isRTL ? "backward.fill" : "forward.fill")
+                                Image(systemName: "forward.fill")
                                     .font(.system(size: 27))
                                     .foregroundStyle(theme.onSurface)
                                     .frame(width: 50, height: 50)
@@ -316,6 +316,7 @@ struct ListenPlayerView: View {
                             }
                             .buttonStyle(ScalePressButtonStyle(scale: 0.88))
                         }
+                        .environment(\.layoutDirection, .leftToRight)
                         .padding(.top, 16)
 
                         // Bottom Apple utility dock
@@ -713,7 +714,7 @@ struct ListenPlayerView: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .sirajSheetSurface()
     }
 
     private func hapticTap() {
@@ -755,10 +756,6 @@ struct ListenPlayerView: View {
             }
         } label: {
             ZStack {
-                Circle()
-                    .fill(.ultraThinMaterial)
-                    .overlay(Circle().strokeBorder(theme.onSurface.opacity(0.09), lineWidth: 0.75))
-
                 if let prog = dlProgress {
                     Circle()
                         .stroke(theme.primary.opacity(0.22), lineWidth: 2.5)
@@ -779,6 +776,7 @@ struct ListenPlayerView: View {
                 }
             }
             .frame(width: 36, height: 36)
+            .sirajFloatingGlass(in: Circle(), interactive: true, alwaysGlass: true)
         }
         .buttonStyle(ScalePressButtonStyle(scale: 0.90))
     }
@@ -826,15 +824,17 @@ struct ListenPlayerView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle(theme.t("player_sleep_timer"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button(theme.t("close")) { showSleepSheet = false }
                 }
             }
         }
         .presentationDetents([.medium])
+        .sirajSheetSurface()
     }
 
     private func speedString(_ sp: Float) -> String {
@@ -990,7 +990,7 @@ struct AmbientSoundSheet: View {
         }
         .scrollIndicators(.hidden)
         .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .sirajSheetSurface()
     }
 
     @ViewBuilder

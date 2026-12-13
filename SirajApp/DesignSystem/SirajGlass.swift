@@ -102,11 +102,10 @@ struct SirajGlassSpec {
         case .clear:
             if let tint {
                 base = .clear.tint(tint)
+            } else if theme.isBlack {
+                base = .clear.tint(Color(argbHex: 0xFF0E121B).opacity(0.24))
             } else {
-                let clearTint: Color = theme.isBlack
-                    ? Color(argbHex: 0xFF0E121B).opacity(0.28)
-                    : (theme.isDark ? Color.black.opacity(0.16) : Color.white.opacity(0.14))
-                base = .clear.tint(clearTint)
+                base = .clear
             }
         case .satin:
             if let tint {
@@ -298,10 +297,10 @@ struct SirajCardSurfaceModifier: ViewModifier {
                     shape.strokeBorder(spec.specularRimGradient, lineWidth: isElevated ? 0.85 : 0.72)
                 }
                 .shadow(
-                    color: spec.dropShadow.opacity(isElevated ? 1.0 : 0.55),
-                    radius: isElevated ? 14 : 6,
+                    color: theme.reduceGlassEffects ? .clear : spec.dropShadow.opacity(isElevated ? 0.92 : 0.40),
+                    radius: isElevated ? 12 : 4,
                     x: 0,
-                    y: isElevated ? 6 : 2
+                    y: isElevated ? 5 : 2
                 )
         } else if theme.isLiveBackground {
             let useLiveBlur = isElevated && !theme.reduceGlassEffects
@@ -335,6 +334,40 @@ struct SirajCardSurfaceModifier: ViewModifier {
                     x: 0,
                     y: isElevated ? 5 : 2
                 )
+        }
+    }
+}
+
+// Unified modal sheet chrome: native iOS 26/27 Liquid Glass when Glass UI is active, themed surface fallback otherwise.
+struct SirajSheetSurfaceModifier: ViewModifier {
+    @Environment(\.sirajTheme) private var theme
+
+    func body(content: Content) -> some View {
+        let styled = content
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(theme.isGlass ? 32 : 28)
+
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *), theme.isGlass && !theme.reduceGlassEffects {
+            if theme.isBlack {
+                styled.presentationBackground(.ultraThinMaterial)
+            } else {
+                styled
+            }
+        } else {
+            fallbackBackground(styled)
+        }
+        #else
+        fallbackBackground(styled)
+        #endif
+    }
+
+    @ViewBuilder
+    private func fallbackBackground<V: View>(_ view: V) -> some View {
+        if theme.isGlass && !theme.reduceGlassEffects {
+            view.presentationBackground(.regularMaterial)
+        } else {
+            view.presentationBackground(theme.background)
         }
     }
 }
@@ -417,6 +450,10 @@ extension View {
 
     func sirajScreenBackdrop(activePrayer: PrayerType? = nil) -> some View {
         modifier(SirajScreenBackdropModifier(activePrayer: activePrayer))
+    }
+
+    func sirajSheetSurface() -> some View {
+        modifier(SirajSheetSurfaceModifier())
     }
 }
 

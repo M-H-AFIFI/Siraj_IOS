@@ -56,6 +56,7 @@ struct BookmarksView: View {
                 }
             }
             .presentationDetents([.medium])
+            .sirajSheetSurface()
         }
     }
 

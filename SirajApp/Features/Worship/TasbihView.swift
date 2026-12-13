@@ -10,8 +10,6 @@ struct TasbihView: View {
     @State private var customDhikrText = ""
     @State private var showResetAlert = false
     @State private var counterScale: CGFloat = 1.0
-    @State private var rippleRadius: CGFloat = 0.28
-    @State private var rippleOpacity: Double = 0.0
     @Namespace private var goalPillNamespace
 
     private var gold: Color {
@@ -188,8 +186,15 @@ struct TasbihView: View {
                                     .matchedGeometryEffect(id: "tasbihGoalPill", in: goalPillNamespace)
                             } else {
                                 Capsule()
-                                    .fill(theme.isGlass ? Color.clear : theme.surfaceVariant.opacity(0.45))
-                                    .overlay(Capsule().strokeBorder(theme.outlineVariant.opacity(0.45), lineWidth: 1))
+                                    .fill(theme.isGlass ? SirajGlassSpec.resolve(theme: theme).cardOpticalTint : theme.surfaceVariant.opacity(0.45))
+                                    .overlay(
+                                        Capsule().strokeBorder(
+                                            theme.isGlass
+                                                ? AnyShapeStyle(SirajGlassSpec.resolve(theme: theme).specularRimGradient)
+                                                : AnyShapeStyle(theme.outlineVariant.opacity(0.45)),
+                                            lineWidth: theme.isGlass ? 0.75 : 1
+                                        )
+                                    )
                             }
                         }
                 }
@@ -221,13 +226,6 @@ struct TasbihView: View {
                             endRadius: 155
                         )
                     )
-
-                // Expanding shockwave ripple
-                if rippleOpacity > 0.01 {
-                    Circle()
-                        .stroke(theme.primary.opacity(rippleOpacity), lineWidth: 2.5)
-                        .scaleEffect(rippleRadius)
-                }
 
                 // Orbital 33-bead ring
                 TasbihBeadRingCanvas(
@@ -291,53 +289,64 @@ struct TasbihView: View {
 
     private var bottomControls: some View {
         let todayCount = theme.digits(String(worshipStore.tasbih.todayTotal))
-        return HStack(spacing: 16) {
-            Button {
-                showResetAlert = true
-            } label: {
-                Image(systemName: "arrow.counterclockwise")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(worshipStore.tasbih.count > 0 ? theme.onSurface : theme.outline.opacity(0.5))
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(theme.surfaceVariant.opacity(0.7)))
-            }
-            .buttonStyle(.plain)
-            .disabled(worshipStore.tasbih.count == 0)
-            .accessibilityLabel(theme.t("tools_tasbih_reset"))
+        return SirajGlassContainer(spacing: 16) {
+            HStack(spacing: 16) {
+                Button {
+                    showResetAlert = true
+                } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(worshipStore.tasbih.count > 0 ? theme.onSurface : theme.outline.opacity(0.5))
+                        .frame(width: 44, height: 44)
+                        .sirajFloatingGlass(
+                            in: Circle(),
+                            interactive: true,
+                            fallbackFill: theme.surfaceVariant.opacity(0.7),
+                            fallbackBorder: theme.outlineVariant.opacity(0.35)
+                        )
+                }
+                .buttonStyle(.plain)
+                .disabled(worshipStore.tasbih.count == 0)
+                .accessibilityLabel(theme.t("tools_tasbih_reset"))
 
-            Spacer()
+                Spacer()
 
-            Text(theme.t("tasbih_today", todayCount))
-                .font(theme.scaledFont(size: 13.5, weight: .bold))
-                .foregroundStyle(theme.onSurface)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 10)
-                .sirajCardSurface(cornerRadius: 20)
-
-            Spacer()
-
-            Button {
-                appState.updateSettings { $0.isSoundEnabled.toggle() }
-            } label: {
-                Image(systemName: appState.settings.isSoundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
-                    .font(.system(size: 17, weight: .semibold))
+                Text(theme.t("tasbih_today", todayCount))
+                    .font(theme.scaledFont(size: 13.5, weight: .bold))
                     .foregroundStyle(theme.onSurface)
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(theme.surfaceVariant.opacity(0.7)))
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 10)
+                    .sirajFloatingGlass(
+                        in: Capsule(),
+                        interactive: false,
+                        fallbackFill: theme.surface,
+                        fallbackBorder: theme.outlineVariant.opacity(0.42)
+                    )
+
+                Spacer()
+
+                Button {
+                    appState.updateSettings { $0.isSoundEnabled.toggle() }
+                } label: {
+                    Image(systemName: appState.settings.isSoundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(theme.onSurface)
+                        .frame(width: 44, height: 44)
+                        .sirajFloatingGlass(
+                            in: Circle(),
+                            interactive: true,
+                            fallbackFill: theme.surfaceVariant.opacity(0.7),
+                            fallbackBorder: theme.outlineVariant.opacity(0.35)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(theme.t(appState.settings.isSoundEnabled ? "tools_tasbih_sound_off" : "tools_tasbih_sound_on"))
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(theme.t(appState.settings.isSoundEnabled ? "tools_tasbih_sound_off" : "tools_tasbih_sound_on"))
         }
     }
 
     private func triggerTapFeedback() {
         guard theme.motionEnabled else { return }
-        rippleRadius = 0.28
-        rippleOpacity = 0.65
-        withAnimation(.easeOut(duration: 0.42)) {
-            rippleRadius = 1.12
-            rippleOpacity = 0.0
-        }
         withAnimation(.easeOut(duration: 0.06)) {
             counterScale = 1.04
         }

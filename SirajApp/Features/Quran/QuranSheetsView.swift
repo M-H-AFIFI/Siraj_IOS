@@ -135,7 +135,7 @@ struct AyahActionsSheet: View {
             .padding(20)
         }
         .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .sirajSheetSurface()
         .alert(theme.t("quran_polish_bookmark_dialog_title"), isPresented: $showBookmarkPrompt) {
             TextField(theme.t("quran_polish_bookmark_dialog_label"), text: $bookmarkName)
             Button(theme.t("quran_polish_save")) {
@@ -435,7 +435,7 @@ struct TafsirSheet: View {
             .padding(.vertical, 10)
         }
         .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .sirajSheetSurface()
         .task(id: "\(currentAyah.number)-\(selectedBookId)") {
             await loadCommentary()
         }
@@ -992,7 +992,7 @@ struct QuranNavigatorSheet: View {
             }
         }
         .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .sirajSheetSurface()
     }
 
     private func navSurahRow(_ surah: Surah, isCurrent: Bool) -> some View {

@@ -314,23 +314,18 @@ struct WorshipHubView: View {
                 .padding(22)
             }
             .background {
-                if !theme.isGlass {
-                    shape.fill(
-                        LinearGradient(
-                            colors: [theme.primaryContainer.opacity(theme.isDark ? 0.55 : 0.88), theme.surface],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
+                shape.fill(
+                    LinearGradient(
+                        colors: [
+                            theme.isGlass
+                                ? theme.primary.opacity(theme.isDark ? 0.20 : 0.12)
+                                : theme.primaryContainer.opacity(theme.isDark ? 0.48 : 0.74),
+                            .clear
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
                     )
-                } else {
-                    shape.fill(
-                        LinearGradient(
-                            colors: [theme.primary.opacity(theme.isDark ? 0.20 : 0.12), .clear],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                }
+                )
             }
             .sirajCardSurface(cornerRadius: 28, isElevated: true)
         }

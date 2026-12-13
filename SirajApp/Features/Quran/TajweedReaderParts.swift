@@ -242,6 +242,6 @@ struct TajweedKeySheet: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .sirajSheetSurface()
     }
 }

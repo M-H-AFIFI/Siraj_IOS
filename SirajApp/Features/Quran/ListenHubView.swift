@@ -521,6 +521,7 @@ struct ListenHubView: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .sirajSheetSurface()
     }
 
     private func versionLabel(_ rec: Reciter) -> String {

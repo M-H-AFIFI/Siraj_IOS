@@ -88,6 +88,7 @@ struct FloatingTabBar: View {
                             tabIcon(for: tab, selected: isSelected)
                                 .frame(width: 23, height: 23)
                                 .foregroundStyle(isSelected ? selectedColor : idleColor)
+                                .scaleEffect(isSelected ? 1.05 : 1.0)
                         }
                         .frame(maxWidth: collapsed ? 44 : 58)
                         .frame(height: pillHeight)
@@ -135,8 +136,8 @@ struct FloatingTabBar: View {
                     .allowsHitTesting(false)
             }
         }
-        .animation(theme.motionEnabled ? .spring(response: 0.28, dampingFraction: 0.84) : nil, value: collapsed)
-        .animation(theme.motionEnabled ? .spring(response: 0.26, dampingFraction: 0.82) : nil, value: selectedTab)
+        .animation(theme.motionEnabled ? .spring(response: 0.30, dampingFraction: 0.80) : nil, value: collapsed)
+        .animation(theme.motionEnabled ? .spring(response: 0.28, dampingFraction: 0.78) : nil, value: selectedTab)
     }
 
     @ViewBuilder
@@ -146,9 +147,9 @@ struct FloatingTabBar: View {
                 .fill(
                     LinearGradient(
                         stops: [
-                            .init(color: Color.white.opacity(theme.isDark ? 0.22 : 0.62), location: 0.0),
-                            .init(color: fill, location: 0.52),
-                            .init(color: accent.opacity(theme.isDark ? 0.20 : 0.14), location: 1.0)
+                            .init(color: Color.white.opacity(theme.isDark ? 0.16 : 0.46), location: 0.0),
+                            .init(color: fill, location: 0.56),
+                            .init(color: accent.opacity(theme.isDark ? 0.18 : 0.12), location: 1.0)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
@@ -158,14 +159,14 @@ struct FloatingTabBar: View {
                     shape.strokeBorder(
                         LinearGradient(
                             stops: [
-                                .init(color: Color.white.opacity(theme.isDark ? 0.44 : 0.84), location: 0.0),
-                                .init(color: Color.white.opacity(0.08), location: 0.55),
-                                .init(color: accent.opacity(0.26), location: 1.0)
+                                .init(color: Color.white.opacity(theme.isDark ? 0.30 : 0.72), location: 0.0),
+                                .init(color: Color.white.opacity(0.04), location: 0.65),
+                                .init(color: accent.opacity(0.18), location: 1.0)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
                         ),
-                        lineWidth: 0.75
+                        lineWidth: 0.66
                     )
                 }
         } else {

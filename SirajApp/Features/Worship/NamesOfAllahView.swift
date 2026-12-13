@@ -8,7 +8,7 @@ struct NamesOfAllahView: View {
     let worshipStore: WorshipStore
 
     @State private var searchQuery = ""
-    @State private var selectedNumber: Int?
+    @State private var selectedName: AllahName?
 
     private var names: [AllahName] {
         worshipStore.allahNames
@@ -108,19 +108,13 @@ struct NamesOfAllahView: View {
         .onAppear {
             worshipStore.ensureCatalogLoaded()
         }
-        .sheet(isPresented: Binding(
-            get: { selectedNumber != nil },
-            set: { if !$0 { selectedNumber = nil } }
-        )) {
-            if let num = selectedNumber {
-                NameDetailSheet(
-                    names: names,
-                    number: num,
-                    onSelectNumber: { selectedNumber = $0 }
-                )
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-            }
+        .sheet(item: $selectedName) { picked in
+            NameDetailSheet(
+                names: names,
+                initialName: picked
+            )
+            .presentationDetents([.medium, .large])
+            .sirajSheetSurface()
         }
     }
 
@@ -129,7 +123,7 @@ struct NamesOfAllahView: View {
         let soft = theme.primary.opacity(theme.isDark ? 0.16 : 0.10)
 
         return Button {
-            selectedNumber = name.number
+            selectedName = name
         } label: {
             ZStack(alignment: .topTrailing) {
                 Image("ic_siraj_allah_word")
@@ -162,7 +156,8 @@ struct NamesOfAllahView: View {
                     Text(name.nameAr)
                         .font(theme.amiriFont(size: 40, weight: .bold))
                         .foregroundStyle(theme.primary)
-                        .padding(.top, 10)
+                        .padding(.vertical, 4)
+                        .padding(.top, 8)
 
                     if !theme.language.hasPrefix("ar") {
                         Text(name.transliteration)
@@ -196,23 +191,18 @@ struct NamesOfAllahView: View {
                 .padding(20)
             }
             .background {
-                if !theme.isGlass {
-                    shape.fill(
-                        LinearGradient(
-                            colors: [theme.primaryContainer.opacity(theme.isDark ? 0.55 : 0.85), theme.surface],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
+                shape.fill(
+                    LinearGradient(
+                        colors: [
+                            theme.isGlass
+                                ? theme.primary.opacity(theme.isDark ? 0.16 : 0.10)
+                                : theme.primaryContainer.opacity(theme.isDark ? 0.48 : 0.72),
+                            .clear
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
                     )
-                } else {
-                    shape.fill(
-                        LinearGradient(
-                            colors: [theme.primary.opacity(theme.isDark ? 0.16 : 0.10), .clear],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                }
+                )
             }
             .sirajCardSurface(cornerRadius: 28, isElevated: true)
         }
@@ -227,7 +217,7 @@ struct NamesOfAllahView: View {
             if appState.settings.isHapticEnabled {
                 UISelectionFeedbackGenerator().selectionChanged()
             }
-            selectedNumber = name.number
+            selectedName = name
         } label: {
             ZStack(alignment: .topLeading) {
                 Text(theme.digits(String(name.number)))
@@ -238,12 +228,13 @@ struct NamesOfAllahView: View {
                     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(soft))
                     .padding(10)
 
-                VStack(spacing: 3) {
+                VStack(spacing: 4) {
                     Text(name.nameAr)
                         .font(theme.amiriFont(size: 28, weight: .bold))
                         .foregroundStyle(theme.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
+                        .padding(.vertical, 2)
 
                     if !theme.language.hasPrefix("ar") {
                         Text(name.transliteration)
@@ -257,150 +248,189 @@ struct NamesOfAllahView: View {
                         .foregroundStyle(theme.onSurfaceVariant)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 12)
-                .padding(.top, 34)
+                .padding(.top, 36)
                 .padding(.bottom, 14)
             }
-            .frame(maxWidth: .infinity, minHeight: 168)
+            .frame(maxWidth: .infinity, minHeight: 162)
             .background(
                 LinearGradient(colors: [soft, .clear], startPoint: .top, endPoint: .bottom)
                     .clipShape(shape)
             )
             .sirajCardSurface(cornerRadius: 22)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ScalePressButtonStyle(scale: 0.975))
     }
 }
 
 private struct NameDetailSheet: View {
     @Environment(\.sirajTheme) private var theme
+    @Environment(\.dismiss) private var dismiss
     let names: [AllahName]
-    let number: Int
-    let onSelectNumber: (Int) -> Void
+    @State private var currentNumber: Int
+
+    init(names: [AllahName], initialName: AllahName) {
+        self.names = names
+        self._currentNumber = State(initialValue: initialName.number)
+    }
 
     var body: some View {
-        guard let index = names.firstIndex(where: { $0.number == number }) else {
-            return AnyView(EmptyView())
-        }
-        let name = names[index]
+        let index = names.firstIndex(where: { $0.number == currentNumber }) ?? 0
+        let name = names.indices.contains(index) ? names[index] : nil
         let soft = theme.primary.opacity(theme.isDark ? 0.16 : 0.10)
-        let previous = index > 0 ? names[index - 1] : nil
+        let previous = index > 0 && names.indices.contains(index - 1) ? names[index - 1] : nil
         let next = index + 1 < names.count ? names[index + 1] : nil
-        let shareBody = "\(name.nameAr)\n\(name.transliteration)\n\(name.meaning(language: theme.language))\n\n\(name.description(language: theme.language))"
 
-        return AnyView(
-            ScrollView {
-                VStack(spacing: 16) {
-                    VStack(spacing: 6) {
-                        ZStack {
-                            Circle()
-                                .fill(soft)
-                                .frame(width: 44, height: 44)
-                                .overlay(Circle().strokeBorder(theme.primary.opacity(0.4), lineWidth: 1))
-                            Text(theme.digits(String(name.number)))
-                                .font(theme.scaledFont(size: 14, weight: .black))
+        if let name {
+            let shareBody = "\(name.nameAr)\n\(name.transliteration)\n\(name.meaning(language: theme.language))\n\n\(name.description(language: theme.language))"
+            ZStack(alignment: .topTrailing) {
+                ScrollView {
+                    VStack(spacing: 16) {
+                        VStack(spacing: 6) {
+                            ZStack {
+                                Circle()
+                                    .fill(soft)
+                                    .frame(width: 44, height: 44)
+                                    .overlay(Circle().strokeBorder(theme.primary.opacity(0.4), lineWidth: 1))
+                                Text(theme.digits(String(name.number)))
+                                    .font(theme.scaledFont(size: 14, weight: .black))
+                                    .foregroundStyle(theme.primary)
+                            }
+
+                            Text(name.nameAr)
+                                .font(theme.amiriFont(size: 46, weight: .bold))
                                 .foregroundStyle(theme.primary)
-                        }
+                                .multilineTextAlignment(.center)
+                                .padding(.vertical, 4)
 
-                        Text(name.nameAr)
-                            .font(theme.amiriFont(size: 46, weight: .bold))
-                            .foregroundStyle(theme.primary)
-                            .multilineTextAlignment(.center)
+                            if !theme.language.hasPrefix("ar") {
+                                Text(name.transliteration)
+                                    .font(theme.scaledFont(size: 17, weight: .black))
+                                    .foregroundStyle(theme.onSurface)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 20)
+                        .padding(.horizontal, 16)
+                        .background(
+                            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [theme.primary.opacity(theme.isDark ? 0.18 : 0.11), .clear],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                .strokeBorder(theme.outlineVariant.opacity(0.28), lineWidth: 0.75)
+                        )
 
                         if !theme.language.hasPrefix("ar") {
-                            Text(name.transliteration)
-                                .font(theme.scaledFont(size: 17, weight: .black))
+                            Text(name.meaning(language: theme.language))
+                                .font(theme.scaledFont(size: 16, weight: .bold))
                                 .foregroundStyle(theme.onSurface)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity)
+                                .padding(14)
+                                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(soft))
                         }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 18)
-                    .background(
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [theme.primaryContainer.opacity(theme.isDark ? 0.45 : 0.75), .clear],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                    )
 
-                    if !theme.language.hasPrefix("ar") {
-                        Text(name.meaning(language: theme.language))
-                            .font(theme.scaledFont(size: 16, weight: .bold))
-                            .foregroundStyle(theme.onSurface)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                            .padding(14)
-                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(soft))
-                    }
-
-                    Text(name.description(language: theme.language))
-                        .font(theme.scaledFont(size: 16))
-                        .foregroundStyle(theme.onSurfaceVariant)
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(6)
-
-                    ShareLink(item: shareBody) {
-                        Label(theme.t("quran_action_share"), systemImage: "square.and.arrow.up")
-                            .font(theme.scaledFont(size: 13.5, weight: .semibold))
-                            .foregroundStyle(theme.primary)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                            .background(Capsule().fill(soft))
-                    }
-                    .buttonStyle(.plain)
-
-                    HStack {
-                        Button {
-                            if let previous {
-                                UISelectionFeedbackGenerator().selectionChanged()
-                                onSelectNumber(previous.number)
-                            }
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: theme.isRTL ? "chevron.right" : "chevron.left")
-                                Text(theme.t("previous"))
-                                    .font(theme.scaledFont(size: 14, weight: .bold))
-                            }
-                            .foregroundStyle(previous != nil ? theme.primary : theme.outline.opacity(0.4))
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(previous == nil)
-
-                        Spacer()
-
-                        Text(theme.digits("\(name.number) / \(names.count)"))
-                            .font(theme.scaledFont(size: 12.5, weight: .semibold))
+                        Text(name.description(language: theme.language))
+                            .font(theme.scaledFont(size: 16))
                             .foregroundStyle(theme.onSurfaceVariant)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .lineSpacing(6)
+                            .padding(.horizontal, 4)
 
-                        Spacer()
-
-                        Button {
-                            if let next {
-                                UISelectionFeedbackGenerator().selectionChanged()
-                                onSelectNumber(next.number)
-                            }
-                        } label: {
-                            HStack(spacing: 4) {
-                                Text(theme.t("next"))
-                                    .font(theme.scaledFont(size: 14, weight: .bold))
-                                Image(systemName: theme.isRTL ? "chevron.left" : "chevron.right")
-                            }
-                            .foregroundStyle(next != nil ? theme.primary : theme.outline.opacity(0.4))
+                        ShareLink(item: shareBody) {
+                            Label(theme.t("quran_action_share"), systemImage: "square.and.arrow.up")
+                                .font(theme.scaledFont(size: 13.5, weight: .semibold))
+                                .foregroundStyle(theme.primary)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 8)
+                                .background(Capsule().fill(soft))
                         }
                         .buttonStyle(.plain)
-                        .disabled(next == nil)
+
+                        HStack {
+                            Button {
+                                if let previous {
+                                    UISelectionFeedbackGenerator().selectionChanged()
+                                    currentNumber = previous.number
+                                }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: theme.isRTL ? "chevron.right" : "chevron.left")
+                                    Text(theme.t("previous"))
+                                        .font(theme.scaledFont(size: 14, weight: .bold))
+                                }
+                                .foregroundStyle(previous != nil ? theme.primary : theme.outline.opacity(0.4))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(Capsule().fill(previous != nil ? soft : Color.clear))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(previous == nil)
+
+                            Spacer()
+
+                            Text(theme.digits("\(name.number) / \(names.count)"))
+                                .font(theme.scaledFont(size: 12.5, weight: .semibold))
+                                .foregroundStyle(theme.onSurfaceVariant)
+
+                            Spacer()
+
+                            Button {
+                                if let next {
+                                    UISelectionFeedbackGenerator().selectionChanged()
+                                    currentNumber = next.number
+                                }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(theme.t("next"))
+                                        .font(theme.scaledFont(size: 14, weight: .bold))
+                                    Image(systemName: theme.isRTL ? "chevron.left" : "chevron.right")
+                                }
+                                .foregroundStyle(next != nil ? theme.primary : theme.outline.opacity(0.4))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(Capsule().fill(next != nil ? soft : Color.clear))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(next == nil)
+                        }
+                        .padding(.top, 4)
                     }
-                    .padding(.top, 6)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 24)
+                    .padding(.bottom, 28)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 18)
-                .padding(.bottom, 28)
+                .scrollIndicators(.hidden)
+
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(theme.onSurfaceVariant)
+                        .frame(width: 32, height: 32)
+                        .sirajFloatingGlass(
+                            in: Circle(),
+                            interactive: true,
+                            fallbackFill: theme.surfaceVariant.opacity(0.65),
+                            fallbackBorder: theme.outlineVariant.opacity(0.35)
+                        )
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 14)
+                .padding(.trailing, 16)
+                .accessibilityLabel(theme.t("close"))
             }
-        )
+        }
     }
 }

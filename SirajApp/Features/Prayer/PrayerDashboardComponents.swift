@@ -361,14 +361,18 @@ struct IslamicEventsBanner: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
             .background {
-                if !theme.isGlass {
-                    shape.fill(
-                        LinearGradient(
-                            colors: [theme.primaryContainer.opacity(theme.isDark ? 0.55 : 0.85), theme.surface],
-                            startPoint: .top, endPoint: .bottom
-                        )
+                shape.fill(
+                    LinearGradient(
+                        colors: [
+                            theme.isGlass
+                                ? theme.primary.opacity(theme.isDark ? 0.16 : 0.10)
+                                : theme.primaryContainer.opacity(theme.isDark ? 0.48 : 0.74),
+                            .clear
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
                     )
-                }
+                )
             }
             .sirajCardSurface(cornerRadius: 24, isElevated: true)
             .overlay {
@@ -770,7 +774,7 @@ struct HijriDateSheetView: View {
                 }
                 .padding(18)
             }
-            .background(theme.background.ignoresSafeArea())
+            .scrollIndicators(.hidden)
             .navigationTitle(theme.t("hub_calendar_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -779,5 +783,7 @@ struct HijriDateSheetView: View {
                 }
             }
         }
+        .presentationDetents([.medium, .large])
+        .sirajSheetSurface()
     }
 }

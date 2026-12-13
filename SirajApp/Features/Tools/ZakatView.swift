@@ -537,6 +537,7 @@ private struct ZakatCurrencyPickerSheet: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
             .searchable(text: $query, prompt: theme.t("zakat_search_currency"))
             .navigationTitle(theme.t("zakat_select_currency"))
             .navigationBarTitleDisplayMode(.inline)
@@ -546,5 +547,6 @@ private struct ZakatCurrencyPickerSheet: View {
                 }
             }
         }
+        .sirajSheetSurface()
     }
 }

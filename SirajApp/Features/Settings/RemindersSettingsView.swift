@@ -742,6 +742,7 @@ struct RemindersSettingsView: View {
             }
         }
         .presentationDetents([.medium])
+        .sirajSheetSurface()
     }
 
     private func parseHM(_ text: String) -> (Int, Int) {

@@ -617,13 +617,13 @@ struct QuranRadioPlayerView: View {
                     }
                     .padding(.top, 16)
 
-                    // Primary transport
+                    // Primary transport (media transport always runs LTR)
                     HStack(spacing: 36) {
                         Button {
                             if appState.settings.isHapticEnabled { UISelectionFeedbackGenerator().selectionChanged() }
                             radioStore.skip(delta: -1)
                         } label: {
-                            Image(systemName: theme.isRTL ? "forward.fill" : "backward.fill")
+                            Image(systemName: "backward.fill")
                                 .font(.system(size: 27))
                                 .foregroundStyle(theme.onSurface)
                                 .frame(width: 52, height: 52)
@@ -669,7 +669,7 @@ struct QuranRadioPlayerView: View {
                             if appState.settings.isHapticEnabled { UISelectionFeedbackGenerator().selectionChanged() }
                             radioStore.skip(delta: 1)
                         } label: {
-                            Image(systemName: theme.isRTL ? "backward.fill" : "forward.fill")
+                            Image(systemName: "forward.fill")
                                 .font(.system(size: 27))
                                 .foregroundStyle(theme.onSurface)
                                 .frame(width: 52, height: 52)
@@ -677,6 +677,7 @@ struct QuranRadioPlayerView: View {
                         .buttonStyle(ScalePressButtonStyle(scale: 0.86))
                         .accessibilityLabel(theme.t("player_next_station"))
                     }
+                    .environment(\.layoutDirection, .leftToRight)
                     .padding(.top, 16)
 
                     // Bottom Liquid Glass utility dock
@@ -831,6 +832,7 @@ struct QuranRadioPlayerView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle(theme.t("player_sleep_timer"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -840,6 +842,7 @@ struct QuranRadioPlayerView: View {
             }
         }
         .presentationDetents([.medium])
+        .sirajSheetSurface()
     }
 }
 

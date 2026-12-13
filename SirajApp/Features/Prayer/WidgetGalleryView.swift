@@ -150,31 +150,7 @@ struct WidgetGalleryView: View {
             facePreview(face, spec: spec)
                 .padding(16)
                 .frame(maxWidth: face == .ring || face == .moon || face == .spot || face == .hijri || face == .month || face == .countdown ? 210 : 310)
-                .background {
-                    switch bgStyle {
-                    case .soft:
-                        cardShape.fill(
-                            LinearGradient(
-                                colors: [Color(argb: spec.surface), Color(argb: spec.surfaceContainerHigh)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                    case .colour:
-                        cardShape.fill(
-                            LinearGradient(
-                                colors: [Color(argb: spec.primary), Color(argb: spec.primary).opacity(0.84)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                    case .tintedGlass:
-                        cardShape.fill(.ultraThinMaterial)
-                            .overlay(cardShape.fill(Color(argb: spec.primaryContainer).opacity(0.32)))
-                    }
-                }
-                .overlay(cardShape.strokeBorder(Color(argb: spec.outlineVariant).opacity(0.55), lineWidth: 1))
-                .shadow(color: Color.black.opacity(stageDark ? 0.42 : 0.14), radius: 14, x: 0, y: 8)
+                .modifier(WidgetPreviewStageSurface(bgStyle: bgStyle, cardShape: cardShape, spec: spec, stageDark: stageDark))
                 .padding(18)
         }
         .clipShape(stageShape)
@@ -915,6 +891,52 @@ struct WidgetGalleryView: View {
         case .analog: return theme.t("widget_clock_analog")
         case .ink: return theme.t("widget_clock_ink")
         case .star: return theme.t("widget_clock_star")
+        }
+    }
+}
+
+private struct WidgetPreviewStageSurface: ViewModifier {
+    let bgStyle: WidgetBackgroundStyle
+    let cardShape: RoundedRectangle
+    let spec: SirajColorSchemeSpec
+    let stageDark: Bool
+
+    func body(content: Content) -> some View {
+        switch bgStyle {
+        case .soft:
+            content
+                .background(
+                    cardShape.fill(
+                        LinearGradient(
+                            colors: [Color(argb: spec.surface), Color(argb: spec.surfaceContainerHigh)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                )
+                .overlay(cardShape.strokeBorder(Color(argb: spec.outlineVariant).opacity(0.55), lineWidth: 1))
+                .shadow(color: Color.black.opacity(stageDark ? 0.42 : 0.14), radius: 14, x: 0, y: 8)
+        case .colour:
+            content
+                .background(
+                    cardShape.fill(
+                        LinearGradient(
+                            colors: [Color(argb: spec.primary), Color(argb: spec.primary).opacity(0.84)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                )
+                .overlay(cardShape.strokeBorder(Color.white.opacity(0.24), lineWidth: 0.85))
+                .shadow(color: Color.black.opacity(stageDark ? 0.42 : 0.14), radius: 14, x: 0, y: 8)
+        case .tintedGlass:
+            content
+                .sirajFloatingGlass(
+                    in: cardShape,
+                    tint: Color(argb: spec.primaryContainer).opacity(0.28),
+                    interactive: false,
+                    alwaysGlass: true
+                )
         }
     }
 }

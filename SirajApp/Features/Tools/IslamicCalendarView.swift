@@ -189,10 +189,12 @@ struct IslamicCalendarView: View {
                     Text(dated.occasion.title(language: theme.language))
                         .font(theme.scaledFont(size: 15.5, weight: .black))
                         .foregroundStyle(theme.onSurface)
-                        .lineLimit(1)
-                    Text(HijriFormatter.formatGregorianCompact(dated.date, lang: theme.language, numeralSystem: appState.settings.numeralSystem))
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    Text("\(theme.digits(String(dated.occasion.hijriDay))) \(HijriFormatter.monthName(dated.occasion.hijriMonth, lang: theme.language)) · \(HijriFormatter.formatGregorianCompact(dated.date, lang: theme.language, numeralSystem: appState.settings.numeralSystem))")
                         .font(theme.scaledFont(size: 12))
                         .foregroundStyle(theme.onSurfaceVariant)
+                        .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -498,7 +500,8 @@ struct IslamicCalendarView: View {
                                         Text(dated.occasion.title(language: theme.language))
                                             .font(theme.scaledFont(size: 15, weight: .bold))
                                             .foregroundStyle(theme.onSurface)
-                                            .lineLimit(1)
+                                            .lineLimit(2)
+                                            .multilineTextAlignment(.leading)
                                         Text("\(theme.digits(String(dated.occasion.hijriDay))) \(HijriFormatter.monthName(dated.occasion.hijriMonth, lang: theme.language)) · \(HijriFormatter.formatGregorianCompact(dated.date, lang: theme.language, numeralSystem: appState.settings.numeralSystem))")
                                             .font(theme.scaledFont(size: 12))
                                             .foregroundStyle(theme.onSurfaceVariant)
@@ -539,6 +542,8 @@ struct IslamicCalendarView: View {
         return Text(label)
             .font(theme.scaledFont(size: 11.5, weight: .bold))
             .foregroundStyle(daysUntil == 0 ? theme.onPrimary : theme.primary)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(Capsule().fill(daysUntil == 0 ? theme.primary : theme.primary.opacity(0.12)))
@@ -556,6 +561,8 @@ struct IslamicCalendarView: View {
         return Text(label)
             .font(theme.scaledFont(size: 11.5, weight: .bold))
             .foregroundStyle(theme.primary)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(Capsule().fill(theme.primary.opacity(0.12)))
@@ -659,6 +666,11 @@ private struct OccasionDetailSheet: View {
 
     var body: some View {
         let delta = dated.date.dayNumber - todayCivil.dayNumber
+        let soft = theme.primary.opacity(theme.isDark ? 0.16 : 0.10)
+        let title = dated.occasion.title(language: theme.language)
+        let hijriLine = "\(theme.digits(String(dated.occasion.hijriDay))) \(HijriFormatter.monthName(dated.occasion.hijriMonth, lang: theme.language)) \(HijriFormatter.yearString(dated.hijriYear, lang: theme.language, numeralSystem: theme.settings.numeralSystem))"
+        let gregLine = HijriFormatter.formatGregorian(dated.date, lang: theme.language, numeralSystem: theme.settings.numeralSystem)
+        let desc = dated.occasion.description(language: theme.language)
         let badgeText: String = {
             if delta == 0 { return theme.t("calendar_countdown_today") }
             if delta == 1 { return theme.t("calendar_countdown_tomorrow") }
@@ -667,55 +679,106 @@ private struct OccasionDetailSheet: View {
             let ago = abs(delta)
             return theme.plural("calendar_relative_days_ago", count: ago, theme.digits(String(ago)))
         }()
+        let shareBody = "\(title)\n\(hijriLine) · \(gregLine)\n\n\(desc)"
 
-        NavigationStack {
+        ZStack(alignment: .topTrailing) {
             ScrollView {
-                VStack(spacing: 18) {
-                    IslamicOccasionBadge(occasionId: dated.occasion.id, size: 72, highlighted: dated.isToday)
-                        .padding(.top, 10)
+                VStack(spacing: 16) {
+                    VStack(spacing: 12) {
+                        IslamicOccasionBadge(occasionId: dated.occasion.id, size: 70, highlighted: dated.isToday)
 
-                    Text(dated.occasion.title(language: theme.language))
-                        .font(theme.scaledFont(size: 22, weight: .black))
-                        .foregroundStyle(theme.onSurface)
-                        .multilineTextAlignment(.center)
+                        Text(title)
+                            .font(theme.scaledFont(size: 22, weight: .black))
+                            .foregroundStyle(theme.onSurface)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
 
-                    VStack(spacing: 4) {
-                        Text("\(theme.digits(String(dated.occasion.hijriDay))) \(HijriFormatter.monthName(dated.occasion.hijriMonth, lang: theme.language)) \(HijriFormatter.yearString(dated.hijriYear, lang: theme.language, numeralSystem: theme.settings.numeralSystem))")
-                            .font(theme.scaledFont(size: 15, weight: .bold))
-                            .foregroundStyle(theme.primary)
-                        Text(HijriFormatter.formatGregorian(dated.date, lang: theme.language, numeralSystem: theme.settings.numeralSystem))
-                            .font(theme.scaledFont(size: 13.5))
-                            .foregroundStyle(theme.onSurfaceVariant)
+                        VStack(spacing: 3) {
+                            Text(hijriLine)
+                                .font(theme.scaledFont(size: 14.5, weight: .bold))
+                                .foregroundStyle(theme.primary)
+                            Text(gregLine)
+                                .font(theme.scaledFont(size: 13))
+                                .foregroundStyle(theme.onSurfaceVariant)
+                        }
+
+                        Text(badgeText)
+                            .font(theme.scaledFont(size: 12, weight: .bold))
+                            .foregroundStyle(dated.isToday ? theme.onPrimary : theme.primary)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(dated.isToday ? theme.primary : soft))
                     }
-
-                    Text(badgeText)
-                        .font(theme.scaledFont(size: 12.5, weight: .bold))
-                        .foregroundStyle(dated.isToday ? theme.onPrimary : theme.primary)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(dated.isToday ? theme.primary : theme.primary.opacity(0.12)))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 20)
+                    .padding(.horizontal, 16)
+                    .background(
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        theme.primary.opacity(theme.isDark ? 0.16 : 0.10),
+                                        theme.gold.opacity(theme.isDark ? 0.08 : 0.05),
+                                        .clear
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .strokeBorder(theme.outlineVariant.opacity(0.28), lineWidth: 0.75)
+                    )
 
                     Rectangle()
-                        .fill(theme.gold.opacity(0.40))
-                        .frame(width: 72, height: 2)
+                        .fill(theme.gold.opacity(0.45))
+                        .frame(width: 48, height: 2.5)
                         .clipShape(Capsule())
 
-                    Text(dated.occasion.description(language: theme.language))
+                    Text(desc)
                         .font(theme.scaledFont(size: 15.5))
                         .foregroundStyle(theme.onSurface)
                         .lineSpacing(6)
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 8)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 6)
+
+                    ShareLink(item: shareBody) {
+                        Label(theme.t("quran_action_share"), systemImage: "square.and.arrow.up")
+                            .font(theme.scaledFont(size: 13.5, weight: .semibold))
+                            .foregroundStyle(theme.primary)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(Capsule().fill(soft))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 2)
                 }
-                .padding(20)
+                .padding(.horizontal, 20)
+                .padding(.top, 24)
+                .padding(.bottom, 28)
             }
-            .background(theme.background.ignoresSafeArea())
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(theme.t("close")) { dismiss() }
-                }
+            .scrollIndicators(.hidden)
+
+            Button { dismiss() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(theme.onSurfaceVariant)
+                    .frame(width: 32, height: 32)
+                    .sirajFloatingGlass(
+                        in: Circle(),
+                        interactive: true,
+                        fallbackFill: theme.surfaceVariant.opacity(0.65),
+                        fallbackBorder: theme.outlineVariant.opacity(0.35)
+                    )
             }
+            .buttonStyle(.plain)
+            .padding(.top, 14)
+            .padding(.trailing, 16)
+            .accessibilityLabel(theme.t("close"))
         }
         .presentationDetents([.medium, .large])
+        .sirajSheetSurface()
     }
 }

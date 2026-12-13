@@ -431,7 +431,6 @@ struct MihrabTimePickerSheet: View {
                 Spacer()
             }
             .padding()
-            .background(theme.background.ignoresSafeArea())
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -449,6 +448,7 @@ struct MihrabTimePickerSheet: View {
             }
         }
         .presentationDetents([.medium])
+        .sirajSheetSurface()
     }
 }
 

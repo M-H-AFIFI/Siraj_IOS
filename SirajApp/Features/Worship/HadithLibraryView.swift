@@ -134,24 +134,32 @@ struct HadithLibraryView: View {
                 onCopy: { copyHadith(hadith) }
             )
             .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
+            .sirajSheetSurface()
         }
     }
 
     private func categoryChip(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        let chipShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return Button(action: action) {
             Text(title)
                 .font(theme.scaledFont(size: 13, weight: selected ? .bold : .medium))
                 .foregroundStyle(selected ? theme.onPrimary : theme.onSurface)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
                 .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(selected ? theme.primary : (theme.isGlass ? Color.clear : theme.surfaceVariant.opacity(0.6)))
+                    chipShape.fill(
+                        selected
+                            ? theme.primary
+                            : (theme.isGlass ? SirajGlassSpec.resolve(theme: theme).cardOpticalTint : theme.surfaceVariant.opacity(0.6))
+                    )
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(selected ? Color.clear : theme.outlineVariant.opacity(0.45), lineWidth: 1)
+                    chipShape.strokeBorder(
+                        selected
+                            ? AnyShapeStyle(Color.clear)
+                            : (theme.isGlass ? AnyShapeStyle(SirajGlassSpec.resolve(theme: theme).specularRimGradient) : AnyShapeStyle(theme.outlineVariant.opacity(0.45))),
+                        lineWidth: theme.isGlass ? 0.75 : 1
+                    )
                 )
         }
         .buttonStyle(.plain)
