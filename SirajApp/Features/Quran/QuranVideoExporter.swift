@@ -340,13 +340,14 @@ final class QuranVideoRenderer {
         let validHeadings = builtHeadings.compactMap { $0 }
         let markTopEdge = m.markCenterY - max(m.iconSize, self.markSizeMeasured.height) * 0.5
         if isSide {
+            let recH = self.reciterHeight
             let candidates: [PreparedHeading?] = builtHeadings.isEmpty ? [nil] : builtHeadings
             let maxSideBlock = candidates.map { hd -> CGFloat in
                 Self.sideBlockHeight(
                     heading: hd,
                     showSurahName: script.design.showSurahName,
                     showReciter: script.design.showReciter,
-                    reciterHeight: self.reciterHeight,
+                    reciterHeight: recH,
                     metrics: m
                 )
             }.max() ?? 0
