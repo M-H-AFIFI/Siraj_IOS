@@ -758,34 +758,61 @@ struct WidgetGalleryView: View {
         }()
 
         if style == .numerals {
-            let numerals = ["١٢", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩", "١٠", "١١"]
-            GeometryReader { geo in
-                let s = min(geo.size.width, geo.size.height)
-                let c = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
-                let ringR = s * 0.47
-                let numR = s * 0.37
-                ZStack {
-                    Circle()
-                        .strokeBorder(accent.opacity(0.35), lineWidth: 1.5)
-                        .frame(width: ringR * 2, height: ringR * 2)
-                    ForEach(0..<12, id: \.self) { idx in
-                        let angle = (Double(idx) * 30.0 - 90.0) * .pi / 180.0
-                        Text(numerals[idx])
-                            .font(.system(size: max(8, s * 0.115), weight: idx % 3 == 0 ? .bold : .medium, design: .rounded))
-                            .foregroundStyle(idx % 3 == 0 ? primary : primary.opacity(0.65))
-                            .position(x: c.x + CGFloat(cos(angle)) * numR, y: c.y + CGFloat(sin(angle)) * numR)
-                    }
-                    Capsule().fill(primary).frame(width: 3, height: s * 0.25).offset(y: -s * 0.11).rotationEffect(.degrees(comps.hourDeg))
-                    Capsule().fill(accent).frame(width: 2.2, height: s * 0.35).offset(y: -s * 0.16).rotationEffect(.degrees(comps.minuteDeg))
-                    Circle().fill(accent).frame(width: 6, height: 6)
-                }
-            }
+            galleryNumeralsDial(hourDeg: comps.hourDeg, minuteDeg: comps.minuteDeg, accent: accent, primary: primary)
         } else {
             let prefix = style == .ink ? "widget_ink" : (style == .star ? "widget_star" : "widget_analog")
             ZStack {
                 Image("\(prefix)_dial_dark").renderingMode(.template).resizable().scaledToFit().foregroundStyle(accent.opacity(0.85))
                 Image("\(prefix)_hour_dark").renderingMode(.template).resizable().scaledToFit().foregroundStyle(primary).rotationEffect(.degrees(comps.hourDeg))
                 Image("\(prefix)_minute_dark").renderingMode(.template).resizable().scaledToFit().foregroundStyle(accent).rotationEffect(.degrees(comps.minuteDeg))
+            }
+        }
+    }
+
+    private static let arabicDialHours = ["١٢", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩", "١٠", "١١"]
+
+    private func galleryNumeralsDial(hourDeg: Double, minuteDeg: Double, accent: Color, primary: Color) -> some View {
+        GeometryReader { geo in
+            let s: CGFloat = min(geo.size.width, geo.size.height)
+            let cx: CGFloat = geo.size.width * 0.5
+            let cy: CGFloat = geo.size.height * 0.5
+            let ringD: CGFloat = s * 0.94
+            let numR: CGFloat = s * 0.37
+            let fontSize: CGFloat = max(8, s * 0.115)
+
+            ZStack {
+                Circle()
+                    .strokeBorder(accent.opacity(0.35), lineWidth: 1.5)
+                    .frame(width: ringD, height: ringD)
+
+                ForEach(0..<12, id: \.self) { idx in
+                    let angle = (Double(idx) * 30.0 - 90.0) * Double.pi / 180.0
+                    let px: CGFloat = cx + CGFloat(cos(angle)) * numR
+                    let py: CGFloat = cy + CGFloat(sin(angle)) * numR
+                    let isCardinal = idx % 3 == 0
+                    let weight: Font.Weight = isCardinal ? .bold : .medium
+                    let color: Color = isCardinal ? primary : primary.opacity(0.65)
+                    Text(Self.arabicDialHours[idx])
+                        .font(.system(size: fontSize, weight: weight, design: .rounded))
+                        .foregroundStyle(color)
+                        .position(x: px, y: py)
+                }
+
+                Capsule()
+                    .fill(primary)
+                    .frame(width: 3, height: s * 0.25)
+                    .offset(y: -s * 0.11)
+                    .rotationEffect(.degrees(hourDeg))
+
+                Capsule()
+                    .fill(accent)
+                    .frame(width: 2.2, height: s * 0.35)
+                    .offset(y: -s * 0.16)
+                    .rotationEffect(.degrees(minuteDeg))
+
+                Circle()
+                    .fill(accent)
+                    .frame(width: 6, height: 6)
             }
         }
     }
