@@ -534,9 +534,9 @@ struct ListenPlayerView: View {
             )
         )
         .shadow(
-            color: Color.black.opacity(theme.isDark ? 0.54 : 0.24),
-            radius: audioStore.listeningIsPlaying ? 32 : 16,
-            y: audioStore.listeningIsPlaying ? 18 : 8
+            color: Color.black.opacity(theme.isDark ? 0.38 : 0.16),
+            radius: audioStore.listeningIsPlaying ? 26 : 14,
+            y: audioStore.listeningIsPlaying ? 14 : 6
         )
         .scaleEffect(audioStore.listeningIsPlaying ? 1.0 : 0.85)
         .id(track.id)

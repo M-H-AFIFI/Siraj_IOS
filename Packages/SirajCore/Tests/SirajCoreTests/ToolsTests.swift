@@ -74,6 +74,14 @@ final class ToolsTests: XCTestCase {
 
     func testWidgetQuotesTasbihAndSurahNames() {
         XCTAssertEqual(WidgetFace.allGalleryFaces.count, 21)
+        XCTAssertEqual(ClockStyle.allCases.count, 12)
+        XCTAssertTrue(ClockStyle.numerals.isDial)
+        XCTAssertFalse(ClockStyle.thin.isDial)
+        XCTAssertFalse(ClockStyle.stacked.isDial)
+        XCTAssertEqual(LiveThemeCatalog.all.count, 20)
+        XCTAssertEqual(LiveThemeCatalog.definition(for: "StarLattice").id, "StarLattice")
+        XCTAssertEqual(LiveThemeCatalog.definition(for: "GentleRain").id, "GentleRain")
+        XCTAssertEqual(LiveThemeCatalog.definition(for: "Palms").id, "Palms")
         XCTAssertFalse(WidgetQuotesCatalog.hadiths.isEmpty)
         XCTAssertFalse(WidgetQuotesCatalog.dhikrs.isEmpty)
 

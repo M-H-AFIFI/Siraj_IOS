@@ -589,6 +589,7 @@ struct QuranReaderView: View {
             inkColor: colors.ink,
             accentColor: accentColor,
             isDarkPage: isReaderDark,
+            pageBorder: MushafPageBorder.fromId(appState.settings.quranPageBorder),
             isBookmarked: isBm,
             highlightSurah: selectedAyahNumber != nil ? currentSurahNumber : nil,
             highlightAyah: appState.settings.quranHighlightMode == "none" ? nil : selectedAyahNumber,

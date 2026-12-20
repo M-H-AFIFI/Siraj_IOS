@@ -1,5 +1,147 @@
 {
+  "arrays": {
+    "remembrance_arabic": [
+      "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
+      "لَا إِلَهَ إِلَّا اللَّهُ",
+      "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ",
+      "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ",
+      "سُبْحَانَ اللَّهِ الْعَظِيمِ",
+      "حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ",
+      "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
+      "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ"
+    ],
+    "remembrance_meaning": [
+      "Allahı hamd ile tesbih ederim",
+      "Allah'tan başka ilah yoktur",
+      "Allah'tan bağışlanma diler, O'na yönelirim",
+      "Allah'ım, Peygamberimiz Muhammed'e salat ve selam eyle",
+      "Yüce Allah'ı tesbih ederim",
+      "Allah bize yeter, O ne güzel vekildir",
+      "Güç ve kuvvet ancak Allah'ındır",
+      "Hamd, âlemlerin Rabbi olan Allah'a mahsustur"
+    ]
+  },
+  "plurals": {
+    "adhan_group_recordings": {
+      "one": "{0} ezan",
+      "other": "{0} ezan"
+    },
+    "ayah_count": {
+      "one": "{0} ayet",
+      "other": "{0} ayet"
+    },
+    "azkar_category_count": {
+      "one": "{0} kategori",
+      "other": "{0} kategori"
+    },
+    "azkar_chapter_duas": {
+      "one": "{0} dua",
+      "other": "{0} dua"
+    },
+    "calendar_countdown_days_left": {
+      "one": "{0} gün kaldı",
+      "other": "{0} gün kaldı"
+    },
+    "calendar_relative_days_ago": {
+      "one": "{0} gün önce",
+      "other": "{0} gün önce"
+    },
+    "calendar_relative_in_days": {
+      "one": "{0} gün sonra",
+      "other": "{0} gün sonra"
+    },
+    "guide_steps_count": {
+      "one": "{0} adım",
+      "other": "{0} adım"
+    },
+    "kh_ahead": {
+      "one": "{0} sayfa ileride",
+      "other": "{0} sayfa ileride"
+    },
+    "kh_behind": {
+      "one": "{0} sayfa geride",
+      "other": "{0} sayfa geride"
+    },
+    "kh_catch_up": {
+      "one": "Zamanında bitirmek için günde {0} sayfa",
+      "other": "Zamanında bitirmek için günde {0} sayfa"
+    },
+    "kh_completed_count": {
+      "one": "{0} hatim tamamlandı",
+      "other": "{0} hatim tamamlandı"
+    },
+    "kh_days": {
+      "one": "{0} gün",
+      "other": "{0} gün"
+    },
+    "kh_days_left": {
+      "one": "{0} gün kaldı",
+      "other": "{0} gün kaldı"
+    },
+    "kh_overdue": {
+      "one": "Tarihi {0} gün geçti",
+      "other": "Tarihi {0} gün geçti"
+    },
+    "kh_pages_a_day": {
+      "one": "Günde {0} sayfa",
+      "other": "Günde {0} sayfa"
+    },
+    "kh_streak": {
+      "one": "{0} gün üst üste",
+      "other": "{0} gün üst üste"
+    },
+    "listen_reciters_count": {
+      "one": "{0} kârî",
+      "other": "{0} kârî"
+    },
+    "listen_recordings_count": {
+      "one": "{0} kayıt",
+      "other": "{0} kayıt"
+    },
+    "listen_surahs_count": {
+      "one": "{0} sure",
+      "other": "{0} sure"
+    },
+    "pre_prayer_desc_on": {
+      "one": "Ezanı açık her namazdan {0} dakika önce bir bildirim.",
+      "other": "Ezanı açık her namazdan {0} dakika önce bir bildirim."
+    },
+    "pre_prayer_notification_title": {
+      "one": "{0} vaktine {1} dakika",
+      "other": "{0} vaktine {1} dakika"
+    },
+    "quran_video_passages": {
+      "one": "{0} bölüm",
+      "other": "{0} bölüm"
+    },
+    "quran_video_verses": {
+      "one": "{0} ayet",
+      "other": "{0} ayet"
+    },
+    "storage_surah_count": {
+      "one": "{0} sure",
+      "other": "{0} sure"
+    },
+    "tools_fasting_in_days": {
+      "one": "{0} gün sonra",
+      "other": "{0} gün sonra"
+    },
+    "widget_countdown_unit": {
+      "one": "gün kaldı",
+      "other": "gün kaldı"
+    },
+    "widget_gallery_browse_desc": {
+      "one": "{0} tasarım; seçtiğiniz renk ve arka planla",
+      "other": "{0} tasarım; her biri seçtiğiniz renk ve arka planla"
+    },
+    "widget_moon_full_in": {
+      "one": "Dolunaya {0} gün",
+      "other": "Dolunaya {0} gün"
+    }
+  },
   "strings": {
+    "about_contact_desc": "Sorularınız, önerileriniz ya da bulduğunuz bir hata için",
+    "about_contact_label": "Bize ulaşın",
     "about_contributor_media": "Sosyal Medya Tasarımı",
     "about_contributor_web_icons": "Web ve İkon Tasarımı",
     "about_contributors_title": "Katkıda Bulunanlar",
@@ -727,6 +869,8 @@
     "live_theme_desert": "Uçan Fenerler",
     "live_theme_desert_sub": "Sıcak parlayan fenerler ve ateşböcekleri",
     "live_theme_fajr_sample": "İmsak",
+    "live_theme_gentle_rain": "Hafif Yağmur",
+    "live_theme_gentle_rain_sub": "Durgun bir gölde halkalar çizen ince yağmur",
     "live_theme_glass_style_clear": "Berrak Sıvı",
     "live_theme_glass_style_frosted": "Buzlu",
     "live_theme_glass_style_satin": "Kadife Saten",
@@ -754,6 +898,8 @@
     "live_theme_night_sub": "Hilal ve dingin yıldız ışığı",
     "live_theme_palette_sync_desc": "Düğme ve vurgu renklerini seçilen canlı sahneyle otomatik eşleştir",
     "live_theme_palette_sync_title": "Vurgu Rengini Sahneye Uydur",
+    "live_theme_palms": "Hurmalık",
+    "live_theme_palms_sub": "Çöl esintisinde salınan hurma ağaçları",
     "live_theme_particles": "Takımyıldızlar",
     "live_theme_particles_sub": "İnce ışık iplikleriyle birbirine bağlanan yıldızlar",
     "live_theme_rings": "Sudaki Halkalar",
@@ -776,6 +922,8 @@
     "live_theme_stage_sky_sync_badge": "Vakit Uyumu",
     "live_theme_stage_static_badge": "Sabit",
     "live_theme_stage_tap_hint": "Anında uygulamak için aşağıdan bir sahne seçin",
+    "live_theme_star_lattice": "Yıldız Deseni",
+    "live_theme_star_lattice_sub": "Ağır ağır geçen ışıkla parlayan sekiz köşeli yıldızlar",
     "live_theme_style_celestial": "Canlı Stüdyo",
     "live_theme_style_classic": "Klasik",
     "live_theme_waves": "Yumuşak Tepeler",
@@ -1097,6 +1245,7 @@
     "qibla_makkah": "MEKKE-İ MÜKERREME",
     "qibla_title": "Kıble Yönü",
     "qibla_title_accurate": "Kıble Yönünü Doğru Belirleme",
+    "qibla_verse": "Yüzünü Mescid-i Haram'a çevir",
     "qibla_wait_msg": "Lütfen bekleyin — yön kilitleniyor…",
     "quick_listen": "Dinle",
     "quran_action_add_bookmark": "Ayraç ekle",
@@ -1212,6 +1361,8 @@
     "quran_video_card_subtitle": "Ayetler hareketli bir arka plan üzerinde okunur, sözleri ekranda; sakla ya da paylaş.",
     "quran_video_clip_aurora": "Kutup ışığı",
     "quran_video_clip_autumn": "Sonbahar",
+    "quran_video_clip_brook": "Akarsu",
+    "quran_video_clip_candle": "Mum",
     "quran_video_clip_clouds": "Bulutlar",
     "quran_video_clip_dunes": "Çöl",
     "quran_video_clip_failed": "Bu arka plan indirilemedi. Bağlantını kontrol edip tekrar dene.",
@@ -1222,13 +1373,18 @@
     "quran_video_clip_horizon": "Ufuk",
     "quran_video_clip_lake": "Göl",
     "quran_video_clip_lanterns": "Fenerler",
+    "quran_video_clip_meadow": "Çayır",
     "quran_video_clip_milkyway": "Samanyolu",
+    "quran_video_clip_minaret": "Minare",
+    "quran_video_clip_mist": "Sis",
     "quran_video_clip_moon": "Ay",
     "quran_video_clip_mosque": "Cami",
     "quran_video_clip_mountains": "Dağlar",
     "quran_video_clip_notice": "Video arka planı",
+    "quran_video_clip_palms": "Palmiyeler",
     "quran_video_clip_rain": "Yağmur",
     "quran_video_clip_sea": "Dalgalar",
+    "quran_video_clip_shore": "Kıyı",
     "quran_video_clip_snow": "Kar",
     "quran_video_clip_stars": "Yıldızlar",
     "quran_video_clip_sunrise": "Gün doğumu",
@@ -1251,6 +1407,10 @@
     "quran_video_label_made_with": "{0} ile yapıldı",
     "quran_video_label_range": "Ayetler {0}–{1}",
     "quran_video_label_reciter": "Okuyan: {0}",
+    "quran_video_layout": "Yerleşim",
+    "quran_video_layout_centred": "Tam ayet",
+    "quran_video_layout_side": "Yanda",
+    "quran_video_layout_words": "Kelime kelime",
     "quran_video_length": "{0} · yaklaşık {1}",
     "quran_video_less": "Bir ayet önce",
     "quran_video_make_another": "Başka bir tane yap",
@@ -1617,6 +1777,20 @@
     "settings_motion_desc": "Daha sakin ekranlar, eski telefonlarda daha akıcı",
     "settings_mushaf_appearance_header": "Sayfa rengi",
     "settings_mushaf_black_override": "Uygulamanın Siyah teması açık; gece sayfaları tam siyah görünür.",
+    "settings_mushaf_border_auto": "Otomatik",
+    "settings_mushaf_border_auto_desc": "Her mushaf basıldığı gibi: Şemerli yeşil çerçevesi ve çizgili satırlarıyla, diğerleri sade.",
+    "settings_mushaf_border_classic": "Klasik",
+    "settings_mushaf_border_classic_desc": "Köşelerinde küçük kareler olan çift çizgi, birçok basılı nüshadaki gibi.",
+    "settings_mushaf_border_line": "İnce çizgi",
+    "settings_mushaf_border_line_desc": "Metnin çevresinde, temanızın renginde tek ince bir çizgi.",
+    "settings_mushaf_border_none": "Yok",
+    "settings_mushaf_border_none_desc": "Yalnızca sayfa ve metni, çevresinde hiçbir şey yok.",
+    "settings_mushaf_border_note": "Sure başlıklarının kutuları da aynı renkleri alır.",
+    "settings_mushaf_border_ornate": "Süslü",
+    "settings_mushaf_border_ornate_desc": "Baklava zinciriyle süslü geniş bir şerit, her köşede bir gül motifi.",
+    "settings_mushaf_border_ruled": "Yeşil çizgili",
+    "settings_mushaf_border_ruled_desc": "Yeşil bir çerçeve ve her satırın altında yeşil bir çizgi, Şemerli baskısındaki gibi.",
+    "settings_mushaf_border_title": "Sayfa çerçevesi",
     "settings_mushaf_color_sepia_desc": "Gözü dinlendiren ton",
     "settings_mushaf_color_sepia_title": "Sepya",
     "settings_mushaf_color_white_desc": "Yüksek kontrast",
@@ -1636,6 +1810,8 @@
     "settings_mushaf_theme_light_title": "Açık",
     "settings_mushaf_theme_system_desc": "Telefonunuza göre gündüz açık, gece koyu",
     "settings_mushaf_theme_system_title": "Otomatik",
+    "settings_music_pause_length_desc": "Ezan daha uzun sürerse müzik ezan bitene kadar bekler.",
+    "settings_music_pause_length_title": "Duraklatma süresi",
     "settings_not_set": "Ayarlanmadı",
     "settings_numeral_auto": "Otomatik",
     "settings_numeral_desc": "Otomatik, uygulamanın diline uyar",
@@ -1839,9 +2015,11 @@
     "tools_qibla_dial_a11y": "Pusula. Kıble kuzeyden {0} derece.",
     "tools_qibla_distance": "Kâbe'ye {0} km",
     "tools_qibla_facing": "Kıbleye dönüksünüz",
+    "tools_qibla_from_north": "Kuzeyden %1$s°",
     "tools_qibla_guide": "Telefonu yere paralel tutun ve Kâbe üstteki işarete gelene kadar dönün.",
     "tools_qibla_makkah": "Mekke-i Mükerreme",
     "tools_qibla_no_compass": "Bu telefonda pusula yok. Kuzeyden {0}° yönüne dönün.",
+    "tools_qibla_refining": "Konumunuz güncelleniyor…",
     "tools_qibla_turn_left": "Sola {0}° dönün",
     "tools_qibla_turn_right": "Sağa {0}° dönün",
     "tools_tasbih_choose_dhikr": "Zikir seç",
@@ -2034,6 +2212,33 @@
     "whatsnew_156_teachers_title": "Öğrenmek için iki tilavet",
     "whatsnew_156_video_body": "Ayetel Kürsi, Kehf'in başı ya da Bakara'nın sonu gibi yedi pasajdan birini tek dokunuşla seçin. Hepsi İbadet sekmesindeki yeni kartta; cuma günleri Kehf en başta. Ayrıca beş yeni arka plan var ve video hazırlanırken uygulamadan çıksanız da yapımı sürer.",
     "whatsnew_156_video_title": "Kur'an videoları için hazır pasajlar",
+    "whatsnew_157_borders_body": "Artık Mushaf ve okuma bölümünden sayfanın çevresine çerçeve koyabilirsiniz: ince bir çizgi, klasik çift çizgi, geniş süslü bir bant ya da Şemerli baskısındaki yeşil çizgili çerçeve. Sure başlığı kutuları da buna göre değişir. Otomatik'te bırakırsanız her Mushaf basıldığı gibi görünür; Şemerli'nin artık yeşil çerçevesi ve her satırın altında çizgisi olması bu yüzden.",
+    "whatsnew_157_borders_title": "Mushaf sayfanıza çerçeve",
+    "whatsnew_157_clocks_body": "İnce, saati narin rakamlarla yazar. Üst üste, saati dakikaların üstüne koyar. Rakamlı ise saatleri ١'den ١٢'ye yazan analog bir kadrandır. Üçünü de saat widget'ının ayarlarında bulabilirsiniz.",
+    "whatsnew_157_clocks_title": "Üç yeni saat yüzü",
+    "whatsnew_157_contact_body": "Bir hata mı buldunuz, bir fikriniz mi var? Ayarlar'daki Siraj Hakkında sayfasında artık bize e-posta açan bir Bize ulaşın satırı var.",
+    "whatsnew_157_contact_title": "Artık bize yazabilirsiniz",
+    "whatsnew_157_fix_qibla_text": "Büyük yazı boyutunda Kıble oku artık derece sayısının üstüne binmiyor.",
+    "whatsnew_157_fix_shadows": "Kur'an videosu önizlemesinin çevresindeki kutu gibi gölge kalktı; dinleme kütüphanesindeki gölgeler de artık daha yumuşak.",
+    "whatsnew_157_fix_type_size": "Şemerli ve IndoPak Mushaflarında, çubukları göstermek ya da gizlemek için sayfaya dokunduğunuzda yazı artık büyüyüp küçülmüyor.",
+    "whatsnew_157_fix_video_verses": "Kur'an videosu için birden fazla ayet seçtiğinizde önizleme artık yalnızca ilkini değil, hepsini gösterip okuyor.",
+    "whatsnew_157_madinah_body": "Hiç Mushaf seçmediyseniz Siraj artık Kral Fehd Kompleksi'nin 1441H baskısını, en yeni Medine Mushafını açıyor. İlk seferde sayfa yazı tiplerini (69 MB) indirmenizi önerir. Eskisini mi tercih ediyorsunuz? Mushaf ve okuma bölümünden geri dönebilirsiniz.",
+    "whatsnew_157_madinah_title": "Varsayılan Mushaf artık 1441H Medine baskısı",
+    "whatsnew_157_music_body": "Deneysel özellikler'deki “Ezanda müziği otomatik duraklat” artık kullandığınız her uyarıyla çalışıyor: tam ezan, bildirim ya da sessiz uyarı. Yeni bir kaydırıcıyla müziğin veya videonun ne kadar duracağını 1 ile 30 dakika arasında seçersiniz (varsayılan 5 dakika). Süre dolunca kendiliğinden devam eder, ama ezan sürerken asla.",
+    "whatsnew_157_music_title": "Her namaz uyarısında müzik durur",
+    "whatsnew_157_qibla_body": "Kıble artık açar açmaz, Siraj'ın zaten bildiği konuma göre doğru yönü gösteriyor; telefonunuz yerinizi bulunca da daha hassas hâle geliyor. GPS için pencere kenarında beklemeye gerek yok. Pusula da uygulamanın geri kalanına uysun diye yeniden çizildi.",
+    "whatsnew_157_qibla_title": "Daha hızlı, yeni görünümlü Kıble",
+    "whatsnew_157_scenes_body": "Yıldız Deseni, Hafif Yağmur ve Hurmalık artık hareketli arka planlar arasında. Üçü de açık ve koyu modda güzel görünür.",
+    "whatsnew_157_scenes_title": "Üç yeni hareketli arka plan",
+    "whatsnew_157_video_body": "Artık ayetin ekranda nasıl duracağını seçebilirsiniz: tam ayet ortada, kâri okudukça birkaçar büyük kelime ya da bir kenarda. Yanında yedi yeni gerçek çekim arka plan da var; mum, akarsu ve kıyı bunlardan birkaçı.",
+    "whatsnew_157_video_title": "Kur'an videosu için daha fazla seçenek",
+    "whatsnew_158_fix_ayah_numbers": "Zikirlerdeki ayet numaraları artık süslemelerinin içinde doğru sırada görünüyor.",
+    "whatsnew_158_fix_turkish": "Zikirlerdeki bazı Türkçe anlamlarda kalan Arap harfleri düzeltildi.",
+    "whatsnew_158_fix_words": "Kur'an dualarında yanlış çizilen kelimeler (ör. ٱلرَّٰحِمِينَ) artık Mushaf ile aynı.",
+    "whatsnew_158_hajj_body": "Zikirlerde artık bir Hac ve Umre bölümü var. İhramdan başlayarak menasik sırasıyla 14 dua ve zikri bir araya getiriyor.",
+    "whatsnew_158_hajj_title": "Hac ve Umre duaları",
+    "whatsnew_158_shamarly_body": "Şemerli Mushafı artık diğer baskılar gibi ekranın enini dolduruyor; yan boşluklar çok daha küçük.",
+    "whatsnew_158_shamarly_title": "Daha geniş Şemerli sayfaları",
     "whatsnew_160_adhans_body": "El-Husari, Mustafa İsmail ve Mescid-i Aksa'dan Şeyh Naci Kazzaz'ın da dâhil olduğu yeni seçenekler.",
     "whatsnew_160_adhans_title": "Dokuz yeni ezan sesi",
     "whatsnew_160_adhkar_meaning_body": "Zikirlerdeki her duanın yanında artık anlamı ve geçtiği hadis kaynağı yer alıyor.",
@@ -2125,8 +2330,11 @@
     "widget_clock_ink": "El çizimi",
     "widget_clock_marker": "Keçeli",
     "widget_clock_name": "Saat ve namaz",
+    "widget_clock_numerals": "Rakamlı",
     "widget_clock_serif": "Tırnaklı",
+    "widget_clock_stacked": "Üst üste",
     "widget_clock_star": "Yıldız",
+    "widget_clock_thin": "İnce",
     "widget_colour_app": "Uygulamayla aynı",
     "widget_countdown_description": "Sıradaki mübarek güne kaç gün kaldığı",
     "widget_countdown_glass_description": "Sıradaki mübarek güne kalan günler, buzlu cam üzerinde",
@@ -2360,148 +2568,6 @@
     "zakat_silver_price_label": "Gram Gümüş Fiyatı ({0})",
     "zakat_total_assets": "Toplam Varlık",
     "zakat_total_cash": "Toplam Nakit Varlıklar",
-    "zakat_total_due": "ÖDENECEK TOPLAM ZEKÂT",
-    "about_contact_label": "Bize ulaşın",
-    "about_contact_desc": "Sorularınız, önerileriniz ya da bulduğunuz bir hata için"
-  },
-  "plurals": {
-    "adhan_group_recordings": {
-      "one": "{0} ezan",
-      "other": "{0} ezan"
-    },
-    "ayah_count": {
-      "one": "{0} ayet",
-      "other": "{0} ayet"
-    },
-    "azkar_category_count": {
-      "one": "{0} kategori",
-      "other": "{0} kategori"
-    },
-    "azkar_chapter_duas": {
-      "one": "{0} dua",
-      "other": "{0} dua"
-    },
-    "calendar_countdown_days_left": {
-      "one": "{0} gün kaldı",
-      "other": "{0} gün kaldı"
-    },
-    "calendar_relative_days_ago": {
-      "one": "{0} gün önce",
-      "other": "{0} gün önce"
-    },
-    "calendar_relative_in_days": {
-      "one": "{0} gün sonra",
-      "other": "{0} gün sonra"
-    },
-    "guide_steps_count": {
-      "one": "{0} adım",
-      "other": "{0} adım"
-    },
-    "kh_ahead": {
-      "one": "{0} sayfa ileride",
-      "other": "{0} sayfa ileride"
-    },
-    "kh_behind": {
-      "one": "{0} sayfa geride",
-      "other": "{0} sayfa geride"
-    },
-    "kh_catch_up": {
-      "one": "Zamanında bitirmek için günde {0} sayfa",
-      "other": "Zamanında bitirmek için günde {0} sayfa"
-    },
-    "kh_completed_count": {
-      "one": "{0} hatim tamamlandı",
-      "other": "{0} hatim tamamlandı"
-    },
-    "kh_days": {
-      "one": "{0} gün",
-      "other": "{0} gün"
-    },
-    "kh_days_left": {
-      "one": "{0} gün kaldı",
-      "other": "{0} gün kaldı"
-    },
-    "kh_overdue": {
-      "one": "Tarihi {0} gün geçti",
-      "other": "Tarihi {0} gün geçti"
-    },
-    "kh_pages_a_day": {
-      "one": "Günde {0} sayfa",
-      "other": "Günde {0} sayfa"
-    },
-    "kh_streak": {
-      "one": "{0} gün üst üste",
-      "other": "{0} gün üst üste"
-    },
-    "listen_reciters_count": {
-      "one": "{0} kârî",
-      "other": "{0} kârî"
-    },
-    "listen_recordings_count": {
-      "one": "{0} kayıt",
-      "other": "{0} kayıt"
-    },
-    "listen_surahs_count": {
-      "one": "{0} sure",
-      "other": "{0} sure"
-    },
-    "pre_prayer_desc_on": {
-      "one": "Ezanı açık her namazdan {0} dakika önce bir bildirim.",
-      "other": "Ezanı açık her namazdan {0} dakika önce bir bildirim."
-    },
-    "pre_prayer_notification_title": {
-      "one": "{0} vaktine {1} dakika",
-      "other": "{0} vaktine {1} dakika"
-    },
-    "quran_video_passages": {
-      "one": "{0} bölüm",
-      "other": "{0} bölüm"
-    },
-    "quran_video_verses": {
-      "one": "{0} ayet",
-      "other": "{0} ayet"
-    },
-    "storage_surah_count": {
-      "one": "{0} sure",
-      "other": "{0} sure"
-    },
-    "tools_fasting_in_days": {
-      "one": "{0} gün sonra",
-      "other": "{0} gün sonra"
-    },
-    "widget_countdown_unit": {
-      "one": "gün kaldı",
-      "other": "gün kaldı"
-    },
-    "widget_gallery_browse_desc": {
-      "one": "{0} tasarım; seçtiğiniz renk ve arka planla",
-      "other": "{0} tasarım; her biri seçtiğiniz renk ve arka planla"
-    },
-    "widget_moon_full_in": {
-      "one": "Dolunaya {0} gün",
-      "other": "Dolunaya {0} gün"
-    }
-  },
-  "arrays": {
-    "remembrance_arabic": [
-      "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
-      "لَا إِلَهَ إِلَّا اللَّهُ",
-      "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ",
-      "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ",
-      "سُبْحَانَ اللَّهِ الْعَظِيمِ",
-      "حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ",
-      "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
-      "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ"
-    ],
-    "remembrance_meaning": [
-      "Allahı hamd ile tesbih ederim",
-      "Allah'tan başka ilah yoktur",
-      "Allah'tan bağışlanma diler, O'na yönelirim",
-      "Allah'ım, Peygamberimiz Muhammed'e salat ve selam eyle",
-      "Yüce Allah'ı tesbih ederim",
-      "Allah bize yeter, O ne güzel vekildir",
-      "Güç ve kuvvet ancak Allah'ındır",
-      "Hamd, âlemlerin Rabbi olan Allah'a mahsustur"
-    ]
+    "zakat_total_due": "ÖDENECEK TOPLAM ZEKÂT"
   }
 }

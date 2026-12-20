@@ -336,7 +336,7 @@ private struct AzkarDhikrCard: View {
     @State private var foldTask: Task<Void, Never>?
 
     private static let verseNumberRegex: NSRegularExpression? = try? NSRegularExpression(
-        pattern: "(?<=^|\\s)([٠-٩]{1,3})(?=\\s|$)"
+        pattern: "(?<=^|[\\s\\u00A0])([٠-٩]{1,3})(?=[\\s\\u00A0]|$)"
     )
 
     private var isArabic: Bool {
@@ -558,18 +558,39 @@ private struct AzkarDhikrCard: View {
     }
 
     private func buildAttributedDhikr() -> AttributedString {
-        var str = AttributedString(item.text)
-        str.foregroundColor = theme.onSurface
-        guard item.isQuranic, let regex = Self.verseNumberRegex else { return str }
+        guard item.isQuranic, let regex = Self.verseNumberRegex else {
+            var plain = AttributedString(item.text)
+            plain.foregroundColor = theme.onSurface
+            return plain
+        }
         let ns = item.text as NSString
         let matches = regex.matches(in: item.text, range: NSRange(location: 0, length: ns.length))
-        for match in matches {
-            if let range = Range(match.range, in: item.text),
-               let attrRange = Range(range, in: str) {
-                str[attrRange].foregroundColor = theme.primary
-            }
+        guard !matches.isEmpty else {
+            var plain = AttributedString(item.text)
+            plain.foregroundColor = theme.onSurface
+            return plain
         }
-        return str
+        // Wrap verse numbers in RTL override so multi-digit Arabic-Indic medallions always join in reading order.
+        var result = AttributedString()
+        var cursor = item.text.startIndex
+        for match in matches {
+            guard let range = Range(match.range, in: item.text) else { continue }
+            if cursor < range.lowerBound {
+                var lead = AttributedString(String(item.text[cursor..<range.lowerBound]))
+                lead.foregroundColor = theme.onSurface
+                result.append(lead)
+            }
+            var num = AttributedString("\u{202E}\(item.text[range])\u{202C}")
+            num.foregroundColor = theme.primary
+            result.append(num)
+            cursor = range.upperBound
+        }
+        if cursor < item.text.endIndex {
+            var tail = AttributedString(String(item.text[cursor...]))
+            tail.foregroundColor = theme.onSurface
+            result.append(tail)
+        }
+        return result
     }
 
     private func repeatLabel(count: Int) -> String {

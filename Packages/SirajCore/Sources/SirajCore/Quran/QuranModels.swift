@@ -67,8 +67,13 @@ public enum MushafEdition: String, CaseIterable, Codable, Sendable, Identifiable
         self == .madinah1441 ? MushafEdition.tajweed.rawValue : rawValue
     }
 
+    public static let defaultEdition: MushafEdition = .madinah1441
+
     public static func resolve(_ stored: String?) -> MushafEdition {
         let value = (stored ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if value.isEmpty {
+            return defaultEdition
+        }
         if value.contains("indo") || value.contains("nastaleeq") {
             return .indopak
         }
@@ -82,6 +87,30 @@ public enum MushafEdition: String, CaseIterable, Codable, Sendable, Identifiable
             return .madinah1441
         }
         return .madinah
+    }
+}
+
+public enum MushafPageBorder: String, CaseIterable, Codable, Sendable, Identifiable {
+    case auto = "Auto"
+    case none = "None"
+    case line = "Line"
+    case classic = "Classic"
+    case ornate = "Ornate"
+    case ruled = "Ruled"
+
+    public var id: String { rawValue }
+
+    public static let defaultId = MushafPageBorder.auto.rawValue
+
+    public static func fromId(_ id: String?) -> MushafPageBorder {
+        let trimmed = (id ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return allCases.first { $0.rawValue.caseInsensitiveCompare(trimmed) == .orderedSame } ?? .auto
+    }
+
+    public static func resolve(_ id: String?, edition: MushafEdition) -> MushafPageBorder {
+        let chosen = fromId(id)
+        if chosen != .auto { return chosen }
+        return edition == .shamarly ? .ruled : .none
     }
 }
 

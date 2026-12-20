@@ -79,6 +79,13 @@ public enum VideoClip: String, CaseIterable, Codable, Sendable, Identifiable {
     case lanterns
     case grain
     case gold
+    case candle
+    case brook
+    case meadow
+    case palms
+    case mist
+    case minaret
+    case shore
 
     public var id: String { rawValue }
 
@@ -105,6 +112,13 @@ public enum VideoClip: String, CaseIterable, Codable, Sendable, Identifiable {
         case .lanterns: return 6_695_992
         case .grain: return 6_799_251
         case .gold: return 3_163_197
+        case .candle: return 327_149
+        case .brook: return 3_774_966
+        case .meadow: return 6_845_461
+        case .palms: return 5_315_924
+        case .mist: return 1_650_601
+        case .minaret: return 1_274_615
+        case .shore: return 7_730_445
         }
     }
 
@@ -218,22 +232,42 @@ public enum VideoTextSize: String, CaseIterable, Codable, Sendable, Identifiable
     }
 }
 
+public enum VideoLayout: String, CaseIterable, Codable, Sendable, Identifiable {
+    case centred
+    case words
+    case side
+
+    public var id: String { rawValue }
+}
+
 public struct VideoDesign: Codable, Sendable, Equatable {
     public var showSurahName: Bool
     public var showReciter: Bool
     public var under: VideoUnderText
     public var textSize: VideoTextSize
+    public var layout: VideoLayout
 
     public init(
         showSurahName: Bool = true,
         showReciter: Bool = true,
         under: VideoUnderText = .none,
-        textSize: VideoTextSize = .medium
+        textSize: VideoTextSize = .medium,
+        layout: VideoLayout = .centred
     ) {
         self.showSurahName = showSurahName
         self.showReciter = showReciter
         self.under = under
         self.textSize = textSize
+        self.layout = layout
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.showSurahName = try c.decodeIfPresent(Bool.self, forKey: .showSurahName) ?? true
+        self.showReciter = try c.decodeIfPresent(Bool.self, forKey: .showReciter) ?? true
+        self.under = try c.decodeIfPresent(VideoUnderText.self, forKey: .under) ?? .none
+        self.textSize = try c.decodeIfPresent(VideoTextSize.self, forKey: .textSize) ?? .medium
+        self.layout = try c.decodeIfPresent(VideoLayout.self, forKey: .layout) ?? .centred
     }
 }
 

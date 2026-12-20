@@ -181,6 +181,21 @@ public enum AzkarCategory: String, CaseIterable, Codable, Sendable, Identifiable
         default: return .sleep
         }
     }
+
+    // Chapters gathered under Hajj & Umrah in rite order, starting with ihram.
+    public static let hajjChapters: [String] = [
+        "ما يقول عند الإحرام بالحج أو العمرة",
+        "كيف يلبي المحرم في الحج أو العمرة",
+        "التكبيرة إذا أتي الركن الأسود",
+        "الدعاء بين الركن اليماني والحجر الأسود",
+        "ما يقول عند مقام إبراهيم بعد الطواف",
+        "دعاء الوقوف على الصفا والمروة",
+        "الدعاء يوم عرفة",
+        "الذكر عند المشعر الحرام",
+        "التكبيرة عند رمي الجمار مع كل حصاة",
+        "ما يقول عند الذبح أو النحر",
+        "ذكر الرجوع من السفر"
+    ]
 }
 
 public enum AzkarFilterTab: String, CaseIterable, Sendable, Identifiable {
@@ -189,6 +204,7 @@ public enum AzkarFilterTab: String, CaseIterable, Sendable, Identifiable {
     case prayer
     case protection
     case quranic
+    case hajj
 
     public var id: String { rawValue }
 
@@ -200,6 +216,7 @@ public enum AzkarFilterTab: String, CaseIterable, Sendable, Identifiable {
             case .prayer: return "الصلوات"
             case .protection: return "الحفظ والرقية"
             case .quranic: return "الأدعية"
+            case .hajj: return "الحج والعمرة"
             }
         }
         if language.hasPrefix("ur") {
@@ -209,6 +226,7 @@ public enum AzkarFilterTab: String, CaseIterable, Sendable, Identifiable {
             case .prayer: return "نمازیں"
             case .protection: return "حفاظت اور رقیہ"
             case .quranic: return "دعائیں"
+            case .hajj: return "حج اور عمرہ"
             }
         }
         if language.hasPrefix("tr") {
@@ -218,6 +236,7 @@ public enum AzkarFilterTab: String, CaseIterable, Sendable, Identifiable {
             case .prayer: return "Namazlar"
             case .protection: return "Koruma & Rukye"
             case .quranic: return "Dualar"
+            case .hajj: return "Hac ve Umre"
             }
         }
         switch self {
@@ -226,6 +245,7 @@ public enum AzkarFilterTab: String, CaseIterable, Sendable, Identifiable {
         case .prayer: return "Prayers"
         case .protection: return "Protection"
         case .quranic: return "Supplications"
+        case .hajj: return "Hajj & Umrah"
         }
     }
 
@@ -236,6 +256,7 @@ public enum AzkarFilterTab: String, CaseIterable, Sendable, Identifiable {
         case .prayer: return [.afterPrayer, .missedRakah, .mosque].contains(category)
         case .protection: return [.ruqiya, .grief, .debt].contains(category)
         case .quranic: return [.rabbana, .essential, .hajj, .travel].contains(category)
+        case .hajj: return [.hajj, .travel].contains(category)
         }
     }
 
@@ -255,6 +276,8 @@ public enum AzkarFilterTab: String, CaseIterable, Sendable, Identifiable {
         case .quranic:
             return ["دعاء", "استغفار", "الاستغفار", "توبة", "سفر", "حج", "عمرة", "صوم", "الصائم", "مطر", "ريح", "رعد", "ربنا"]
                 .contains { title.contains($0) }
+        case .hajj:
+            return AzkarCategory.hajjChapters.contains(title)
         }
     }
 }
@@ -444,7 +467,7 @@ public struct HisnChapterTitles: Codable, Sendable, Equatable {
 }
 
 public struct AzkarCatalog: Sendable {
-    public static let seedVersion = 6
+    public static let seedVersion = 7
 
     public let items: [AzkarItem]
     public let chapters: [AzkarChapter]
@@ -519,6 +542,16 @@ public struct AzkarCatalog: Sendable {
         let upper = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         let resolvedKey = upper == "MASJID" ? "MOSQUE" : upper
         if let cat = AzkarCategory(rawValue: resolvedKey) {
+            if cat == .hajj {
+                let rank = Dictionary(uniqueKeysWithValues: AzkarCategory.hajjChapters.enumerated().map { ($1, $0) })
+                return items
+                    .filter { rank[$0.category] != nil }
+                    .sorted { lhs, rhs in
+                        let l = rank[lhs.category] ?? Int.max
+                        let r = rank[rhs.category] ?? Int.max
+                        return l != r ? l < r : lhs.id < rhs.id
+                    }
+            }
             let fragment = cat.chapterFragment
             return items.filter { $0.category.contains(fragment) }
         }

@@ -48,7 +48,7 @@ struct WorshipHubView: View {
 
     private var filteredChapters: [AzkarChapter] {
         let westernNumber = Int(DigitFormatter.toWestern(foldedQuery))
-        return worshipStore.catalog.chapters.filter { chapter in
+        let matched = worshipStore.catalog.chapters.filter { chapter in
             guard selectedTab.matches(chapterTitle: chapter.title) else { return false }
             if foldedQuery.isEmpty { return true }
             if chapter.number == westernNumber { return true }
@@ -59,6 +59,9 @@ struct WorshipHubView: View {
             }
             return false
         }
+        guard selectedTab == .hajj else { return matched }
+        let rank = Dictionary(uniqueKeysWithValues: AzkarCategory.hajjChapters.enumerated().map { ($1, $0) })
+        return matched.sorted { (rank[$0.title] ?? Int.max) < (rank[$1.title] ?? Int.max) }
     }
 
     private var isLargeText: Bool {

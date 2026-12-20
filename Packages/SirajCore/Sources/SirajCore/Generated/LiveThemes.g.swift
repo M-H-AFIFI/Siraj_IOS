@@ -143,6 +143,27 @@ public enum LiveThemeCatalog {
             dark: LiveSceneColors(skyTop: 0xFF110D09, skyUpperMid: 0xFF1A140E, skyLowerMid: 0xFF241B12, skyHorizon: 0xFF2F2318, accentGlow: 0xFFD68554, secondaryGlow: 0xFF945C42, veilColor: 0xFF110D09),
             amoled: LiveSceneColors(skyTop: 0xFF000000, skyUpperMid: 0xFF080604, skyLowerMid: 0xFF120D08, skyHorizon: 0xFF1D150D, accentGlow: 0xFFC77849, secondaryGlow: 0xFF825039, veilColor: 0xFF000000)
         ),
+        LiveThemeDefinition(
+            id: "StarLattice", titleKey: "live_theme_star_lattice", subtitleKey: "live_theme_star_lattice_sub", pairedPaletteId: "Emerald",
+            swatchPrimary: 0xFF1F8A6B, swatchSecondary: 0xFFC9A64B,
+            light: LiveSceneColors(skyTop: 0xFFDCEDE5, skyUpperMid: 0xFFE6F2EC, skyLowerMid: 0xFFF0F7F3, skyHorizon: 0xFFF8FCF9, accentGlow: 0xFF1F8A6B, secondaryGlow: 0xFFB8963F, veilColor: 0xFFF8FCFA),
+            dark: LiveSceneColors(skyTop: 0xFF06120E, skyUpperMid: 0xFF0A1C16, skyLowerMid: 0xFF0F2820, skyHorizon: 0xFF15362B, accentGlow: 0xFF3CB98F, secondaryGlow: 0xFFCFAE55, veilColor: 0xFF06110D),
+            amoled: LiveSceneColors(skyTop: 0xFF000000, skyUpperMid: 0xFF030A07, skyLowerMid: 0xFF08150F, skyHorizon: 0xFF0E2219, accentGlow: 0xFF34A880, secondaryGlow: 0xFFB8994A, veilColor: 0xFF000000)
+        ),
+        LiveThemeDefinition(
+            id: "GentleRain", titleKey: "live_theme_gentle_rain", subtitleKey: "live_theme_gentle_rain_sub", pairedPaletteId: "OceanBlue",
+            swatchPrimary: 0xFF3F7FBF, swatchSecondary: 0xFF9CC3E6,
+            light: LiveSceneColors(skyTop: 0xFFD3DEE8, skyUpperMid: 0xFFDFE7EF, skyLowerMid: 0xFFEAF0F5, skyHorizon: 0xFFF4F7FA, accentGlow: 0xFF3F7FBF, secondaryGlow: 0xFF7FA9CF, veilColor: 0xFFF5F8FB),
+            dark: LiveSceneColors(skyTop: 0xFF0A1018, skyUpperMid: 0xFF101A25, skyLowerMid: 0xFF162433, skyHorizon: 0xFF1D3042, accentGlow: 0xFF6FA8DC, secondaryGlow: 0xFF9CC3E6, veilColor: 0xFF091017),
+            amoled: LiveSceneColors(skyTop: 0xFF000000, skyUpperMid: 0xFF04080D, skyLowerMid: 0xFF0A121B, skyHorizon: 0xFF111D29, accentGlow: 0xFF5E96C8, secondaryGlow: 0xFF86AED2, veilColor: 0xFF000000)
+        ),
+        LiveThemeDefinition(
+            id: "Palms", titleKey: "live_theme_palms", subtitleKey: "live_theme_palms_sub", pairedPaletteId: "Olive",
+            swatchPrimary: 0xFF6E8B3D, swatchSecondary: 0xFFD9B46A,
+            light: LiveSceneColors(skyTop: 0xFFEFE6D2, skyUpperMid: 0xFFF4EDDD, skyLowerMid: 0xFFF8F3E8, skyHorizon: 0xFFFCF9F2, accentGlow: 0xFFD9A04F, secondaryGlow: 0xFF4E9A8E, veilColor: 0xFFFCFAF4),
+            dark: LiveSceneColors(skyTop: 0xFF0C0E10, skyUpperMid: 0xFF141A1A, skyLowerMid: 0xFF1D2520, skyHorizon: 0xFF2B2D22, accentGlow: 0xFFE0AE60, secondaryGlow: 0xFF4FA597, veilColor: 0xFF0B0D0E),
+            amoled: LiveSceneColors(skyTop: 0xFF000000, skyUpperMid: 0xFF060807, skyLowerMid: 0xFF0F130F, skyHorizon: 0xFF1A1B14, accentGlow: 0xFFD09F55, secondaryGlow: 0xFF428E82, veilColor: 0xFF000000)
+        ),
     ]
 
     public static func definition(for id: String) -> LiveThemeDefinition {

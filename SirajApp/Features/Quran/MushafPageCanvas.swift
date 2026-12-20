@@ -178,9 +178,139 @@ private struct PlacedMushafPage {
     let words: [PlacedWord]
     let ornaments: [PlacedOrnament]
     let frames: [PlacedTitleFrame]
+    let ruleYs: [CGFloat]
+    let blockLeft: CGFloat
+    let blockRight: CGFloat
     let textSize: CGFloat
     let width: CGFloat
     let height: CGFloat
+}
+
+struct MushafFrameStyle {
+    let look: MushafPageBorder
+    let main: Color
+    let trim: Color
+    let paper: Color
+    let isDark: Bool
+    let inset: CGFloat
+    let ruleOverhang: CGFloat
+
+    var isRuled: Bool { look == .ruled }
+
+    static func resolve(
+        border: MushafPageBorder,
+        edition: MushafEdition,
+        accent: Color,
+        paper: Color,
+        isDark: Bool
+    ) -> MushafFrameStyle? {
+        let resolved = MushafPageBorder.resolve(border.rawValue, edition: edition)
+        switch resolved {
+        case .auto, .none:
+            return nil
+        case .line:
+            return MushafFrameStyle(look: .line, main: accent, trim: accent, paper: paper, isDark: isDark, inset: 7, ruleOverhang: 0)
+        case .classic:
+            return MushafFrameStyle(look: .classic, main: accent, trim: accent, paper: paper, isDark: isDark, inset: 9, ruleOverhang: 0)
+        case .ornate:
+            return MushafFrameStyle(look: .ornate, main: accent, trim: accent, paper: paper, isDark: isDark, inset: 14, ruleOverhang: 0)
+        case .ruled:
+            let green = isDark ? Color(argbHex: 0xFF5CBF78) : Color(argbHex: 0xFF1E9440)
+            let gold = isDark ? Color(argbHex: 0xFFD9B75A) : Color(argbHex: 0xFFB08A2E)
+            return MushafFrameStyle(look: .ruled, main: green, trim: gold, paper: paper, isDark: isDark, inset: 7, ruleOverhang: 2.6)
+        }
+    }
+}
+
+struct MushafPageBorderCanvas: View {
+    let style: MushafFrameStyle
+
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width
+            let h = size.height
+            guard w > 8, h > 8 else { return }
+            let main = style.main
+
+            func strokeRect(inset: CGFloat, lineWidth: CGFloat, color: Color) {
+                let rw = w - 2 * inset
+                let rh = h - 2 * inset
+                guard rw > 0, rh > 0 else { return }
+                ctx.stroke(Path(CGRect(x: inset, y: inset, width: rw, height: rh)), with: .color(color), lineWidth: lineWidth)
+            }
+
+            func lozenge(cx: CGFloat, cy: CGFloat, r: CGFloat, color: Color) {
+                var p = Path()
+                p.move(to: CGPoint(x: cx, y: cy - r))
+                p.addLine(to: CGPoint(x: cx + r, y: cy))
+                p.addLine(to: CGPoint(x: cx, y: cy + r))
+                p.addLine(to: CGPoint(x: cx - r, y: cy))
+                p.closeSubpath()
+                ctx.fill(p, with: .color(color))
+            }
+
+            switch style.look {
+            case .auto, .none:
+                break
+            case .line:
+                strokeRect(inset: 0.6, lineWidth: 1.2, color: main)
+            case .classic:
+                let outer: CGFloat = 2.0
+                let inner: CGFloat = 0.8
+                let gap: CGFloat = 3.6
+                strokeRect(inset: outer / 2, lineWidth: outer, color: main)
+                strokeRect(inset: gap + inner / 2, lineWidth: inner, color: main.opacity(0.8))
+                let d = (gap + outer) / 2
+                let s: CGFloat = 7.0
+                let dot: CGFloat = 2.2
+                for pt in [CGPoint(x: d, y: d), CGPoint(x: w - d, y: d), CGPoint(x: d, y: h - d), CGPoint(x: w - d, y: h - d)] {
+                    ctx.fill(Path(CGRect(x: pt.x - s / 2, y: pt.y - s / 2, width: s, height: s)), with: .color(main))
+                    ctx.fill(Path(CGRect(x: pt.x - dot / 2, y: pt.y - dot / 2, width: dot, height: dot)), with: .color(style.paper))
+                }
+            case .ornate:
+                let outer: CGFloat = 1.6
+                let inner: CGFloat = 1.0
+                let band: CGFloat = 9.0
+                var bandPath = Path()
+                bandPath.addRect(CGRect(x: 0, y: 0, width: w, height: h))
+                bandPath.addRect(CGRect(x: band, y: band, width: max(0, w - band * 2), height: max(0, h - band * 2)))
+                ctx.fill(bandPath, with: .color(main.opacity(style.isDark ? 0.14 : 0.09)), style: FillStyle(eoFill: true))
+                strokeRect(inset: outer / 2, lineWidth: outer, color: main)
+                strokeRect(inset: band - inner / 2, lineWidth: inner, color: main)
+                let mid = band / 2
+                let r: CGFloat = 2.3
+                let step: CGFloat = 10.0
+                let lozengeColor = main.opacity(0.7)
+                func chain(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) {
+                    let len = hypot(x1 - x0, y1 - y0)
+                    let count = Int(len / step)
+                    guard count >= 1 else { return }
+                    for i in 0...count {
+                        let t = CGFloat(i) / CGFloat(count)
+                        lozenge(cx: x0 + (x1 - x0) * t, cy: y0 + (y1 - y0) * t, r: r, color: lozengeColor)
+                    }
+                }
+                if w > band * 3.4 {
+                    chain(band * 1.6, mid, w - band * 1.6, mid)
+                    chain(band * 1.6, h - mid, w - band * 1.6, h - mid)
+                }
+                if h > band * 3.4 {
+                    chain(mid, band * 1.6, mid, h - band * 1.6)
+                    chain(w - mid, band * 1.6, w - mid, h - band * 1.6)
+                }
+                for pt in [CGPoint(x: mid, y: mid), CGPoint(x: w - mid, y: mid), CGPoint(x: mid, y: h - mid), CGPoint(x: w - mid, y: h - mid)] {
+                    ctx.fill(Path(CGRect(x: pt.x - mid, y: pt.y - mid, width: band, height: band)), with: .color(main))
+                    let cr = mid * 0.62
+                    ctx.fill(Path(ellipseIn: CGRect(x: pt.x - cr, y: pt.y - cr, width: cr * 2, height: cr * 2)), with: .color(style.paper))
+                    lozenge(cx: pt.x, cy: pt.y, r: mid * 0.46, color: main)
+                }
+            case .ruled:
+                strokeRect(inset: 0.75, lineWidth: 1.5, color: main)
+                strokeRect(inset: 4.0, lineWidth: 0.7, color: style.trim.opacity(0.8))
+            }
+        }
+        .allowsHitTesting(false)
+    }
 }
 
 enum MushafLayoutBuilder {
@@ -512,7 +642,7 @@ enum MushafLayoutBuilder {
             firstLineNumber: nonEmpty.map(\.lineNumber).min() ?? 1,
             lastLineNumber: nonEmpty.map(\.lineNumber).max() ?? nominalLines,
             fillsPage: page.pageNumber <= 2,
-            maxSlotFill: 0.50,
+            maxSlotFill: 0.56,
             baselineDropEm: 0.40,
             naturalGapEm: 0.175,
             tightGapEm: 0.125,
@@ -553,10 +683,14 @@ enum MushafLayoutBuilder {
         var placedWords: [PlacedWord] = []
         var ornaments: [PlacedOrnament] = []
         var frames: [PlacedTitleFrame] = []
+        var ruleYs: [CGFloat] = []
 
         for line in layout.lines {
             let slotTop = topOffset + CGFloat(line.lineNumber - layout.firstLineNumber) * slotHeight
             let slotCentre = slotTop + slotHeight / 2.0
+            if line.lineType != .surahName && line.lineType != .empty && line.lineNumber < layout.lastLineNumber {
+                ruleYs.append(slotTop + slotHeight)
+            }
 
             if let mark = line.marginMark {
                 let margin = columnRight - blockWidth
@@ -753,6 +887,9 @@ enum MushafLayoutBuilder {
             words: placedWords,
             ornaments: ornaments,
             frames: frames,
+            ruleYs: ruleYs,
+            blockLeft: columnRight - blockWidth,
+            blockRight: columnRight,
             textSize: textSize,
             width: width,
             height: height
@@ -869,19 +1006,21 @@ enum MushafLayoutBuilder {
 private final class MushafPlacementBox {
     var layoutId: ObjectIdentifier?
     var lastSize: CGSize = .zero
+    var lastHasFrame: Bool = false
     var placed: PlacedMushafPage?
 
-    func resolve(layout: PreparedMushafLayout, size: CGSize) -> PlacedMushafPage? {
+    func resolve(layout: PreparedMushafLayout, size: CGSize, hasFrame: Bool) -> PlacedMushafPage? {
         let id = ObjectIdentifier(layout)
-        if layoutId == id, lastSize == size, let placed {
+        if layoutId == id, lastSize == size, lastHasFrame == hasFrame, let placed {
             return placed
         }
-        let margin: CGFloat = layout.edition == .shamarly
-            ? max(16, size.width * 0.055)
+        let margin: CGFloat = hasFrame
+            ? max(4, size.width * 0.025)
             : max(8, size.width * 0.045)
         let computed = MushafLayoutBuilder.place(layout: layout, width: size.width, height: size.height, sideMargin: margin)
         layoutId = id
         lastSize = size
+        lastHasFrame = hasFrame
         placed = computed
         return computed
     }
@@ -894,31 +1033,54 @@ private enum MushafCanvasRenderer {
         placed: PlacedMushafPage,
         inkColor: UIColor,
         accentColor: UIColor,
+        frameMainColor: UIColor?,
+        frameTrimColor: UIColor?,
+        isRuledFrame: Bool,
+        ruleOverhang: CGFloat,
         highlightSurah: Int?,
         highlightAyah: Int?,
         isDarkPage: Bool
     ) {
+        let outlineColor = frameMainColor ?? accentColor
+        let trimColor = frameTrimColor ?? accentColor
+
+        // 0. Horizontal rules between lines on ruled pages (Shamarly print style)
+        if isRuledFrame, !placed.ruleYs.isEmpty {
+            ctx.saveGState()
+            ctx.setStrokeColor(outlineColor.withAlphaComponent(isDarkPage ? 0.45 : 0.50).cgColor)
+            ctx.setLineWidth(0.7)
+            let leftX = max(2, placed.blockLeft - ruleOverhang)
+            let rightX = min(placed.width - 2, placed.blockRight + ruleOverhang)
+            for y in placed.ruleYs {
+                ctx.move(to: CGPoint(x: leftX, y: y))
+                ctx.addLine(to: CGPoint(x: rightX, y: y))
+            }
+            ctx.strokePath()
+            ctx.restoreGState()
+        }
+
         // 1. Shamarly title frames
         for frame in placed.frames {
             ctx.saveGState()
-            ctx.setFillColor(accentColor.withAlphaComponent(0.11).cgColor)
+            ctx.setFillColor(outlineColor.withAlphaComponent(0.11).cgColor)
             ctx.addPath(frame.outline)
             ctx.fillPath()
 
-            ctx.setFillColor(accentColor.withAlphaComponent(0.20).cgColor)
+            ctx.setFillColor(trimColor.withAlphaComponent(0.20).cgColor)
             ctx.addPath(frame.knots)
             ctx.fillPath()
 
-            ctx.setStrokeColor(accentColor.withAlphaComponent(0.75).cgColor)
+            ctx.setStrokeColor(trimColor.withAlphaComponent(0.75).cgColor)
             ctx.setLineWidth(max(0.75, 0.034 * placed.textSize))
             ctx.addPath(frame.rules)
             ctx.strokePath()
 
-            ctx.setStrokeColor(accentColor.cgColor)
+            ctx.setStrokeColor(trimColor.cgColor)
             ctx.setLineWidth(max(1.0, 0.047 * placed.textSize))
             ctx.addPath(frame.knots)
             ctx.strokePath()
 
+            ctx.setStrokeColor(outlineColor.cgColor)
             ctx.setLineWidth(max(1.1, 0.055 * placed.textSize))
             ctx.addPath(frame.outline)
             ctx.strokePath()
@@ -1138,6 +1300,7 @@ private struct MushafPageCanvasView: View {
     let layout: PreparedMushafLayout
     let inkColor: Color
     let accentColor: Color
+    let frameStyle: MushafFrameStyle?
     let highlightSurah: Int?
     let highlightAyah: Int?
     let isDarkPage: Bool
@@ -1149,10 +1312,12 @@ private struct MushafPageCanvasView: View {
     var body: some View {
         let uiInk = UIColor(inkColor)
         let uiAccent = UIColor(accentColor)
+        let uiFrameMain = frameStyle.map { UIColor($0.main) }
+        let uiFrameTrim = frameStyle.map { UIColor($0.trim) }
 
         Canvas(opaque: false, rendersAsynchronously: false) { context, size in
             guard size.width > 1, size.height > 1,
-                  let placed = placementBox.resolve(layout: layout, size: size) else { return }
+                  let placed = placementBox.resolve(layout: layout, size: size, hasFrame: frameStyle != nil) else { return }
             context.withCGContext { cgCtx in
                 MushafCanvasRenderer.draw(
                     ctx: cgCtx,
@@ -1160,6 +1325,10 @@ private struct MushafPageCanvasView: View {
                     placed: placed,
                     inkColor: uiInk,
                     accentColor: uiAccent,
+                    frameMainColor: uiFrameMain,
+                    frameTrimColor: uiFrameTrim,
+                    isRuledFrame: frameStyle?.isRuled == true,
+                    ruleOverhang: frameStyle?.ruleOverhang ?? 0,
                     highlightSurah: highlightSurah,
                     highlightAyah: highlightAyah,
                     isDarkPage: isDarkPage
@@ -1209,6 +1378,7 @@ struct MushafPageView: View {
     let inkColor: Color
     let accentColor: Color
     let isDarkPage: Bool
+    var pageBorder: MushafPageBorder = .auto
     let isBookmarked: Bool
     let highlightSurah: Int?
     let highlightAyah: Int?
@@ -1228,6 +1398,14 @@ struct MushafPageView: View {
         let isRightPage = pageNumber % 2 != 0
         let surahTitle = activePage?.surahName ?? quranStore.surahs.first(where: { $0.number == QuranTables.surahForPage(pageNumber, edition: edition) })?.name ?? ""
         let juzNum = activePage?.juzNumber ?? QuranTables.juzForPage(pageNumber, edition: edition)
+        let frameStyle = MushafFrameStyle.resolve(
+            border: pageBorder,
+            edition: edition,
+            accent: accentColor,
+            paper: paperColor,
+            isDark: isDarkPage
+        )
+        let chromeAccent = frameStyle?.main ?? accentColor
 
         ZStack(alignment: isRightPage ? .topTrailing : .topLeading) {
             paperColor
@@ -1242,30 +1420,38 @@ struct MushafPageView: View {
                     surahName: surahTitle,
                     juzNumber: juzNum,
                     isRightPage: isRightPage,
-                    ribbonInset: isBookmarked ? 28 : 0
+                    ribbonInset: isBookmarked ? 28 : 0,
+                    tint: chromeAccent
                 )
 
-                Group {
-                    if let resolvedLayout {
-                        MushafPageCanvasView(
-                            layout: resolvedLayout,
-                            inkColor: inkColor,
-                            accentColor: accentColor,
-                            highlightSurah: highlightSurah,
-                            highlightAyah: highlightAyah,
-                            isDarkPage: isDarkPage,
-                            onTap: onTapPage,
-                            onAyahLongPress: onAyahLongPress
-                        )
-                    } else {
-                        Color.clear
-                            .contentShape(Rectangle())
-                            .onTapGesture { onTapPage() }
+                ZStack {
+                    if let frameStyle {
+                        MushafPageBorderCanvas(style: frameStyle)
                     }
+                    Group {
+                        if let resolvedLayout {
+                            MushafPageCanvasView(
+                                layout: resolvedLayout,
+                                inkColor: inkColor,
+                                accentColor: chromeAccent,
+                                frameStyle: frameStyle,
+                                highlightSurah: highlightSurah,
+                                highlightAyah: highlightAyah,
+                                isDarkPage: isDarkPage,
+                                onTap: onTapPage,
+                                onAyahLongPress: onAyahLongPress
+                            )
+                        } else {
+                            Color.clear
+                                .contentShape(Rectangle())
+                                .onTapGesture { onTapPage() }
+                        }
+                    }
+                    .padding(frameStyle?.inset ?? 0)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                mushafFooterBadge(pageNumber: pageNumber)
+                mushafFooterBadge(pageNumber: pageNumber, tint: chromeAccent)
             }
             .padding(.horizontal, 6)
             .padding(.top, 2)
@@ -1303,14 +1489,14 @@ struct MushafPageView: View {
         .frame(width: 22, height: 52)
     }
 
-    private func mushafHeaderRow(surahName: String, juzNumber: Int, isRightPage: Bool, ribbonInset: CGFloat) -> some View {
+    private func mushafHeaderRow(surahName: String, juzNumber: Int, isRightPage: Bool, ribbonInset: CGFloat, tint: Color) -> some View {
         let cleanSurah = surahName
             .replacingOccurrences(of: "سُورَةُ", with: "")
             .replacingOccurrences(of: "سورة", with: "")
             .trimmingCharacters(in: .whitespaces)
         let displaySurah = cleanSurah.isEmpty ? "" : "سورة \(cleanSurah)"
         let juzText = "الجزء \(DigitFormatter.localizeDigits(String(juzNumber), eastern: true, lang: "ar"))"
-        let headerColor = accentColor.opacity(0.95)
+        let headerColor = tint.opacity(0.95)
 
         return HStack {
             if isRightPage {
@@ -1344,7 +1530,7 @@ struct MushafPageView: View {
         }
     }
 
-    private func mushafFooterBadge(pageNumber: Int) -> some View {
+    private func mushafFooterBadge(pageNumber: Int, tint: Color) -> some View {
         let pageText = DigitFormatter.localizeDigits(String(pageNumber), eastern: true, lang: "ar")
         return HStack {
             Spacer()
@@ -1359,21 +1545,21 @@ struct MushafPageView: View {
                         let h = sz.height
                         let r = h / 2
                         let outer = Path(roundedRect: CGRect(x: 0.5, y: 0.5, width: w - 1, height: h - 1), cornerRadius: r)
-                        ctx.fill(outer, with: .color(accentColor.opacity(0.08)))
-                        ctx.stroke(outer, with: .color(accentColor.opacity(0.75)), lineWidth: 1)
+                        ctx.fill(outer, with: .color(tint.opacity(0.08)))
+                        ctx.stroke(outer, with: .color(tint.opacity(0.75)), lineWidth: 1)
 
                         let inset: CGFloat = 2.5
                         if w > inset * 2 && h > inset * 2 {
                             let inner = Path(roundedRect: CGRect(x: inset, y: inset, width: w - inset * 2, height: h - inset * 2), cornerRadius: (h - inset * 2) / 2)
-                            ctx.stroke(inner, with: .color(accentColor.opacity(0.35)), lineWidth: 0.6)
+                            ctx.stroke(inner, with: .color(tint.opacity(0.35)), lineWidth: 0.6)
                         }
 
                         var wings = Path()
                         wings.move(to: CGPoint(x: -7, y: h / 2)); wings.addLine(to: CGPoint(x: 0, y: h / 2))
                         wings.move(to: CGPoint(x: w, y: h / 2)); wings.addLine(to: CGPoint(x: w + 7, y: h / 2))
-                        ctx.stroke(wings, with: .color(accentColor.opacity(0.7)), lineWidth: 0.8)
-                        ctx.fill(Path(ellipseIn: CGRect(x: -8.2, y: h / 2 - 1.2, width: 2.4, height: 2.4)), with: .color(accentColor))
-                        ctx.fill(Path(ellipseIn: CGRect(x: w + 5.8, y: h / 2 - 1.2, width: 2.4, height: 2.4)), with: .color(accentColor))
+                        ctx.stroke(wings, with: .color(tint.opacity(0.7)), lineWidth: 0.8)
+                        ctx.fill(Path(ellipseIn: CGRect(x: -8.2, y: h / 2 - 1.2, width: 2.4, height: 2.4)), with: .color(tint))
+                        ctx.fill(Path(ellipseIn: CGRect(x: w + 5.8, y: h / 2 - 1.2, width: 2.4, height: 2.4)), with: .color(tint))
                     }
                 }
             Spacer()

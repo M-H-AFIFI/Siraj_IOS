@@ -1,5 +1,147 @@
 {
+  "arrays": {
+    "remembrance_arabic": [
+      "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
+      "لَا إِلَهَ إِلَّا اللَّهُ",
+      "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ",
+      "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ",
+      "سُبْحَانَ اللَّهِ الْعَظِيمِ",
+      "حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ",
+      "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
+      "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ"
+    ],
+    "remembrance_meaning": [
+      "اللہ پاک ہے اور اسی کی تعریف ہے",
+      "اللہ کے سوا کوئی معبود نہیں",
+      "میں اللہ سے بخشش مانگتا ہوں اور اسی کی طرف رجوع کرتا ہوں",
+      "اے اللہ، ہمارے نبی محمد پر درود و سلام بھیج",
+      "عظمت والا اللہ پاک ہے",
+      "ہمیں اللہ کافی ہے اور وہ بہترین کارساز ہے",
+      "نیکی کی طاقت اور بدی سے بچنے کی قوت صرف اللہ سے ہے",
+      "تمام تعریفیں اللہ کے لیے ہیں جو تمام جہانوں کا رب ہے"
+    ]
+  },
+  "plurals": {
+    "adhan_group_recordings": {
+      "one": "{0} اذان",
+      "other": "{0} اذانیں"
+    },
+    "ayah_count": {
+      "one": "{0} آیت",
+      "other": "{0} آیات"
+    },
+    "azkar_category_count": {
+      "one": "{0} زمرہ",
+      "other": "{0} زمرے"
+    },
+    "azkar_chapter_duas": {
+      "one": "{0} دعا",
+      "other": "{0} دعائیں"
+    },
+    "calendar_countdown_days_left": {
+      "one": "{0} دن باقی",
+      "other": "{0} دن باقی"
+    },
+    "calendar_relative_days_ago": {
+      "one": "{0} دن پہلے",
+      "other": "{0} دن پہلے"
+    },
+    "calendar_relative_in_days": {
+      "one": "{0} دن بعد",
+      "other": "{0} دن بعد"
+    },
+    "guide_steps_count": {
+      "one": "{0} قدم",
+      "other": "{0} قدم"
+    },
+    "kh_ahead": {
+      "one": "{0} صفحات آگے",
+      "other": "{0} صفحات آگے"
+    },
+    "kh_behind": {
+      "one": "{0} صفحات پیچھے",
+      "other": "{0} صفحات پیچھے"
+    },
+    "kh_catch_up": {
+      "one": "وقت پر ختم کے لیے روزانہ {0} صفحات",
+      "other": "وقت پر ختم کے لیے روزانہ {0} صفحات"
+    },
+    "kh_completed_count": {
+      "one": "{0} ختم مکمل",
+      "other": "{0} ختم مکمل"
+    },
+    "kh_days": {
+      "one": "{0} دن",
+      "other": "{0} دن"
+    },
+    "kh_days_left": {
+      "one": "{0} دن باقی",
+      "other": "{0} دن باقی"
+    },
+    "kh_overdue": {
+      "one": "مقررہ تاریخ کو {0} دن گزر چکے",
+      "other": "مقررہ تاریخ کو {0} دن گزر چکے"
+    },
+    "kh_pages_a_day": {
+      "one": "روزانہ {0} صفحات",
+      "other": "روزانہ {0} صفحات"
+    },
+    "kh_streak": {
+      "one": "مسلسل {0} دن",
+      "other": "مسلسل {0} دن"
+    },
+    "listen_reciters_count": {
+      "one": "{0} قاری",
+      "other": "{0} قاری"
+    },
+    "listen_recordings_count": {
+      "one": "{0} ریکارڈنگ",
+      "other": "{0} ریکارڈنگز"
+    },
+    "listen_surahs_count": {
+      "one": "{0} سورت",
+      "other": "{0} سورتیں"
+    },
+    "pre_prayer_desc_on": {
+      "one": "جن نمازوں کی اذان آن ہے، ہر ایک سے {0} منٹ پہلے ایک اطلاع۔",
+      "other": "جن نمازوں کی اذان آن ہے، ہر ایک سے {0} منٹ پہلے ایک اطلاع۔"
+    },
+    "pre_prayer_notification_title": {
+      "one": "{0} میں {1} منٹ باقی",
+      "other": "{0} میں {1} منٹ باقی"
+    },
+    "quran_video_passages": {
+      "one": "{0} حصہ",
+      "other": "{0} حصے"
+    },
+    "quran_video_verses": {
+      "one": "{0} آیت",
+      "other": "{0} آیات"
+    },
+    "storage_surah_count": {
+      "one": "{0} سورت",
+      "other": "{0} سورتیں"
+    },
+    "tools_fasting_in_days": {
+      "one": "{0} دن بعد",
+      "other": "{0} دن بعد"
+    },
+    "widget_countdown_unit": {
+      "one": "دن باقی",
+      "other": "دن باقی"
+    },
+    "widget_gallery_browse_desc": {
+      "one": "{0} ڈیزائن، آپ کے چنے ہوئے رنگ اور پس منظر میں",
+      "other": "{0} ڈیزائن، ہر ایک آپ کے چنے ہوئے رنگ اور پس منظر میں"
+    },
+    "widget_moon_full_in": {
+      "one": "{0} دن میں پورا چاند",
+      "other": "{0} دن میں پورا چاند"
+    }
+  },
   "strings": {
+    "about_contact_desc": "سوال، تجویز، یا کوئی غلطی جو آپ کو ملی",
+    "about_contact_label": "ہم سے رابطہ کریں",
     "about_contributor_media": "سوشل میڈیا ڈیزائنر",
     "about_contributor_web_icons": "ویب اور آئیکن ڈیزائن",
     "about_contributors_title": "معاونین",
@@ -727,6 +869,8 @@
     "live_theme_desert": "روشن قندیلیں",
     "live_theme_desert_sub": "فضا میں تیرتی گرم قندیلیں اور جگنو",
     "live_theme_fajr_sample": "فجر",
+    "live_theme_gentle_rain": "ہلکی بارش",
+    "live_theme_gentle_rain_sub": "پُرسکون جھیل پر دائرے بناتی نرم بارش",
     "live_theme_glass_style_clear": "شفاف لیکوئڈ",
     "live_theme_glass_style_frosted": "فراسٹڈ",
     "live_theme_glass_style_satin": "مخملی ساٹن",
@@ -754,6 +898,8 @@
     "live_theme_night_sub": "ہلالِ ماہ اور پرسکون ستاروں کی چمک",
     "live_theme_palette_sync_desc": "بٹنوں اور نمایاں عناصر کے رنگ خودکار طور پر منتخب لائیو منظر سے ہم آہنگ کریں",
     "live_theme_palette_sync_title": "منظر کے مطابق نمایاں رنگ",
+    "live_theme_palms": "کھجور کے درخت",
+    "live_theme_palms_sub": "صحرا کی ہوا میں جھومتی کھجوریں",
     "live_theme_particles": "ستاروں کے جھرمٹ",
     "live_theme_particles_sub": "روشنی کی باریک ڈوریوں سے جڑے ستارے",
     "live_theme_rings": "پانی کی لہریں",
@@ -776,6 +922,8 @@
     "live_theme_stage_sky_sync_badge": "وقت ہم آہنگ",
     "live_theme_stage_static_badge": "ساکت",
     "live_theme_stage_tap_hint": "فوری طور پر لاگو کرنے کے لیے نیچے کوئی بھی منظر منتخب کریں",
+    "live_theme_star_lattice": "ستاروں کا نقش",
+    "live_theme_star_lattice_sub": "آٹھ کونوں والے ستارے، جن پر دھیمی روشنی گزرتی ہے",
     "live_theme_style_celestial": "لائیو اسٹوڈیو",
     "live_theme_style_classic": "کلاسک",
     "live_theme_waves": "نرم ٹیلے",
@@ -1097,6 +1245,7 @@
     "qibla_makkah": "مکہ مکرمہ",
     "qibla_title": "قبلہ رخ",
     "qibla_title_accurate": "قبلہ کا درست رخ معلوم کریں",
+    "qibla_verse": "اپنا چہرہ مسجدِ حرام کی طرف پھیر لو",
     "qibla_wait_msg": "ایک لمحہ انتظار فرمائیں — سمت کا تعین ہو رہا ہے…",
     "quick_listen": "سنیں",
     "quran_action_add_bookmark": "بک مارک شامل کریں",
@@ -1212,6 +1361,8 @@
     "quran_video_card_subtitle": "متحرک پس منظر پر آیات کی تلاوت، ان کے الفاظ اسکرین پر، محفوظ یا شیئر کرنے کے لیے۔",
     "quran_video_clip_aurora": "شفق",
     "quran_video_clip_autumn": "خزاں",
+    "quran_video_clip_brook": "چشمہ",
+    "quran_video_clip_candle": "شمع",
     "quran_video_clip_clouds": "بادل",
     "quran_video_clip_dunes": "صحرا",
     "quran_video_clip_failed": "یہ پس منظر ڈاؤن لوڈ نہیں ہو سکا۔ کنکشن دیکھ کر دوبارہ کوشش کریں۔",
@@ -1222,13 +1373,18 @@
     "quran_video_clip_horizon": "افق",
     "quran_video_clip_lake": "جھیل",
     "quran_video_clip_lanterns": "قندیلیں",
+    "quran_video_clip_meadow": "سبزہ زار",
     "quran_video_clip_milkyway": "کہکشاں",
+    "quran_video_clip_minaret": "مینار",
+    "quran_video_clip_mist": "دھند",
     "quran_video_clip_moon": "چاند",
     "quran_video_clip_mosque": "مسجد",
     "quran_video_clip_mountains": "پہاڑ",
     "quran_video_clip_notice": "ویڈیو کا پس منظر",
+    "quran_video_clip_palms": "تاڑ کے درخت",
     "quran_video_clip_rain": "بارش",
     "quran_video_clip_sea": "لہریں",
+    "quran_video_clip_shore": "ساحل",
     "quran_video_clip_snow": "برف",
     "quran_video_clip_stars": "ستارے",
     "quran_video_clip_sunrise": "طلوع آفتاب",
@@ -1251,6 +1407,10 @@
     "quran_video_label_made_with": "{0} سے بنایا گیا",
     "quran_video_label_range": "آیات {0}–{1}",
     "quran_video_label_reciter": "تلاوت: {0}",
+    "quran_video_layout": "ترتیب",
+    "quran_video_layout_centred": "پوری آیت",
+    "quran_video_layout_side": "ایک طرف",
+    "quran_video_layout_words": "لفظ بہ لفظ",
     "quran_video_length": "{0} · تقریباً {1}",
     "quran_video_less": "ایک آیت پہلے",
     "quran_video_make_another": "ایک اور بنائیں",
@@ -1617,6 +1777,20 @@
     "settings_motion_desc": "پرسکون اسکرینیں، اور پرانے فون پر زیادہ روانی",
     "settings_mushaf_appearance_header": "صفحے کا رنگ",
     "settings_mushaf_black_override": "ایپ کا سیاہ تھیم فعال ہے، اس لیے رات کے صفحات خالص سیاہ دکھائی دیتے ہیں۔",
+    "settings_mushaf_border_auto": "خودکار",
+    "settings_mushaf_border_auto_desc": "ہر مصحف ویسا ہی جیسا چھپا ہے: شمرلی اپنے سبز حاشیے اور سطروں کے ساتھ، باقی سادہ۔",
+    "settings_mushaf_border_classic": "کلاسیکی",
+    "settings_mushaf_border_classic_desc": "کونوں پر چھوٹے چوکور خانوں والی دوہری لکیر، جیسے بہت سے چھپے نسخوں میں۔",
+    "settings_mushaf_border_line": "باریک لکیر",
+    "settings_mushaf_border_line_desc": "متن کے گرد آپ کے تھیم کے رنگ میں ایک باریک لکیر۔",
+    "settings_mushaf_border_none": "کوئی نہیں",
+    "settings_mushaf_border_none_desc": "صرف صفحہ اور اس کا متن، اردگرد کچھ نہیں۔",
+    "settings_mushaf_border_note": "سورتوں کے نام کے خانے بھی یہی رنگ لیتے ہیں۔",
+    "settings_mushaf_border_ornate": "منقش",
+    "settings_mushaf_border_ornate_desc": "ہیروں کی لڑی سے سجی چوڑی پٹی اور ہر کونے میں ایک گل۔",
+    "settings_mushaf_border_ruled": "سبز سطری",
+    "settings_mushaf_border_ruled_desc": "سبز حاشیہ اور ہر سطر کے نیچے سبز لکیر، جیسے شمرلی کی طباعت میں۔",
+    "settings_mushaf_border_title": "صفحے کا حاشیہ",
     "settings_mushaf_color_sepia_desc": "آنکھوں کے لیے نرم ورق",
     "settings_mushaf_color_sepia_title": "سیپیا",
     "settings_mushaf_color_white_desc": "زیادہ تباین اور واضح",
@@ -1636,6 +1810,8 @@
     "settings_mushaf_theme_light_title": "روشن",
     "settings_mushaf_theme_system_desc": "فون کے مطابق دن میں روشن، رات میں تاریک",
     "settings_mushaf_theme_system_title": "خودکار",
+    "settings_music_pause_length_desc": "اگر اذان اس سے لمبی ہو تو موسیقی اذان ختم ہونے تک رکی رہتی ہے۔",
+    "settings_music_pause_length_title": "کتنی دیر رکی رہے",
     "settings_not_set": "طے نہیں",
     "settings_numeral_auto": "خودکار",
     "settings_numeral_desc": "خودکار ایپ کی زبان کے مطابق",
@@ -1839,9 +2015,11 @@
     "tools_qibla_dial_a11y": "قطب نما۔ قبلہ شمال سے {0} درجے پر ہے۔",
     "tools_qibla_distance": "کعبہ تک {0} کلومیٹر",
     "tools_qibla_facing": "آپ کا رخ قبلہ کی طرف ہے",
+    "tools_qibla_from_north": "شمال سے %1$s°",
     "tools_qibla_guide": "فون کو سیدھا لٹا کر پکڑیں اور اتنا گھومیں کہ کعبہ اوپر والے نشان تک آ جائے۔",
     "tools_qibla_makkah": "مکہ مکرمہ",
     "tools_qibla_no_compass": "اس فون میں قطب نما نہیں ہے۔ شمال سے {0}° کی طرف رخ کریں۔",
+    "tools_qibla_refining": "آپ کا مقام اپ ڈیٹ ہو رہا ہے…",
     "tools_qibla_turn_left": "بائیں جانب {0}° مڑیں",
     "tools_qibla_turn_right": "دائیں جانب {0}° مڑیں",
     "tools_tasbih_choose_dhikr": "ذکر منتخب کریں",
@@ -2034,6 +2212,33 @@
     "whatsnew_156_teachers_title": "سیکھنے کے لیے دو تلاوتیں",
     "whatsnew_156_video_body": "سات حصوں میں سے کوئی ایک، ایک ٹچ پر چنیں، جیسے آیت الکرسی، سورۂ کہف کی ابتدا یا سورۂ بقرہ کا آخری حصہ۔ یہ «عبادت» ٹیب کے نئے کارڈ میں ہیں، اور جمعہ کو سورۂ کہف سب سے پہلے آتی ہے۔ ساتھ ہی پانچ نئے پس منظر ہیں، اور ویڈیو بنتے وقت ایپ سے نکل جائیں تو بھی وہ بنتی رہتی ہے۔",
     "whatsnew_156_video_title": "قرآنی ویڈیو کے لیے تیار حصے",
+    "whatsnew_157_borders_body": "اب «مصحف اور تلاوت» میں آپ صفحے کے گرد حاشیہ لگا سکتے ہیں: باریک لکیر، کلاسیکی دوہری لکیر، چوڑی منقش پٹی، یا شمرلی کے نسخے والا سبز سطری فریم۔ سورتوں کے نام والے خانے بھی اسی کے مطابق بدل جاتے ہیں۔ «خودکار» پر چھوڑ دیں تو ہر مصحف ویسا ہی دکھتا ہے جیسا چھپا تھا، اسی لیے شمرلی میں اب سبز فریم اور ہر سطر کے نیچے لکیر ہے۔",
+    "whatsnew_157_borders_title": "مصحف کے صفحے کے لیے حاشیہ",
+    "whatsnew_157_clocks_body": "«باریک» وقت کو پتلے ہندسوں میں لکھتا ہے۔ «عمودی» گھنٹے کو منٹوں کے اوپر رکھتا ہے۔ «ہندسوں والی» ایک ڈائل ہے جس پر گھنٹے ١ سے ١٢ تک لکھے ہیں۔ تینوں گھڑی والے ویجیٹ کی سیٹنگز میں ملیں گے۔",
+    "whatsnew_157_clocks_title": "گھڑی کے تین نئے انداز",
+    "whatsnew_157_contact_body": "کوئی غلطی ملی یا کوئی خیال ہے؟ سیٹنگز میں «سراج کے بارے میں» پر اب «ہم سے رابطہ کریں» ہے، جو سیدھا ہمیں ای میل کھول دیتا ہے۔",
+    "whatsnew_157_contact_title": "اب آپ ہمیں لکھ سکتے ہیں",
+    "whatsnew_157_fix_qibla_text": "بڑے متن پر قبلے کا تیر اب ڈگری والے نمبر کو نہیں ڈھکتا۔",
+    "whatsnew_157_fix_shadows": "قرآن ویڈیو کے پیش نظارے کے گرد ڈبے جیسا سایہ ختم ہو گیا ہے، اور سننے کی لائبریری میں سائے اب ہلکے ہیں۔",
+    "whatsnew_157_fix_type_size": "شمرلی اور انڈوپاک مصحف میں بارز دکھانے یا چھپانے کے لیے صفحہ چھونے پر اب متن کا سائز نہیں بدلتا۔",
+    "whatsnew_157_fix_video_verses": "قرآن ویڈیو کے لیے کئی آیات چنیں تو پیش نظارہ اب صرف پہلی نہیں، سب آیات دکھاتا اور پڑھتا ہے۔",
+    "whatsnew_157_madinah_body": "اگر آپ نے کبھی کوئی مصحف نہیں چنا تو سراج اب شاہ فہد کمپلیکس کی 1441ھ کی طباعت کھولتا ہے، جو مدینہ کا سب سے نیا مصحف ہے۔ پہلی بار یہ صفحوں کے فونٹ (69 MB) ڈاؤن لوڈ کرنے کا پوچھتا ہے۔ پرانا پسند ہے؟ «مصحف اور تلاوت» سے واپس جا سکتے ہیں۔",
+    "whatsnew_157_madinah_title": "اب پہلے سے 1441ھ کا مدینہ والا نسخہ",
+    "whatsnew_157_music_body": "«اذان کے وقت موسیقی خودکار روکیں» («تجرباتی خصوصیات» میں) اب ہر اس الرٹ کے ساتھ چلتا ہے جو آپ استعمال کرتے ہیں: مکمل اذان، نوٹیفکیشن یا خاموش الرٹ۔ ایک نئے سلائیڈر سے چنیں کہ موسیقی یا ویڈیو کتنی دیر رکی رہے، ۱ سے ۳۰ منٹ تک (پہلے سے ۵ منٹ)۔ اس کے بعد وہ خود دوبارہ چلنے لگتی ہے، مگر اذان جاری ہو تو نہیں۔",
+    "whatsnew_157_music_title": "نماز کے ہر الرٹ پر موسیقی رکتی ہے",
+    "whatsnew_157_qibla_body": "قبلے کی سمت اب کھولتے ہی درست دکھائی دیتی ہے، اس جگہ کے حساب سے جو سراج کو پہلے سے معلوم ہے، اور فون آپ کی جگہ ڈھونڈ لے تو اور ٹھیک ہو جاتی ہے۔ اب GPS کے انتظار میں کھڑکی کے پاس کھڑے ہونے کی ضرورت نہیں۔ قطب نما کو بھی باقی ایپ کے انداز میں نئے سرے سے بنایا گیا ہے۔",
+    "whatsnew_157_qibla_title": "تیز قبلہ، نئے انداز میں",
+    "whatsnew_157_scenes_body": "«ستاروں کا نقش»، «ہلکی بارش» اور «کھجور کے درخت» اب متحرک پس منظر میں شامل ہیں۔ تینوں لائٹ اور ڈارک دونوں موڈ میں اچھے لگتے ہیں۔",
+    "whatsnew_157_scenes_title": "تین نئے متحرک پس منظر",
+    "whatsnew_157_video_body": "اب آپ چن سکتے ہیں کہ آیت اسکرین پر کیسے دکھے: پوری آیت بیچ میں، قاری کی آواز کے ساتھ ساتھ چند بڑے الفاظ، یا ایک طرف۔ ساتھ میں سات نئے اصلی مناظر والے پس منظر بھی ہیں، جیسے شمع، چشمہ اور ساحل۔",
+    "whatsnew_157_video_title": "قرآن ویڈیو بنانے کے مزید طریقے",
+    "whatsnew_158_fix_ayah_numbers": "اذکار میں آیات کے نمبر اب اپنی سجاوٹ کے اندر درست ترتیب میں دکھائی دیتے ہیں۔",
+    "whatsnew_158_fix_turkish": "اذکار کے کچھ ترکی ترجموں میں رہ گئے عربی حروف درست کر دیے گئے ہیں۔",
+    "whatsnew_158_fix_words": "قرآنی دعاؤں میں جو الفاظ غلط دکھائی دیتے تھے، جیسے «ٱلرَّٰحِمِينَ»، وہ اب مصحف کے مطابق ہیں۔",
+    "whatsnew_158_hajj_body": "اذکار میں اب «حج اور عمرہ» کا حصہ ہے، جس میں احرام سے شروع کر کے مناسک کی ترتیب سے 14 دعائیں اور اذکار جمع ہیں۔",
+    "whatsnew_158_hajj_title": "حج اور عمرے کی دعائیں",
+    "whatsnew_158_shamarly_body": "شمرلی مصحف اب دوسرے نسخوں کی طرح اسکرین کی پوری چوڑائی بھرتا ہے، اس لیے اطراف کا حاشیہ بہت کم رہ گیا ہے۔",
+    "whatsnew_158_shamarly_title": "شمرلی کے زیادہ چوڑے صفحے",
     "whatsnew_160_adhans_body": "مزید آوازوں کا انتخاب، جن میں الحصری، مصطفیٰ اسماعیل اور مسجدِ اقصیٰ کے شیخ ناجی قزاز شامل ہیں۔",
     "whatsnew_160_adhans_title": "نو نئی اذانیں",
     "whatsnew_160_adhkar_meaning_body": "اذکار کی ہر دعا کے ساتھ اب اس کا ترجمہ اور حدیث کا حوالہ بھی شامل ہے۔",
@@ -2125,8 +2330,11 @@
     "widget_clock_ink": "ہاتھ سے بنی",
     "widget_clock_marker": "مارکر",
     "widget_clock_name": "گھڑی اور نماز",
+    "widget_clock_numerals": "ہندسوں والی",
     "widget_clock_serif": "سیرف",
+    "widget_clock_stacked": "عمودی",
     "widget_clock_star": "ستارہ",
+    "widget_clock_thin": "باریک",
     "widget_colour_app": "ایپ جیسا",
     "widget_countdown_description": "اگلی اسلامی مناسبت میں کتنے دن باقی ہیں",
     "widget_countdown_glass_description": "اگلی مناسبت تک باقی دن، دھندلے شیشے پر",
@@ -2360,148 +2568,6 @@
     "zakat_silver_price_label": "فی گرام چاندی کی قیمت ({0})",
     "zakat_total_assets": "کل اثاثے",
     "zakat_total_cash": "کل نقد اثاثے",
-    "zakat_total_due": "کل واجب الادا زکوٰۃ",
-    "about_contact_label": "ہم سے رابطہ کریں",
-    "about_contact_desc": "سوال، تجویز، یا کوئی غلطی جو آپ کو ملی"
-  },
-  "plurals": {
-    "adhan_group_recordings": {
-      "one": "{0} اذان",
-      "other": "{0} اذانیں"
-    },
-    "ayah_count": {
-      "one": "{0} آیت",
-      "other": "{0} آیات"
-    },
-    "azkar_category_count": {
-      "one": "{0} زمرہ",
-      "other": "{0} زمرے"
-    },
-    "azkar_chapter_duas": {
-      "one": "{0} دعا",
-      "other": "{0} دعائیں"
-    },
-    "calendar_countdown_days_left": {
-      "one": "{0} دن باقی",
-      "other": "{0} دن باقی"
-    },
-    "calendar_relative_days_ago": {
-      "one": "{0} دن پہلے",
-      "other": "{0} دن پہلے"
-    },
-    "calendar_relative_in_days": {
-      "one": "{0} دن بعد",
-      "other": "{0} دن بعد"
-    },
-    "guide_steps_count": {
-      "one": "{0} قدم",
-      "other": "{0} قدم"
-    },
-    "kh_ahead": {
-      "one": "{0} صفحات آگے",
-      "other": "{0} صفحات آگے"
-    },
-    "kh_behind": {
-      "one": "{0} صفحات پیچھے",
-      "other": "{0} صفحات پیچھے"
-    },
-    "kh_catch_up": {
-      "one": "وقت پر ختم کے لیے روزانہ {0} صفحات",
-      "other": "وقت پر ختم کے لیے روزانہ {0} صفحات"
-    },
-    "kh_completed_count": {
-      "one": "{0} ختم مکمل",
-      "other": "{0} ختم مکمل"
-    },
-    "kh_days": {
-      "one": "{0} دن",
-      "other": "{0} دن"
-    },
-    "kh_days_left": {
-      "one": "{0} دن باقی",
-      "other": "{0} دن باقی"
-    },
-    "kh_overdue": {
-      "one": "مقررہ تاریخ کو {0} دن گزر چکے",
-      "other": "مقررہ تاریخ کو {0} دن گزر چکے"
-    },
-    "kh_pages_a_day": {
-      "one": "روزانہ {0} صفحات",
-      "other": "روزانہ {0} صفحات"
-    },
-    "kh_streak": {
-      "one": "مسلسل {0} دن",
-      "other": "مسلسل {0} دن"
-    },
-    "listen_reciters_count": {
-      "one": "{0} قاری",
-      "other": "{0} قاری"
-    },
-    "listen_recordings_count": {
-      "one": "{0} ریکارڈنگ",
-      "other": "{0} ریکارڈنگز"
-    },
-    "listen_surahs_count": {
-      "one": "{0} سورت",
-      "other": "{0} سورتیں"
-    },
-    "pre_prayer_desc_on": {
-      "one": "جن نمازوں کی اذان آن ہے، ہر ایک سے {0} منٹ پہلے ایک اطلاع۔",
-      "other": "جن نمازوں کی اذان آن ہے، ہر ایک سے {0} منٹ پہلے ایک اطلاع۔"
-    },
-    "pre_prayer_notification_title": {
-      "one": "{0} میں {1} منٹ باقی",
-      "other": "{0} میں {1} منٹ باقی"
-    },
-    "quran_video_passages": {
-      "one": "{0} حصہ",
-      "other": "{0} حصے"
-    },
-    "quran_video_verses": {
-      "one": "{0} آیت",
-      "other": "{0} آیات"
-    },
-    "storage_surah_count": {
-      "one": "{0} سورت",
-      "other": "{0} سورتیں"
-    },
-    "tools_fasting_in_days": {
-      "one": "{0} دن بعد",
-      "other": "{0} دن بعد"
-    },
-    "widget_countdown_unit": {
-      "one": "دن باقی",
-      "other": "دن باقی"
-    },
-    "widget_gallery_browse_desc": {
-      "one": "{0} ڈیزائن، آپ کے چنے ہوئے رنگ اور پس منظر میں",
-      "other": "{0} ڈیزائن، ہر ایک آپ کے چنے ہوئے رنگ اور پس منظر میں"
-    },
-    "widget_moon_full_in": {
-      "one": "{0} دن میں پورا چاند",
-      "other": "{0} دن میں پورا چاند"
-    }
-  },
-  "arrays": {
-    "remembrance_arabic": [
-      "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
-      "لَا إِلَهَ إِلَّا اللَّهُ",
-      "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ",
-      "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ",
-      "سُبْحَانَ اللَّهِ الْعَظِيمِ",
-      "حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ",
-      "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
-      "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ"
-    ],
-    "remembrance_meaning": [
-      "اللہ پاک ہے اور اسی کی تعریف ہے",
-      "اللہ کے سوا کوئی معبود نہیں",
-      "میں اللہ سے بخشش مانگتا ہوں اور اسی کی طرف رجوع کرتا ہوں",
-      "اے اللہ، ہمارے نبی محمد پر درود و سلام بھیج",
-      "عظمت والا اللہ پاک ہے",
-      "ہمیں اللہ کافی ہے اور وہ بہترین کارساز ہے",
-      "نیکی کی طاقت اور بدی سے بچنے کی قوت صرف اللہ سے ہے",
-      "تمام تعریفیں اللہ کے لیے ہیں جو تمام جہانوں کا رب ہے"
-    ]
+    "zakat_total_due": "کل واجب الادا زکوٰۃ"
   }
 }

@@ -5,6 +5,8 @@ import zlib
 
 final class QuranTests: XCTestCase {
     func testMushafEditionResolutionAndPagination() {
+        XCTAssertEqual(MushafEdition.resolve(nil), .madinah1441)
+        XCTAssertEqual(MushafEdition.resolve(""), .madinah1441)
         XCTAssertEqual(MushafEdition.resolve("kfgqpc_v1"), .madinah)
         XCTAssertEqual(MushafEdition.resolve("madinah_1441"), .madinah1441)
         XCTAssertEqual(MushafEdition.resolve("tajweed_v4"), .tajweed)
@@ -12,6 +14,13 @@ final class QuranTests: XCTestCase {
         XCTAssertEqual(MushafEdition.resolve("nastaleeq"), .indopak)
         XCTAssertEqual(MushafEdition.resolve("shamarly"), .shamarly)
         XCTAssertEqual(MushafEdition.resolve("unknown"), .madinah)
+
+        XCTAssertEqual(MushafPageBorder.resolve("Auto", edition: .shamarly), .ruled)
+        XCTAssertEqual(MushafPageBorder.resolve("Auto", edition: .madinah1441), .none)
+        XCTAssertEqual(MushafPageBorder.resolve("Ornate", edition: .madinah), .ornate)
+        XCTAssertEqual(MushafPageBorder.fromId("classic"), .classic)
+        XCTAssertEqual(ShamarlyMeasures.measureEm(page: 1), 18.80, accuracy: 0.001)
+        XCTAssertEqual(ShamarlyMeasures.measureEm(page: 521), 19.92, accuracy: 0.001)
 
         XCTAssertEqual(MushafEdition.madinah1441.databaseScriptType, "tajweed_v4")
         XCTAssertEqual(MushafEdition.tajweed.databaseScriptType, "tajweed_v4")
@@ -59,13 +68,20 @@ final class QuranTests: XCTestCase {
         XCTAssertEqual(AutoScrollPace.scrollFraction(AutoScrollPace.progressAt(0.35)), 0.35, accuracy: 0.0001)
     }
 
-    func testQuranVideoClipsTemplatesAndMultiSpanPlanner() {
-        XCTAssertEqual(VideoClip.allCases.count, 21)
+    func testQuranVideoClipsTemplatesAndMultiSpanPlanner() throws {
+        XCTAssertEqual(VideoClip.allCases.count, 28)
         for clip in VideoClip.allCases {
             XCTAssertGreaterThan(clip.bytes, 0)
             XCTAssertTrue(clip.previewImageAsset.hasPrefix("quran_video_bg_"))
             XCTAssertTrue(clip.labelKey.hasPrefix("quran_video_clip_"))
         }
+
+        XCTAssertEqual(VideoLayout.allCases, [.centred, .words, .side])
+        let legacyDesign = Data(#"{"showSurahName":true,"showReciter":false,"under":"none","textSize":"large"}"#.utf8)
+        let decodedDesign = try JSONDecoder().decode(VideoDesign.self, from: legacyDesign)
+        XCTAssertEqual(decodedDesign.layout, .centred)
+        XCTAssertEqual(decodedDesign.textSize, .large)
+        XCTAssertFalse(decodedDesign.showReciter)
 
         XCTAssertEqual(VideoTemplate.allCases.count, 7)
         XCTAssertEqual(VideoTemplate.quickPicks(forCalendarWeekday: 6), [.kahfOpening, .salawat, .ayatAlKursi])

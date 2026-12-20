@@ -110,6 +110,7 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
     public var isAdhanScreenEnabled: Bool
     public var isAdhanScreenMatchPrayer: Bool
     public var adhanVolume: Double
+    public var adhanMusicPauseMinutes: Int
     public var liveActivityEnabled: Bool
     public var fajrWakeUpEnabled: Bool
     public var fajrWakeQuestions: Int
@@ -130,6 +131,7 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
     public var quranTheme: String
     public var quranPaperColor: String
     public var quranDarkStyle: String
+    public var quranPageBorder: String
     public var quranFontSizeMultiplier: Double
     public var selectedTafsirEdition: String
     public var tafsirFontScale: Double
@@ -195,6 +197,7 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
         isAdhanScreenEnabled: Bool = true,
         isAdhanScreenMatchPrayer: Bool = true,
         adhanVolume: Double = 0.85,
+        adhanMusicPauseMinutes: Int = 5,
         liveActivityEnabled: Bool = true,
         fajrWakeUpEnabled: Bool = false,
         fajrWakeQuestions: Int = FajrWakeUp.defaultQuestions,
@@ -204,13 +207,14 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
         isShowTransliteration: Bool = true,
         isShowVirtues: Bool = true,
         isHideCompletedAzkar: Bool = false,
-        mushafEdition: String = MushafEdition.madinah.rawValue,
+        mushafEdition: String = MushafEdition.defaultEdition.rawValue,
         isQuranPageView: Bool = true,
         quranScrollDirection: String = "Horizontal",
         quranLandscapeLayout: String = "Single",
         quranTheme: String = "System",
         quranPaperColor: String = "Yellowish",
         quranDarkStyle: String = "Dark",
+        quranPageBorder: String = MushafPageBorder.defaultId,
         quranFontSizeMultiplier: Double = 1.0,
         selectedTafsirEdition: String = TafsirBook.builtInId,
         tafsirFontScale: Double = 1.0,
@@ -269,6 +273,7 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
         self.isAdhanScreenEnabled = isAdhanScreenEnabled
         self.isAdhanScreenMatchPrayer = isAdhanScreenMatchPrayer
         self.adhanVolume = min(1.0, max(0.1, adhanVolume))
+        self.adhanMusicPauseMinutes = min(30, max(1, adhanMusicPauseMinutes))
         self.liveActivityEnabled = liveActivityEnabled
         self.fajrWakeUpEnabled = fajrWakeUpEnabled
         self.fajrWakeQuestions = FajrWakeUp.normalizeQuestions(fajrWakeQuestions)
@@ -285,6 +290,7 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
         self.quranTheme = quranTheme
         self.quranPaperColor = quranPaperColor
         self.quranDarkStyle = quranDarkStyle
+        self.quranPageBorder = MushafPageBorder.fromId(quranPageBorder).rawValue
         self.quranFontSizeMultiplier = min(1.6, max(0.8, quranFontSizeMultiplier))
         self.selectedTafsirEdition = selectedTafsirEdition
         self.tafsirFontScale = min(1.6, max(0.8, tafsirFontScale))
@@ -350,6 +356,7 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
             isAdhanScreenEnabled: try c.decodeIfPresent(Bool.self, forKey: .isAdhanScreenEnabled) ?? def.isAdhanScreenEnabled,
             isAdhanScreenMatchPrayer: try c.decodeIfPresent(Bool.self, forKey: .isAdhanScreenMatchPrayer) ?? def.isAdhanScreenMatchPrayer,
             adhanVolume: try c.decodeIfPresent(Double.self, forKey: .adhanVolume) ?? def.adhanVolume,
+            adhanMusicPauseMinutes: try c.decodeIfPresent(Int.self, forKey: .adhanMusicPauseMinutes) ?? def.adhanMusicPauseMinutes,
             liveActivityEnabled: try c.decodeIfPresent(Bool.self, forKey: .liveActivityEnabled) ?? def.liveActivityEnabled,
             fajrWakeUpEnabled: try c.decodeIfPresent(Bool.self, forKey: .fajrWakeUpEnabled) ?? def.fajrWakeUpEnabled,
             fajrWakeQuestions: try c.decodeIfPresent(Int.self, forKey: .fajrWakeQuestions) ?? def.fajrWakeQuestions,
@@ -366,6 +373,7 @@ public struct SettingsSnapshot: Codable, Sendable, Equatable {
             quranTheme: try c.decodeIfPresent(String.self, forKey: .quranTheme) ?? def.quranTheme,
             quranPaperColor: try c.decodeIfPresent(String.self, forKey: .quranPaperColor) ?? def.quranPaperColor,
             quranDarkStyle: try c.decodeIfPresent(String.self, forKey: .quranDarkStyle) ?? def.quranDarkStyle,
+            quranPageBorder: try c.decodeIfPresent(String.self, forKey: .quranPageBorder) ?? def.quranPageBorder,
             quranFontSizeMultiplier: try c.decodeIfPresent(Double.self, forKey: .quranFontSizeMultiplier) ?? def.quranFontSizeMultiplier,
             selectedTafsirEdition: try c.decodeIfPresent(String.self, forKey: .selectedTafsirEdition) ?? def.selectedTafsirEdition,
             tafsirFontScale: try c.decodeIfPresent(Double.self, forKey: .tafsirFontScale) ?? def.tafsirFontScale,

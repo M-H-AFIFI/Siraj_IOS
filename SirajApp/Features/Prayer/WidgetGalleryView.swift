@@ -506,6 +506,8 @@ struct WidgetGalleryView: View {
                 if selectedClockStyle.isDial {
                     galleryAnalogDial(style: selectedClockStyle, accent: accent, primary: fg)
                         .frame(width: 96, height: 96)
+                } else if selectedClockStyle == .stacked {
+                    galleryStackedClock(accent: accent, primary: fg)
                 } else {
                     Text(formatTime(appState.currentTime))
                         .font(clockFont(selectedClockStyle))
@@ -745,20 +747,65 @@ struct WidgetGalleryView: View {
         }
     }
 
+    @ViewBuilder
     private func galleryAnalogDial(style: ClockStyle, accent: Color, primary: Color) -> some View {
+        let comps: (hourDeg: Double, minuteDeg: Double) = {
+            var cal = Calendar(identifier: .gregorian)
+            cal.timeZone = appState.activePlace.timeZone
+            let hour = Double(cal.component(.hour, from: appState.currentTime) % 12)
+            let minute = Double(cal.component(.minute, from: appState.currentTime))
+            return (((hour + minute / 60.0) / 12.0) * 360.0, (minute / 60.0) * 360.0)
+        }()
+
+        if style == .numerals {
+            let numerals = ["١٢", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩", "١٠", "١١"]
+            GeometryReader { geo in
+                let s = min(geo.size.width, geo.size.height)
+                let c = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
+                let ringR = s * 0.47
+                let numR = s * 0.37
+                ZStack {
+                    Circle()
+                        .strokeBorder(accent.opacity(0.35), lineWidth: 1.5)
+                        .frame(width: ringR * 2, height: ringR * 2)
+                    ForEach(0..<12, id: \.self) { idx in
+                        let angle = (Double(idx) * 30.0 - 90.0) * .pi / 180.0
+                        Text(numerals[idx])
+                            .font(.system(size: max(8, s * 0.115), weight: idx % 3 == 0 ? .bold : .medium, design: .rounded))
+                            .foregroundStyle(idx % 3 == 0 ? primary : primary.opacity(0.65))
+                            .position(x: c.x + CGFloat(cos(angle)) * numR, y: c.y + CGFloat(sin(angle)) * numR)
+                    }
+                    Capsule().fill(primary).frame(width: 3, height: s * 0.25).offset(y: -s * 0.11).rotationEffect(.degrees(comps.hourDeg))
+                    Capsule().fill(accent).frame(width: 2.2, height: s * 0.35).offset(y: -s * 0.16).rotationEffect(.degrees(comps.minuteDeg))
+                    Circle().fill(accent).frame(width: 6, height: 6)
+                }
+            }
+        } else {
+            let prefix = style == .ink ? "widget_ink" : (style == .star ? "widget_star" : "widget_analog")
+            ZStack {
+                Image("\(prefix)_dial_dark").renderingMode(.template).resizable().scaledToFit().foregroundStyle(accent.opacity(0.85))
+                Image("\(prefix)_hour_dark").renderingMode(.template).resizable().scaledToFit().foregroundStyle(primary).rotationEffect(.degrees(comps.hourDeg))
+                Image("\(prefix)_minute_dark").renderingMode(.template).resizable().scaledToFit().foregroundStyle(accent).rotationEffect(.degrees(comps.minuteDeg))
+            }
+        }
+    }
+
+    private func galleryStackedClock(accent: Color, primary: Color) -> some View {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = appState.activePlace.timeZone
-        let hour = Double(cal.component(.hour, from: appState.currentTime) % 12)
-        let minute = Double(cal.component(.minute, from: appState.currentTime))
-        let hourDeg = ((hour + minute / 60.0) / 12.0) * 360.0
-        let minuteDeg = (minute / 60.0) * 360.0
-        let prefix = style == .ink ? "widget_ink" : (style == .star ? "widget_star" : "widget_analog")
-
-        return ZStack {
-            Image("\(prefix)_dial_dark").renderingMode(.template).resizable().scaledToFit().foregroundStyle(accent.opacity(0.85))
-            Image("\(prefix)_hour_dark").renderingMode(.template).resizable().scaledToFit().foregroundStyle(primary).rotationEffect(.degrees(hourDeg))
-            Image("\(prefix)_minute_dark").renderingMode(.template).resizable().scaledToFit().foregroundStyle(accent).rotationEffect(.degrees(minuteDeg))
+        let rawHour = cal.component(.hour, from: appState.currentTime)
+        let is24 = TimeFormatter.use24Hour(hourFormat: appState.settings.hourFormat)
+        let displayHour = is24 ? rawHour : ((rawHour % 12 == 0) ? 12 : (rawHour % 12))
+        let minute = cal.component(.minute, from: appState.currentTime)
+        return VStack(spacing: -6) {
+            Text(theme.digits(String(format: "%02d", displayHour)))
+                .font(.system(size: 32, weight: .black, design: .rounded).monospacedDigit())
+                .foregroundStyle(primary)
+            Text(theme.digits(String(format: "%02d", minute)))
+                .font(.system(size: 32, weight: .light, design: .rounded).monospacedDigit())
+                .foregroundStyle(accent)
         }
+        .lineLimit(1)
     }
 
     private func sunIconName(for type: PrayerType) -> String {
@@ -790,6 +837,7 @@ struct WidgetGalleryView: View {
         case .condensed: return .system(size: 32, weight: .bold).width(.condensed)
         case .handwritten: return .system(size: 30, weight: .medium, design: .serif).italic()
         case .marker: return .system(size: 32, weight: .heavy, design: .rounded)
+        case .thin: return .system(size: 34, weight: .thin, design: .rounded)
         default: return .system(size: 30, weight: .semibold)
         }
     }
@@ -891,9 +939,12 @@ struct WidgetGalleryView: View {
         case .condensed: return theme.t("widget_clock_condensed")
         case .handwritten: return theme.t("widget_clock_handwritten")
         case .marker: return theme.t("widget_clock_marker")
+        case .thin: return theme.t("widget_clock_thin")
+        case .stacked: return theme.t("widget_clock_stacked")
         case .analog: return theme.t("widget_clock_analog")
         case .ink: return theme.t("widget_clock_ink")
         case .star: return theme.t("widget_clock_star")
+        case .numerals: return theme.t("widget_clock_numerals")
         }
     }
 }

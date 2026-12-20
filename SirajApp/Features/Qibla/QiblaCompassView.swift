@@ -614,12 +614,16 @@ private struct QiblaAstrolabeDial: View {
             VStack(spacing: 1) {
                 Spacer()
                 Text(degreeText)
-                    .font(theme.scaledFont(size: 16, weight: .black))
+                    .font(.system(size: 16, weight: .black).monospacedDigit())
                     .foregroundStyle(isAligned ? .white : theme.onSurface)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 if isAligned {
                     Text(theme.t("qibla_aligned"))
-                        .font(theme.scaledFont(size: 10, weight: .bold))
+                        .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
                         .background(Capsule().fill(Color.white.opacity(0.22)))

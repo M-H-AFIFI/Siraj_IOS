@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import SirajCore
 
 struct QuranSettingsView: View {
@@ -204,6 +205,9 @@ struct QuranSettingsView: View {
 
                 // 4. Page colour (Auto / Light / Dark + Day & Night swatches + live Mushaf preview)
                 mushafPaperSection
+
+                // 4b. Mushaf page border
+                mushafBorderSection
 
                 // 5. Numerals & Dashboard card
                 SirajSettingsSection(title: theme.t("quran_numerals_header"), icon: "textformat.123") {
@@ -539,6 +543,115 @@ struct QuranSettingsView: View {
             Text(theme.t(activeDesc))
                 .font(theme.scaledFont(size: 12))
                 .foregroundStyle(theme.onSurfaceVariant)
+        }
+    }
+
+    private var mushafBorderSection: some View {
+        let selected = MushafPageBorder.fromId(appState.settings.quranPageBorder)
+        let previewPaper = MushafColors.resolvePrinted(
+            isDark: theme.isDark,
+            isBlackMode: theme.isBlack,
+            paperColor: appState.settings.quranPaperColor,
+            darkStyle: appState.settings.quranDarkStyle
+        )
+        let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+
+        return SirajSettingsSection(title: theme.t("settings_mushaf_border_title"), icon: "square.dashed") {
+            VStack(alignment: .leading, spacing: 12) {
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(MushafPageBorder.allCases) { border in
+                        let isSelected = border == selected
+                        let style = MushafFrameStyle.resolve(
+                            border: border,
+                            edition: edition,
+                            accent: theme.primary,
+                            paper: previewPaper.paper.color,
+                            isDark: theme.isDark
+                        )
+                        Button {
+                            if appState.settings.isHapticEnabled {
+                                UISelectionFeedbackGenerator().selectionChanged()
+                            }
+                            appState.updateSettings { $0.quranPageBorder = border.rawValue }
+                        } label: {
+                            VStack(spacing: 6) {
+                                ZStack(alignment: .topTrailing) {
+                                    ZStack {
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            .fill(previewPaper.paper.color)
+                                        if let style {
+                                            MushafPageBorderCanvas(style: style)
+                                                .padding(4)
+                                        }
+                                        VStack(spacing: 4) {
+                                            ForEach(0..<3, id: \.self) { _ in
+                                                RoundedRectangle(cornerRadius: 1)
+                                                    .fill(previewPaper.ink.color.opacity(0.28))
+                                                    .frame(height: 2)
+                                            }
+                                        }
+                                        .padding(.horizontal, 14)
+                                    }
+                                    .frame(height: 62)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            .strokeBorder(
+                                                isSelected ? theme.primary : theme.outlineVariant.opacity(0.35),
+                                                lineWidth: isSelected ? 2 : 0.8
+                                            )
+                                    )
+
+                                    if isSelected {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .font(.system(size: 14))
+                                            .foregroundStyle(theme.primary)
+                                            .padding(4)
+                                    }
+                                }
+
+                                Text(theme.t(borderTitleKey(border)))
+                                    .font(theme.scaledFont(size: 11.5, weight: isSelected ? .bold : .medium))
+                                    .foregroundStyle(isSelected ? theme.primary : theme.onSurface)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                Text(theme.t(borderDescKey(selected)))
+                    .font(theme.scaledFont(size: 12))
+                    .foregroundStyle(theme.onSurfaceVariant)
+
+                Text(theme.t("settings_mushaf_border_note"))
+                    .font(theme.scaledFont(size: 11.5, weight: .medium))
+                    .foregroundStyle(theme.outline)
+            }
+            .padding(14)
+        }
+    }
+
+    private func borderTitleKey(_ border: MushafPageBorder) -> String {
+        switch border {
+        case .auto: return "settings_mushaf_border_auto"
+        case .none: return "settings_mushaf_border_none"
+        case .line: return "settings_mushaf_border_line"
+        case .classic: return "settings_mushaf_border_classic"
+        case .ornate: return "settings_mushaf_border_ornate"
+        case .ruled: return "settings_mushaf_border_ruled"
+        }
+    }
+
+    private func borderDescKey(_ border: MushafPageBorder) -> String {
+        switch border {
+        case .auto: return "settings_mushaf_border_auto_desc"
+        case .none: return "settings_mushaf_border_none_desc"
+        case .line: return "settings_mushaf_border_line_desc"
+        case .classic: return "settings_mushaf_border_classic_desc"
+        case .ornate: return "settings_mushaf_border_ornate_desc"
+        case .ruled: return "settings_mushaf_border_ruled_desc"
         }
     }
 }

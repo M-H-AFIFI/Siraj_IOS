@@ -1,5 +1,147 @@
 {
+  "arrays": {
+    "remembrance_arabic": [
+      "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
+      "لَا إِلَهَ إِلَّا اللَّهُ",
+      "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ",
+      "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ",
+      "سُبْحَانَ اللَّهِ الْعَظِيمِ",
+      "حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ",
+      "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
+      "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ"
+    ],
+    "remembrance_meaning": [
+      "Glory to Allah, and praise be to Him",
+      "There is no god but Allah",
+      "I ask Allah for forgiveness and turn to Him",
+      "O Allah, send peace and blessings upon our Prophet Muhammad",
+      "Glory to Allah, the Most Great",
+      "Allah is enough for us, and He is the best guardian",
+      "There is no power nor strength except by Allah",
+      "Praise be to Allah, Lord of all the worlds"
+    ]
+  },
+  "plurals": {
+    "adhan_group_recordings": {
+      "one": "{0} adhan",
+      "other": "{0} adhans"
+    },
+    "ayah_count": {
+      "one": "{0} verse",
+      "other": "{0} verses"
+    },
+    "azkar_category_count": {
+      "one": "{0} category",
+      "other": "{0} categories"
+    },
+    "azkar_chapter_duas": {
+      "one": "{0} supplication",
+      "other": "{0} supplications"
+    },
+    "calendar_countdown_days_left": {
+      "one": "{0} day left",
+      "other": "{0} days left"
+    },
+    "calendar_relative_days_ago": {
+      "one": "{0} day ago",
+      "other": "{0} days ago"
+    },
+    "calendar_relative_in_days": {
+      "one": "In {0} day",
+      "other": "In {0} days"
+    },
+    "guide_steps_count": {
+      "one": "{0} step",
+      "other": "{0} steps"
+    },
+    "kh_ahead": {
+      "one": "{0} page ahead",
+      "other": "{0} pages ahead"
+    },
+    "kh_behind": {
+      "one": "{0} page behind",
+      "other": "{0} pages behind"
+    },
+    "kh_catch_up": {
+      "one": "{0} page a day to finish on time",
+      "other": "{0} pages a day to finish on time"
+    },
+    "kh_completed_count": {
+      "one": "{0} khatma completed",
+      "other": "{0} khatmas completed"
+    },
+    "kh_days": {
+      "one": "{0} day",
+      "other": "{0} days"
+    },
+    "kh_days_left": {
+      "one": "{0} day left",
+      "other": "{0} days left"
+    },
+    "kh_overdue": {
+      "one": "{0} day past the date",
+      "other": "{0} days past the date"
+    },
+    "kh_pages_a_day": {
+      "one": "{0} page a day",
+      "other": "{0} pages a day"
+    },
+    "kh_streak": {
+      "one": "{0} day streak",
+      "other": "{0} day streak"
+    },
+    "listen_reciters_count": {
+      "one": "{0} reciter",
+      "other": "{0} reciters"
+    },
+    "listen_recordings_count": {
+      "one": "{0} recording",
+      "other": "{0} recordings"
+    },
+    "listen_surahs_count": {
+      "one": "{0} surah",
+      "other": "{0} surahs"
+    },
+    "pre_prayer_desc_on": {
+      "one": "A notice {0} minute before each prayer you have the adhan on for.",
+      "other": "A notice {0} minutes before each prayer you have the adhan on for."
+    },
+    "pre_prayer_notification_title": {
+      "one": "{0} in {1} minute",
+      "other": "{0} in {1} minutes"
+    },
+    "quran_video_passages": {
+      "one": "{0} passage",
+      "other": "{0} passages"
+    },
+    "quran_video_verses": {
+      "one": "{0} verse",
+      "other": "{0} verses"
+    },
+    "storage_surah_count": {
+      "one": "{0} surah",
+      "other": "{0} surahs"
+    },
+    "tools_fasting_in_days": {
+      "one": "in {0} day",
+      "other": "in {0} days"
+    },
+    "widget_countdown_unit": {
+      "one": "day to go",
+      "other": "days to go"
+    },
+    "widget_gallery_browse_desc": {
+      "one": "{0} design, in the colour and background you choose",
+      "other": "{0} designs, each in the colour and background you choose"
+    },
+    "widget_moon_full_in": {
+      "one": "Full moon in {0} day",
+      "other": "Full moon in {0} days"
+    }
+  },
   "strings": {
+    "about_contact_desc": "Questions, ideas, or a mistake you found",
+    "about_contact_label": "Contact us",
     "about_contributor_media": "Social Media Designer",
     "about_contributor_web_icons": "Iconography & Web Design",
     "about_contributors_title": "Contributors",
@@ -727,6 +869,8 @@
     "live_theme_desert": "Floating Lanterns",
     "live_theme_desert_sub": "Warm glowing lanterns & drifting fireflies",
     "live_theme_fajr_sample": "Fajr",
+    "live_theme_gentle_rain": "Gentle Rain",
+    "live_theme_gentle_rain_sub": "Soft rain drawing rings on a still lake",
     "live_theme_glass_style_clear": "Clear Liquid",
     "live_theme_glass_style_frosted": "Frosted",
     "live_theme_glass_style_satin": "Velvet Satin",
@@ -754,6 +898,8 @@
     "live_theme_night_sub": "Crescent moon & calm starlight",
     "live_theme_palette_sync_desc": "Automatically pair button and highlight colors with the active live scene",
     "live_theme_palette_sync_title": "Match Accent to Scene",
+    "live_theme_palms": "Palms",
+    "live_theme_palms_sub": "Date palms swaying in the desert breeze",
     "live_theme_particles": "Constellations",
     "live_theme_particles_sub": "Stars joined by fine threads of light",
     "live_theme_rings": "Ripples on Water",
@@ -776,6 +922,8 @@
     "live_theme_stage_sky_sync_badge": "Time Sync",
     "live_theme_stage_static_badge": "Static",
     "live_theme_stage_tap_hint": "Select any scene below to apply immediately",
+    "live_theme_star_lattice": "Star Lattice",
+    "live_theme_star_lattice_sub": "Eight-pointed stars caught by a slow sweep of light",
     "live_theme_style_celestial": "Live Studio",
     "live_theme_style_classic": "Classic",
     "live_theme_waves": "Rolling Hills",
@@ -1097,6 +1245,7 @@
     "qibla_makkah": "MAKKAH AL-MUKARRAMAH",
     "qibla_title": "Qibla Direction",
     "qibla_title_accurate": "Qibla direction",
+    "qibla_verse": "Turn your face toward the Sacred Mosque",
     "qibla_wait_msg": "One moment, finding the direction…",
     "quick_listen": "Listen",
     "quran_action_add_bookmark": "Add bookmark",
@@ -1212,6 +1361,8 @@
     "quran_video_card_subtitle": "Verses recited over a moving background, their words on screen, to keep or share.",
     "quran_video_clip_aurora": "Aurora",
     "quran_video_clip_autumn": "Autumn",
+    "quran_video_clip_brook": "Brook",
+    "quran_video_clip_candle": "Candle",
     "quran_video_clip_clouds": "Clouds",
     "quran_video_clip_dunes": "Desert",
     "quran_video_clip_failed": "This background could not be downloaded. Check the connection and try again.",
@@ -1222,13 +1373,18 @@
     "quran_video_clip_horizon": "Horizon",
     "quran_video_clip_lake": "Lake",
     "quran_video_clip_lanterns": "Lanterns",
+    "quran_video_clip_meadow": "Meadow",
     "quran_video_clip_milkyway": "Milky Way",
+    "quran_video_clip_minaret": "Minaret",
+    "quran_video_clip_mist": "Mist",
     "quran_video_clip_moon": "Moon",
     "quran_video_clip_mosque": "Mosque",
     "quran_video_clip_mountains": "Mountains",
     "quran_video_clip_notice": "Video background",
+    "quran_video_clip_palms": "Palms",
     "quran_video_clip_rain": "Rain",
     "quran_video_clip_sea": "Waves",
+    "quran_video_clip_shore": "Shore",
     "quran_video_clip_snow": "Snow",
     "quran_video_clip_stars": "Stars",
     "quran_video_clip_sunrise": "Sunrise",
@@ -1251,6 +1407,10 @@
     "quran_video_label_made_with": "Made with {0}",
     "quran_video_label_range": "Verses {0}–{1}",
     "quran_video_label_reciter": "Recited by {0}",
+    "quran_video_layout": "Layout",
+    "quran_video_layout_centred": "Whole verse",
+    "quran_video_layout_side": "Side",
+    "quran_video_layout_words": "Word by word",
     "quran_video_length": "{0} · about {1}",
     "quran_video_less": "One verse earlier",
     "quran_video_make_another": "Make another",
@@ -1617,6 +1777,20 @@
     "settings_motion_desc": "Calmer screens, and smoother on older phones",
     "settings_mushaf_appearance_header": "Page colour",
     "settings_mushaf_black_override": "The app's Black theme is on, so night pages are pure black.",
+    "settings_mushaf_border_auto": "Auto",
+    "settings_mushaf_border_auto_desc": "Each Mushaf as it is printed: the Shamarly with its green frame and ruled lines, the others plain.",
+    "settings_mushaf_border_classic": "Classic",
+    "settings_mushaf_border_classic_desc": "A double rule with small squares at the corners, like many printed copies.",
+    "settings_mushaf_border_line": "Thin line",
+    "settings_mushaf_border_line_desc": "One fine line around the text, in your theme's colour.",
+    "settings_mushaf_border_none": "None",
+    "settings_mushaf_border_none_desc": "Just the page and its text, with nothing around it.",
+    "settings_mushaf_border_note": "The surah title boxes take the same colours.",
+    "settings_mushaf_border_ornate": "Ornate",
+    "settings_mushaf_border_ornate_desc": "A wide band with a chain of diamonds and a rosette in each corner.",
+    "settings_mushaf_border_ruled": "Green ruled",
+    "settings_mushaf_border_ruled_desc": "A green frame and a green line under every line of text, as in the Shamarly print.",
+    "settings_mushaf_border_title": "Page border",
     "settings_mushaf_color_sepia_desc": "Gentle on the eyes for long reading",
     "settings_mushaf_color_sepia_title": "Sepia",
     "settings_mushaf_color_white_desc": "Crisp, bright, and easy to read",
@@ -1636,6 +1810,8 @@
     "settings_mushaf_theme_light_title": "Light",
     "settings_mushaf_theme_system_desc": "Light by day and dark at night, following your phone",
     "settings_mushaf_theme_system_title": "Auto",
+    "settings_music_pause_length_desc": "If the adhan lasts longer, the music waits until it ends.",
+    "settings_music_pause_length_title": "Keep it paused for",
     "settings_not_set": "Not set",
     "settings_numeral_auto": "Auto",
     "settings_numeral_desc": "Auto matches the app's language",
@@ -1839,9 +2015,11 @@
     "tools_qibla_dial_a11y": "Compass. The Qibla is {0} degrees from north.",
     "tools_qibla_distance": "{0} km to the Kaaba",
     "tools_qibla_facing": "You are facing the Qibla",
+    "tools_qibla_from_north": "%1$s° from north",
     "tools_qibla_guide": "Hold the phone flat and turn until the Kaaba meets the marker at the top.",
     "tools_qibla_makkah": "Makkah al-Mukarramah",
     "tools_qibla_no_compass": "No compass on this phone. Face {0}° from north.",
+    "tools_qibla_refining": "Updating your location…",
     "tools_qibla_turn_left": "Turn left {0}°",
     "tools_qibla_turn_right": "Turn right {0}°",
     "tools_tasbih_choose_dhikr": "Choose a dhikr",
@@ -2034,6 +2212,33 @@
     "whatsnew_156_teachers_title": "Two recitations for learning",
     "whatsnew_156_video_body": "Pick one of seven passages with a single tap, such as Ayat al-Kursi, the start of Al-Kahf or the end of Al-Baqarah. They're on a new card in the Worship tab, with Al-Kahf first on Fridays. There are also five new backgrounds, and if you leave the app while a video is being made, it carries on.",
     "whatsnew_156_video_title": "Ready passages for Quran videos",
+    "whatsnew_157_borders_body": "Under Mushaf & reading you can now put a border around the page: a thin line, a classic double rule, a wide ornate band, or the green ruled frame from the Shamarly print. The surah title boxes change to match. Leave it on Auto and each Mushaf looks the way it was printed, which is why the Shamarly now has its green frame and a line under every line of text.",
+    "whatsnew_157_borders_title": "Frame your Mushaf page",
+    "whatsnew_157_clocks_body": "Thin writes the time in fine, slender digits. Stacked puts the hour on top of the minutes. Numerals is a dial with the hours written ١ to ١٢. You'll find all three in the clock widget's settings.",
+    "whatsnew_157_clocks_title": "Three new clock faces",
+    "whatsnew_157_contact_body": "Found a mistake, or have an idea? About Siraj, in Settings, now has a Contact us row that opens an email to us.",
+    "whatsnew_157_contact_title": "You can write to us now",
+    "whatsnew_157_fix_qibla_text": "With large text, the Qibla arrow no longer covers the number of degrees.",
+    "whatsnew_157_fix_shadows": "The boxy shadow around the Quran video preview is gone, and the shadows in the listening library are softer.",
+    "whatsnew_157_fix_type_size": "In the Shamarly and IndoPak Mushafs, the text no longer changes size when you tap the page to show or hide the bars.",
+    "whatsnew_157_fix_video_verses": "Pick several verses for a Quran video and the preview now shows and recites all of them, not just the first.",
+    "whatsnew_157_madinah_body": "If you've never picked a Mushaf, Siraj now opens the King Fahd Complex's 1441H print, the newest Madinah Mushaf. The first time, it asks to download the page fonts (69 MB). Prefer the old one? Switch back in Mushaf & reading.",
+    "whatsnew_157_madinah_title": "The 1441H Madinah print by default",
+    "whatsnew_157_music_body": "“Auto-pause music during Adhan”, in Experimental features, now works with any alert you use: the full adhan, a notification or a silent alert. A new slider sets how long your music or video stays paused, from 1 to 30 minutes (5 by default). After that it plays again by itself, but never while the adhan is still going.",
+    "whatsnew_157_music_title": "Music pauses for every prayer alert",
+    "whatsnew_157_qibla_body": "The Qibla now points the right way as soon as you open it, from the place Siraj already knows, and gets more precise once your phone finds where you are. No more standing by a window waiting for GPS. The compass has been redrawn to match the rest of the app too.",
+    "whatsnew_157_qibla_title": "A faster Qibla, with a new look",
+    "whatsnew_157_scenes_body": "Star Lattice, Gentle Rain and Palms are now among the moving backgrounds. All three look right in light mode and in dark mode.",
+    "whatsnew_157_scenes_title": "Three new moving backgrounds",
+    "whatsnew_157_video_body": "You can now choose how the verse sits on screen: the whole verse in the middle, a few big words at a time as the reciter reads them, or off to one side. There are seven new filmed backgrounds to go with it, among them a candle, a brook and a seashore.",
+    "whatsnew_157_video_title": "More ways to make a Quran video",
+    "whatsnew_158_fix_ayah_numbers": "Ayah numbers in the adhkar now stay in the right order inside their ornaments.",
+    "whatsnew_158_fix_turkish": "A few Turkish meanings in the adhkar had stray Arabic letters in them. They are corrected.",
+    "whatsnew_158_fix_words": "Words that were drawn wrong in the Quranic adhkar, such as ٱلرَّٰحِمِينَ, now match the Mushaf.",
+    "whatsnew_158_hajj_body": "Adhkar now has a Hajj & Umrah chip. It gathers 14 supplications and remembrances in the order of the rites, starting with ihram.",
+    "whatsnew_158_hajj_title": "Hajj and Umrah adhkar",
+    "whatsnew_158_shamarly_body": "The Shamarly Mushaf now fills the width of the screen like the other editions, so its side margins are much smaller.",
+    "whatsnew_158_shamarly_title": "Wider Shamarly pages",
     "whatsnew_160_adhans_body": "More choices to pick from, including Al-Husary, Mustafa Ismail and Sheikh Naji Qazzaz of Al-Aqsa.",
     "whatsnew_160_adhans_title": "Nine new adhan voices",
     "whatsnew_160_adhkar_meaning_body": "Every dua in Adhkar now includes its translation and the hadith it comes from.",
@@ -2125,8 +2330,11 @@
     "widget_clock_ink": "Hand-drawn",
     "widget_clock_marker": "Marker",
     "widget_clock_name": "Clock and prayer",
+    "widget_clock_numerals": "Numerals",
     "widget_clock_serif": "Serif",
+    "widget_clock_stacked": "Stacked",
     "widget_clock_star": "Star",
+    "widget_clock_thin": "Thin",
     "widget_colour_app": "Same as the app",
     "widget_countdown_description": "How many days are left until the next Islamic occasion",
     "widget_countdown_glass_description": "The days left until the next occasion, on frosted glass",
@@ -2360,148 +2568,6 @@
     "zakat_silver_price_label": "Silver Price / gram ({0})",
     "zakat_total_assets": "Total Assets",
     "zakat_total_cash": "Total cash",
-    "zakat_total_due": "TOTAL ZAKAT DUE",
-    "about_contact_label": "Contact us",
-    "about_contact_desc": "Questions, ideas, or a mistake you found"
-  },
-  "plurals": {
-    "adhan_group_recordings": {
-      "one": "{0} adhan",
-      "other": "{0} adhans"
-    },
-    "ayah_count": {
-      "one": "{0} verse",
-      "other": "{0} verses"
-    },
-    "azkar_category_count": {
-      "one": "{0} category",
-      "other": "{0} categories"
-    },
-    "azkar_chapter_duas": {
-      "one": "{0} supplication",
-      "other": "{0} supplications"
-    },
-    "calendar_countdown_days_left": {
-      "one": "{0} day left",
-      "other": "{0} days left"
-    },
-    "calendar_relative_days_ago": {
-      "one": "{0} day ago",
-      "other": "{0} days ago"
-    },
-    "calendar_relative_in_days": {
-      "one": "In {0} day",
-      "other": "In {0} days"
-    },
-    "guide_steps_count": {
-      "one": "{0} step",
-      "other": "{0} steps"
-    },
-    "kh_ahead": {
-      "one": "{0} page ahead",
-      "other": "{0} pages ahead"
-    },
-    "kh_behind": {
-      "one": "{0} page behind",
-      "other": "{0} pages behind"
-    },
-    "kh_catch_up": {
-      "one": "{0} page a day to finish on time",
-      "other": "{0} pages a day to finish on time"
-    },
-    "kh_completed_count": {
-      "one": "{0} khatma completed",
-      "other": "{0} khatmas completed"
-    },
-    "kh_days": {
-      "one": "{0} day",
-      "other": "{0} days"
-    },
-    "kh_days_left": {
-      "one": "{0} day left",
-      "other": "{0} days left"
-    },
-    "kh_overdue": {
-      "one": "{0} day past the date",
-      "other": "{0} days past the date"
-    },
-    "kh_pages_a_day": {
-      "one": "{0} page a day",
-      "other": "{0} pages a day"
-    },
-    "kh_streak": {
-      "one": "{0} day streak",
-      "other": "{0} day streak"
-    },
-    "listen_reciters_count": {
-      "one": "{0} reciter",
-      "other": "{0} reciters"
-    },
-    "listen_recordings_count": {
-      "one": "{0} recording",
-      "other": "{0} recordings"
-    },
-    "listen_surahs_count": {
-      "one": "{0} surah",
-      "other": "{0} surahs"
-    },
-    "pre_prayer_desc_on": {
-      "one": "A notice {0} minute before each prayer you have the adhan on for.",
-      "other": "A notice {0} minutes before each prayer you have the adhan on for."
-    },
-    "pre_prayer_notification_title": {
-      "one": "{0} in {1} minute",
-      "other": "{0} in {1} minutes"
-    },
-    "quran_video_passages": {
-      "one": "{0} passage",
-      "other": "{0} passages"
-    },
-    "quran_video_verses": {
-      "one": "{0} verse",
-      "other": "{0} verses"
-    },
-    "storage_surah_count": {
-      "one": "{0} surah",
-      "other": "{0} surahs"
-    },
-    "tools_fasting_in_days": {
-      "one": "in {0} day",
-      "other": "in {0} days"
-    },
-    "widget_countdown_unit": {
-      "one": "day to go",
-      "other": "days to go"
-    },
-    "widget_gallery_browse_desc": {
-      "one": "{0} design, in the colour and background you choose",
-      "other": "{0} designs, each in the colour and background you choose"
-    },
-    "widget_moon_full_in": {
-      "one": "Full moon in {0} day",
-      "other": "Full moon in {0} days"
-    }
-  },
-  "arrays": {
-    "remembrance_arabic": [
-      "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
-      "لَا إِلَهَ إِلَّا اللَّهُ",
-      "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ",
-      "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ",
-      "سُبْحَانَ اللَّهِ الْعَظِيمِ",
-      "حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ",
-      "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
-      "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ"
-    ],
-    "remembrance_meaning": [
-      "Glory to Allah, and praise be to Him",
-      "There is no god but Allah",
-      "I ask Allah for forgiveness and turn to Him",
-      "O Allah, send peace and blessings upon our Prophet Muhammad",
-      "Glory to Allah, the Most Great",
-      "Allah is enough for us, and He is the best guardian",
-      "There is no power nor strength except by Allah",
-      "Praise be to Allah, Lord of all the worlds"
-    ]
+    "zakat_total_due": "TOTAL ZAKAT DUE"
   }
 }

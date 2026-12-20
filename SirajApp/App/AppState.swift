@@ -235,6 +235,14 @@ final class AppState {
         case .openAppearance:
             selectedTab = .settings
             requestedRoute = "appearance"
+        case .openWidgets:
+            selectedTab = .settings
+            requestedRoute = "widgets"
+        case .openWorship:
+            selectedTab = .azkar
+        case .openAbout:
+            selectedTab = .settings
+            requestedRoute = "about"
         }
     }
 

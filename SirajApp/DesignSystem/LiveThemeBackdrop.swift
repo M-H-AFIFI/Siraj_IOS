@@ -504,6 +504,9 @@ struct LiveSceneArtwork: View {
         case "Mosaic": LiveScenesStudio.drawMosaic(ctx: &ctx, size: size, colors: colors, t: t, detail: detail)
         case "Waves": LiveScenesStudio.drawWaves(ctx: &ctx, size: size, colors: colors, t: t, detail: detail)
         case "Harvest": LiveScenesStudio.drawHarvest(ctx: &ctx, size: size, colors: colors, t: t, detail: detail)
+        case "StarLattice": LiveScenesHeritage.drawStarLattice(ctx: &ctx, size: size, colors: colors, t: t, detail: detail)
+        case "GentleRain": LiveScenesHeritage.drawGentleRain(ctx: &ctx, size: size, colors: colors, t: t, detail: detail)
+        case "Palms": LiveScenesHeritage.drawPalms(ctx: &ctx, size: size, colors: colors, t: t, detail: detail)
         default: LiveScenesNature.drawDesertDunes(ctx: &ctx, size: size, colors: colors, t: t, detail: detail)
         }
     }

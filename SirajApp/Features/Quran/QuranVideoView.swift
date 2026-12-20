@@ -26,7 +26,8 @@ struct QuranVideoView: View {
     @State private var surahAyahsBySurah: [Int: [Ayah]] = [:]
     @State private var openingAyah: Ayah?
     @State private var underTexts: [Int: String] = [:]
-    @State private var previewPlayer: AVPlayer?
+    @State private var previewPlayer: AVQueuePlayer?
+    @State private var previewItems: [AVPlayerItem] = []
     @State private var isPreviewingVoice = false
     @State private var showSurahPicker = false
     @State private var showReciterPicker = false
@@ -163,17 +164,31 @@ struct QuranVideoView: View {
         .onDisappear {
             stopVoicePreview()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { note in
+            guard isPreviewingVoice,
+                  let endedItem = note.object as? AVPlayerItem,
+                  let lastItem = previewItems.last,
+                  endedItem === lastItem else { return }
+            stopVoicePreview()
+        }
         .onChange(of: selectedSurah) { _, _ in
+            stopVoicePreview()
             Task { await reloadVerses() }
         }
         .onChange(of: selectedTemplate) { _, _ in
+            stopVoicePreview()
             Task { await reloadVerses() }
         }
         .onChange(of: fromAyah) { _, _ in
+            stopVoicePreview()
             Task { await reloadUnderTexts() }
         }
         .onChange(of: toAyah) { _, _ in
+            stopVoicePreview()
             Task { await reloadUnderTexts() }
+        }
+        .onChange(of: reciterId) { _, _ in
+            stopVoicePreview()
         }
         .onChange(of: design.under) { _, _ in
             Task { await reloadUnderTexts() }
@@ -216,7 +231,9 @@ struct QuranVideoView: View {
                     background: background,
                     appName: theme.t("app_name"),
                     appIcon: activeAppIcon,
-                    paused: status.isWorking
+                    paused: status.isWorking,
+                    isVoicing: isPreviewingVoice,
+                    voiceTimeUs: { voicePreviewTimeUs() }
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
 
@@ -233,9 +250,8 @@ struct QuranVideoView: View {
         .frame(maxHeight: previewHeight)
         .overlay(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(theme.outlineVariant.opacity(0.4), lineWidth: 1)
+                .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
         )
-        .shadow(color: Color.black.opacity(0.22), radius: 14, y: 6)
         .frame(maxWidth: .infinity)
     }
 
@@ -582,18 +598,34 @@ struct QuranVideoView: View {
 
             // 3. Design
             SirajSettingsSection(title: theme.t("quran_video_section_design"), icon: "textformat") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(theme.t("quran_video_layout"))
+                        .font(theme.scaledFont(size: 14, weight: .semibold))
+                    SirajSegmentedPills(options: VideoLayout.allCases, selection: $design.layout) { opt in
+                        switch opt {
+                        case .centred: return theme.t("quran_video_layout_centred")
+                        case .words: return theme.t("quran_video_layout_words")
+                        case .side: return theme.t("quran_video_layout_side")
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+
+                SirajSettingsDivider()
+
                 SirajSettingsToggleRow(
                     icon: "text.aligncenter",
                     title: theme.t("quran_video_show_surah"),
                     isOn: $design.showSurahName
                 )
-                Divider().padding(.leading, 16)
+                SirajSettingsDivider()
                 SirajSettingsToggleRow(
                     icon: "person.wave.2.fill",
                     title: theme.t("quran_video_show_reciter"),
                     isOn: $design.showReciter
                 )
-                Divider().padding(.leading, 16)
+                SirajSettingsDivider()
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text(theme.t("quran_video_under"))
@@ -609,7 +641,7 @@ struct QuranVideoView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
 
-                Divider().padding(.leading, 16)
+                SirajSettingsDivider()
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text(theme.t("quran_video_text_size"))
@@ -784,18 +816,57 @@ struct QuranVideoView: View {
             stopVoicePreview()
             return
         }
-        let firstSurah = activeSpans.first?.surah ?? selectedSurah
-        let firstAyah = activeSpans.first?.from ?? fromAyah
-        guard let url = URL(string: ReciterAudioURLs.ayahAudioURL(reciterId: reciterId, surah: firstSurah, ayah: firstAyah)) else { return }
-        let p = AVPlayer(url: url)
-        previewPlayer = p
+        let parts = previewParts
+        guard !parts.isEmpty else { return }
+
+        let fm = FileManager.default
+        let cacheBase = (fm.urls(for: .cachesDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory)
+            .appendingPathComponent("SirajVideoAyahs/\(reciterId)", isDirectory: true)
+
+        let items: [AVPlayerItem] = parts.compactMap { part in
+            let local = cacheBase.appendingPathComponent("\(part.surah)_\(part.ayah).mp3")
+            let localSize = (try? fm.attributesOfItem(atPath: local.path)[.size] as? NSNumber)?.int64Value ?? 0
+            if localSize >= 512 {
+                return AVPlayerItem(url: local)
+            }
+            guard let url = URL(string: ReciterAudioURLs.ayahAudioURL(reciterId: reciterId, surah: part.surah, ayah: part.ayah)) else {
+                return nil
+            }
+            return AVPlayerItem(url: url)
+        }
+        guard !items.isEmpty else { return }
+
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+        try? AVAudioSession.sharedInstance().setActive(true)
+
+        let queue = AVQueuePlayer(items: items)
+        previewItems = items
+        previewPlayer = queue
         isPreviewingVoice = true
-        p.play()
+        queue.play()
+    }
+
+    private func voicePreviewTimeUs() -> Int64? {
+        guard isPreviewingVoice,
+              let player = previewPlayer,
+              let current = player.currentItem,
+              let idx = previewItems.firstIndex(where: { $0 === current }) else {
+            return nil
+        }
+        let verses = previewScript.verses
+        guard idx < verses.count else { return nil }
+        let verse = verses[idx]
+        let posSec = max(0, player.currentTime().seconds)
+        let durSec = current.duration.seconds
+        let fraction = (durSec.isFinite && durSec > 0.1) ? min(1.0, posSec / durSec) : 0.0
+        return verse.startUs + Int64(Double(verse.endUs - verse.startUs) * fraction)
     }
 
     private func stopVoicePreview() {
         previewPlayer?.pause()
+        previewPlayer?.removeAllItems()
         previewPlayer = nil
+        previewItems = []
         isPreviewingVoice = false
     }
 
@@ -901,17 +972,20 @@ private struct QuranVideoLivePreviewCanvas: View {
     let appName: String
     let appIcon: SirajAppIconDefinition
     let paused: Bool
+    let isVoicing: Bool
+    let voiceTimeUs: () -> Int64?
 
     @State private var startDate = Date()
     @State private var rendererBox = VideoPreviewRendererBox()
 
     var body: some View {
-        let shouldPause = paused || !theme.motionEnabled || scenePhase != .active
+        let shouldPause = paused || (!theme.motionEnabled && !isVoicing) || scenePhase != .active
         let interval = ProcessInfo.processInfo.isLowPowerModeEnabled ? (1.0 / 20.0) : (1.0 / 30.0)
         TimelineView(.animation(minimumInterval: interval, paused: shouldPause)) { ctx in
             let elapsed = max(0, ctx.date.timeIntervalSince(startDate))
             let durSec = max(1.0, Double(script.durationUs) / 1_000_000.0)
-            let timeUs = Int64(elapsed.truncatingRemainder(dividingBy: durSec) * 1_000_000.0)
+            let loopTimeUs = Int64(elapsed.truncatingRemainder(dividingBy: durSec) * 1_000_000.0)
+            let timeUs = (isVoicing ? voiceTimeUs() : nil) ?? loopTimeUs
 
             Canvas { graphics, size in
                 let w = max(1, Int(size.width.rounded()))

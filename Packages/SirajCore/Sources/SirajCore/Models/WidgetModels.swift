@@ -64,14 +64,17 @@ public enum ClockStyle: String, CaseIterable, Codable, Sendable, Identifiable {
     case condensed = "CONDENSED"
     case handwritten = "HANDWRITTEN"
     case marker = "MARKER"
+    case thin = "THIN"
+    case stacked = "STACKED"
     case analog = "ANALOG"
     case ink = "INK"
     case star = "STAR"
+    case numerals = "NUMERALS"
 
     public var id: String { rawValue }
 
     public var isDial: Bool {
-        self == .analog || self == .ink || self == .star
+        self == .analog || self == .ink || self == .star || self == .numerals
     }
 }
 

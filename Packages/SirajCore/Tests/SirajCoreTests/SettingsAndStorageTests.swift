@@ -54,6 +54,9 @@ final class SettingsAndStorageTests: XCTestCase {
         XCTAssertEqual(decoded.themePalette, "Emerald")
         XCTAssertEqual(decoded.calculationMethod, "NorthAmerica")
         XCTAssertEqual(decoded.language, "tr")
+        XCTAssertEqual(decoded.mushafEdition, MushafEdition.defaultEdition.rawValue)
+        XCTAssertEqual(decoded.quranPageBorder, MushafPageBorder.defaultId)
+        XCTAssertEqual(decoded.adhanMusicPauseMinutes, 5)
 
         let scheme = SirajColorSchemeSpec.resolve(palette: "MedinaDawn", isDark: false, isBlack: false)
         XCTAssertEqual(scheme.primary, ArgbColor.hex(SirajPalettes.definition(for: "Emerald").light.primary))

@@ -137,7 +137,7 @@ struct SettingsHubView: View {
                             SirajSettingsRow(
                                 icon: "info.circle.fill",
                                 title: theme.t("settings_about_siraj"),
-                                value: "v\(versionString)"
+                                value: "v\(theme.digits(versionString))"
                             ) {
                                 path.append(SettingsRoute.about)
                             }
@@ -301,7 +301,7 @@ struct SettingsHubView: View {
 
                 Spacer()
 
-                Text("v\(version)")
+                Text("v\(theme.digits(version))")
                     .font(theme.scaledFont(size: 12, weight: .bold))
                     .foregroundStyle(theme.primary)
                     .padding(.horizontal, 10)

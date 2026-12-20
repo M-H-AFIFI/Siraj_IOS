@@ -7,6 +7,9 @@ enum WhatsNewAction {
     case openQuranVideo
     case openListening
     case openAppearance
+    case openWidgets
+    case openWorship
+    case openAbout
 }
 
 struct WhatsNewSheetView: View {
@@ -18,8 +21,8 @@ struct WhatsNewSheetView: View {
 
     @State private var spotlightIndex = 0
 
-    static let currentReleaseVersionCode = 20
-    static let currentVersionName = "1.5.6"
+    static let currentReleaseVersionCode = 23
+    static let currentVersionName = "1.5.8"
 
     private struct SpotlightCardData: Identifiable {
         let id: String
@@ -37,72 +40,123 @@ struct WhatsNewSheetView: View {
         let titleKey: String
         let bodyKey: String?
         let action: WhatsNewAction?
+        let actionLabelKey: String?
+
+        init(
+            id: String,
+            icon: String,
+            titleKey: String,
+            bodyKey: String? = nil,
+            action: WhatsNewAction? = nil,
+            actionLabelKey: String? = nil
+        ) {
+            self.id = id
+            self.icon = icon
+            self.titleKey = titleKey
+            self.bodyKey = bodyKey
+            self.action = action
+            self.actionLabelKey = actionLabelKey
+        }
     }
 
     private var spotlights: [SpotlightCardData] {
         [
             SpotlightCardData(
-                id: "tajweed",
-                titleKey: "whatsnew_156_tajweed_title",
-                bodyKey: "whatsnew_156_tajweed_body",
-                actionLabelKey: "whatsnew_action_quran_settings",
-                action: .openQuranSettings,
-                icon: "book.pages.fill",
+                id: "hajj_adhkar",
+                titleKey: "whatsnew_158_hajj_title",
+                bodyKey: "whatsnew_158_hajj_body",
+                actionLabelKey: "azkar_purpose_hajj",
+                action: .openWorship,
+                icon: "sparkles",
                 tint: Color(argbHex: 0xFF0D9488)
             ),
             SpotlightCardData(
-                id: "page_turn",
-                titleKey: "whatsnew_156_page_turn_title",
-                bodyKey: "whatsnew_156_page_turn_body",
+                id: "mushaf_borders",
+                titleKey: "whatsnew_157_borders_title",
+                bodyKey: "whatsnew_157_borders_body",
                 actionLabelKey: "whatsnew_action_page_turn",
                 action: .openQuranSettings,
-                icon: "book.fill",
+                icon: "book.pages.fill",
+                tint: Color(argbHex: 0xFF059669)
+            ),
+            SpotlightCardData(
+                id: "video_layouts",
+                titleKey: "whatsnew_157_video_title",
+                bodyKey: "whatsnew_157_video_body",
+                actionLabelKey: "whatsnew_action_quran_video",
+                action: .openQuranVideo,
+                icon: "film.stack.fill",
                 tint: Color(argbHex: 0xFFD97706)
             ),
             SpotlightCardData(
-                id: "bilal",
-                titleKey: "whatsnew_156_fajr_wake_title",
-                bodyKey: "whatsnew_156_fajr_wake_body",
-                actionLabelKey: "whatsnew_go_adhan",
-                action: .openAdhanSettings,
-                icon: "sun.horizon.fill",
+                id: "clock_faces",
+                titleKey: "whatsnew_157_clocks_title",
+                bodyKey: "whatsnew_157_clocks_body",
+                actionLabelKey: "whatsnew_action_gallery",
+                action: .openWidgets,
+                icon: "clock.fill",
                 tint: Color(argbHex: 0xFF6366F1)
-            ),
-            SpotlightCardData(
-                id: "auto_scroll",
-                titleKey: "whatsnew_156_auto_scroll_title",
-                bodyKey: "whatsnew_156_auto_scroll_body",
-                actionLabelKey: "whatsnew_action_auto_scroll",
-                action: .openQuranSettings,
-                icon: "play.circle.fill",
-                tint: Color(argbHex: 0xFF059669)
             )
         ]
     }
 
     private var newChanges: [ChangeRowData] {
         [
-            ChangeRowData(id: "teachers", icon: "graduationcap.fill", titleKey: "whatsnew_156_teachers_title", bodyKey: "whatsnew_156_teachers_body", action: nil)
+            ChangeRowData(
+                id: "live_scenes",
+                icon: "wand.and.stars",
+                titleKey: "whatsnew_157_scenes_title",
+                bodyKey: "whatsnew_157_scenes_body",
+                action: .openAppearance,
+                actionLabelKey: "whatsnew_action_scenes"
+            ),
+            ChangeRowData(
+                id: "contact_us",
+                icon: "envelope.fill",
+                titleKey: "whatsnew_157_contact_title",
+                bodyKey: "whatsnew_157_contact_body",
+                action: .openAbout,
+                actionLabelKey: "settings_about_siraj"
+            )
         ]
     }
 
     private var improvedChanges: [ChangeRowData] {
         [
-            ChangeRowData(id: "quotes", icon: "text.quote", titleKey: "whatsnew_156_quotes_title", bodyKey: "whatsnew_156_quotes_body", action: nil),
-            ChangeRowData(id: "video", icon: "film.stack.fill", titleKey: "whatsnew_156_video_title", bodyKey: "whatsnew_156_video_body", action: .openQuranVideo),
-            ChangeRowData(id: "downloads", icon: "arrow.down.circle.fill", titleKey: "whatsnew_156_downloads_title", bodyKey: "whatsnew_156_downloads_body", action: nil),
-            ChangeRowData(id: "refresh", icon: "sparkles", titleKey: "whatsnew_156_refresh_title", bodyKey: "whatsnew_156_refresh_body", action: nil),
-            ChangeRowData(id: "back", icon: "chevron.backward.circle.fill", titleKey: "whatsnew_156_back_title", bodyKey: "whatsnew_156_back_body", action: nil)
+            ChangeRowData(
+                id: "shamarly_wide",
+                icon: "arrow.left.and.right.text.vertical",
+                titleKey: "whatsnew_158_shamarly_title",
+                bodyKey: "whatsnew_158_shamarly_body",
+                action: .openQuranSettings,
+                actionLabelKey: "whatsnew_action_quran_settings"
+            ),
+            ChangeRowData(
+                id: "madinah_1441",
+                icon: "book.closed.fill",
+                titleKey: "whatsnew_157_madinah_title",
+                bodyKey: "whatsnew_157_madinah_body",
+                action: .openQuranSettings,
+                actionLabelKey: "whatsnew_action_quran_settings"
+            ),
+            ChangeRowData(
+                id: "qibla_speed",
+                icon: "safari.fill",
+                titleKey: "whatsnew_157_qibla_title",
+                bodyKey: "whatsnew_157_qibla_body"
+            )
         ]
     }
 
     private var fixedChanges: [ChangeRowData] {
         [
-            ChangeRowData(id: "fix_glass", icon: "checkmark.circle.fill", titleKey: "whatsnew_156_fix_glass", bodyKey: nil, action: nil),
-            ChangeRowData(id: "fix_tap", icon: "checkmark.circle.fill", titleKey: "whatsnew_156_fix_tap_after_back", bodyKey: nil, action: nil),
-            ChangeRowData(id: "fix_ayah", icon: "checkmark.circle.fill", titleKey: "whatsnew_155_fix_ayah_numbers", bodyKey: nil, action: nil),
-            ChangeRowData(id: "fix_rare", icon: "checkmark.circle.fill", titleKey: "whatsnew_155_fix_rare_crashes", bodyKey: nil, action: nil),
-            ChangeRowData(id: "fix_lang", icon: "checkmark.circle.fill", titleKey: "whatsnew_155_fix_language", bodyKey: nil, action: nil)
+            ChangeRowData(id: "fix_ayah_order", icon: "checkmark.circle.fill", titleKey: "whatsnew_158_fix_ayah_numbers"),
+            ChangeRowData(id: "fix_quran_words", icon: "checkmark.circle.fill", titleKey: "whatsnew_158_fix_words"),
+            ChangeRowData(id: "fix_turkish", icon: "checkmark.circle.fill", titleKey: "whatsnew_158_fix_turkish"),
+            ChangeRowData(id: "fix_video_verses", icon: "checkmark.circle.fill", titleKey: "whatsnew_157_fix_video_verses"),
+            ChangeRowData(id: "fix_qibla_text", icon: "checkmark.circle.fill", titleKey: "whatsnew_157_fix_qibla_text"),
+            ChangeRowData(id: "fix_shadows", icon: "checkmark.circle.fill", titleKey: "whatsnew_157_fix_shadows"),
+            ChangeRowData(id: "fix_type_size", icon: "checkmark.circle.fill", titleKey: "whatsnew_157_fix_type_size")
         ]
     }
 
@@ -122,6 +176,7 @@ struct WhatsNewSheetView: View {
                     .padding(.bottom, 24)
                 }
                 .scrollIndicators(.hidden)
+                .sirajScrollEdgeEffects()
 
                 VStack(spacing: 0) {
                     Divider()
@@ -287,13 +342,13 @@ struct WhatsNewSheetView: View {
                                 .foregroundStyle(theme.onSurfaceVariant)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        if let action = item.action {
+                        if let action = item.action, let labelKey = item.actionLabelKey {
                             Button {
                                 onDismissComplete()
                                 dismiss()
                                 onAction(action)
                             } label: {
-                                Text(theme.t("whatsnew_action_quran_video"))
+                                Text(theme.t(labelKey))
                                     .font(theme.scaledFont(size: 12.5, weight: .bold))
                                     .foregroundStyle(theme.primary)
                                     .padding(.top, 2)
@@ -307,7 +362,7 @@ struct WhatsNewSheetView: View {
                 .padding(.vertical, 12)
 
                 if idx < items.count - 1 {
-                    Divider().padding(.leading, 16)
+                    SirajSettingsDivider()
                 }
             }
         }

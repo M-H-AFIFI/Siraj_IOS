@@ -76,6 +76,22 @@ final class WorshipTests: XCTestCase {
         XCTAssertEqual(catalog.localizedChapterTitle("دعاء لبس الثوب", language: "ar"), "دعاء لبس الثوب")
         XCTAssertTrue(AzkarFilterTab.daily.matches(category: .morning))
         XCTAssertTrue(AzkarFilterTab.daily.matches(chapterTitle: "دعاء لبس الثوب"))
+        XCTAssertEqual(AzkarFilterTab.allCases.count, 6)
+        XCTAssertEqual(AzkarCategory.hajjChapters.count, 11)
+        XCTAssertTrue(AzkarFilterTab.hajj.matches(chapterTitle: "ما يقول عند الإحرام بالحج أو العمرة"))
+        XCTAssertTrue(AzkarFilterTab.hajj.matches(chapterTitle: "كيف يلبي المحرم في الحج أو العمرة"))
+        XCTAssertFalse(AzkarFilterTab.hajj.matches(chapterTitle: "دعاء لبس الثوب"))
+
+        let hajjJSON = """
+        [
+          {"title": "التكبير إذا أتى على الركن الأسود", "azkar": [{"text": "اللَّهُ أَكْبَرُ", "count": 1}]},
+          {"title": "ما يقول عند الإحرام بالحج أو العمرة", "azkar": [{"text": "لَبَّيْكَ اللَّهُمَّ عُمْرَةً", "count": 1}]}
+        ]
+        """.data(using: .utf8)!
+        let hajjCatalog = AzkarCatalog.parse(azkarData: hajjJSON, hisnTitlesData: nil)
+        let orderedHajj = hajjCatalog.items(forCategoryKey: "HAJJ")
+        XCTAssertEqual(orderedHajj.count, 2)
+        XCTAssertEqual(orderedHajj.first?.category, "ما يقول عند الإحرام بالحج أو العمرة")
     }
 
     func testArabicTransliteratorHandlesSunLettersAndAllah() {

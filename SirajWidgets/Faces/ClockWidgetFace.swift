@@ -135,6 +135,9 @@ private struct ClockWidgetBody: View {
                     AnalogClockDialView(date: entry.date, timeZone: snap.place.timeZone, clockStyle: entry.clockStyle, style: style)
                         .frame(width: 86, height: 86)
                         .widgetAccentable()
+                } else if entry.clockStyle == .stacked {
+                    stackedClockView(date: entry.date, snap: snap)
+                        .widgetAccentable()
                 } else {
                     Text(WidgetDataLoader.formatClock(entry.date, snapshot: snap))
                         .font(digitalFont(for: entry.clockStyle))
@@ -165,6 +168,27 @@ private struct ClockWidgetBody: View {
         }
     }
 
+    private func stackedClockView(date: Date, snap: SirajWidgetSnapshot) -> some View {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = snap.place.timeZone
+        let rawHour = cal.component(.hour, from: date)
+        let is24 = TimeFormatter.use24Hour(hourFormat: snap.settings.hourFormat)
+        let displayHour = is24 ? rawHour : ((rawHour % 12 == 0) ? 12 : (rawHour % 12))
+        let minute = cal.component(.minute, from: date)
+        let useEastern = DigitFormatter.useEastern(numeralSystem: snap.settings.numeralSystem, lang: snap.language)
+        let hText = DigitFormatter.localizeDigits(String(format: "%02d", displayHour), eastern: useEastern, lang: snap.language)
+        let mText = DigitFormatter.localizeDigits(String(format: "%02d", minute), eastern: useEastern, lang: snap.language)
+        return VStack(spacing: -6) {
+            Text(hText)
+                .font(.system(size: 36, weight: .black, design: .rounded).monospacedDigit())
+                .foregroundStyle(style.primaryText)
+            Text(mText)
+                .font(.system(size: 36, weight: .light, design: .rounded).monospacedDigit())
+                .foregroundStyle(style.accent)
+        }
+        .lineLimit(1)
+    }
+
     private func digitalFont(for clockStyle: ClockStyle) -> Font {
         switch clockStyle {
         case .classic: return .system(size: 34, weight: .semibold, design: .default)
@@ -173,6 +197,7 @@ private struct ClockWidgetBody: View {
         case .condensed: return .system(size: 38, weight: .bold, design: .default).width(.condensed)
         case .handwritten: return .system(size: 34, weight: .medium, design: .serif).italic()
         case .marker: return .system(size: 36, weight: .heavy, design: .rounded)
+        case .thin: return .system(size: 38, weight: .thin, design: .rounded)
         default: return .system(size: 34, weight: .semibold)
         }
     }
@@ -184,42 +209,92 @@ struct AnalogClockDialView: View {
     let clockStyle: ClockStyle
     let style: WidgetPaletteStyle
 
+    private static let arabicHours = ["١٢", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩", "١٠", "١١"]
+
     var body: some View {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = timeZone
+        let cal: Calendar = {
+            var c = Calendar(identifier: .gregorian)
+            c.timeZone = timeZone
+            return c
+        }()
         let hour = Double(cal.component(.hour, from: date) % 12)
         let minute = Double(cal.component(.minute, from: date))
         let hourDeg = ((hour + minute / 60.0) / 12.0) * 360.0
         let minuteDeg = (minute / 60.0) * 360.0
 
-        let prefix: String = {
-            switch clockStyle {
-            case .ink: return "widget_ink"
-            case .star: return "widget_star"
-            default: return "widget_analog"
+        if clockStyle == .numerals {
+            numeralsDial(hourDeg: hourDeg, minuteDeg: minuteDeg)
+        } else {
+            let prefix: String = {
+                switch clockStyle {
+                case .ink: return "widget_ink"
+                case .star: return "widget_star"
+                default: return "widget_analog"
+                }
+            }()
+
+            ZStack {
+                Image("\(prefix)_dial_dark")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(style.accent.opacity(0.85))
+
+                Image("\(prefix)_hour_dark")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(style.primaryText)
+                    .rotationEffect(.degrees(hourDeg))
+
+                Image("\(prefix)_minute_dark")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(style.accent)
+                    .rotationEffect(.degrees(minuteDeg))
             }
-        }()
+        }
+    }
 
-        return ZStack {
-            Image("\(prefix)_dial_dark")
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .foregroundStyle(style.accent.opacity(0.85))
+    private func numeralsDial(hourDeg: Double, minuteDeg: Double) -> some View {
+        GeometryReader { geo in
+            let s = min(geo.size.width, geo.size.height)
+            let c = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
+            let ringR = s * 0.47
+            let numR = s * 0.37
 
-            Image("\(prefix)_hour_dark")
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .foregroundStyle(style.primaryText)
-                .rotationEffect(.degrees(hourDeg))
+            ZStack {
+                Circle()
+                    .strokeBorder(style.accent.opacity(0.35), lineWidth: max(1.2, s * 0.018))
+                    .frame(width: ringR * 2, height: ringR * 2)
 
-            Image("\(prefix)_minute_dark")
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .foregroundStyle(style.accent)
-                .rotationEffect(.degrees(minuteDeg))
+                ForEach(0..<12, id: \.self) { idx in
+                    let angle = (Double(idx) * 30.0 - 90.0) * .pi / 180.0
+                    let x = c.x + CGFloat(cos(angle)) * numR
+                    let y = c.y + CGFloat(sin(angle)) * numR
+                    Text(Self.arabicHours[idx])
+                        .font(.system(size: max(8, s * 0.115), weight: idx % 3 == 0 ? .bold : .medium, design: .rounded))
+                        .foregroundStyle(idx % 3 == 0 ? style.primaryText : style.secondaryText)
+                        .position(x: x, y: y)
+                }
+
+                Capsule()
+                    .fill(style.primaryText)
+                    .frame(width: max(2.4, s * 0.036), height: s * 0.25)
+                    .offset(y: -s * 0.11)
+                    .rotationEffect(.degrees(hourDeg))
+
+                Capsule()
+                    .fill(style.accent)
+                    .frame(width: max(1.8, s * 0.025), height: s * 0.35)
+                    .offset(y: -s * 0.16)
+                    .rotationEffect(.degrees(minuteDeg))
+
+                Circle()
+                    .fill(style.accent)
+                    .frame(width: max(4, s * 0.065), height: max(4, s * 0.065))
+            }
         }
     }
 }

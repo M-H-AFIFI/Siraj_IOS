@@ -91,9 +91,12 @@ enum ClockWidgetStyleOption: String, AppEnum {
     case condensed = "CONDENSED"
     case handwritten = "HANDWRITTEN"
     case marker = "MARKER"
+    case thin = "THIN"
+    case stacked = "STACKED"
     case analog = "ANALOG"
     case ink = "INK"
     case star = "STAR"
+    case numerals = "NUMERALS"
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Clock Style"
     static var caseDisplayRepresentations: [ClockWidgetStyleOption: DisplayRepresentation] = [
@@ -103,9 +106,12 @@ enum ClockWidgetStyleOption: String, AppEnum {
         .condensed: "Narrow",
         .handwritten: "Handwritten",
         .marker: "Marker",
+        .thin: "Thin",
+        .stacked: "Stacked",
         .analog: "Analog",
         .ink: "Hand-drawn",
-        .star: "Star"
+        .star: "Star",
+        .numerals: "Numerals"
     ]
 
     var model: ClockStyle {
