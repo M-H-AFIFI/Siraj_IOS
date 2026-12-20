@@ -794,7 +794,7 @@ struct WidgetGalleryView: View {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = appState.activePlace.timeZone
         let rawHour = cal.component(.hour, from: appState.currentTime)
-        let is24 = TimeFormatter.use24Hour(hourFormat: appState.settings.hourFormat)
+        let is24 = TimeFormatter.is24Hour(hourFormat: appState.settings.hourFormat)
         let displayHour = is24 ? rawHour : ((rawHour % 12 == 0) ? 12 : (rawHour % 12))
         let minute = cal.component(.minute, from: appState.currentTime)
         return VStack(spacing: -6) {

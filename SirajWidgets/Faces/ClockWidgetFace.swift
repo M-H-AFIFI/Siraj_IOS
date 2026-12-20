@@ -172,7 +172,7 @@ private struct ClockWidgetBody: View {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = snap.place.timeZone
         let rawHour = cal.component(.hour, from: date)
-        let is24 = TimeFormatter.use24Hour(hourFormat: snap.settings.hourFormat)
+        let is24 = TimeFormatter.is24Hour(hourFormat: snap.settings.hourFormat)
         let displayHour = is24 ? rawHour : ((rawHour % 12 == 0) ? 12 : (rawHour % 12))
         let minute = cal.component(.minute, from: date)
         let useEastern = DigitFormatter.useEastern(numeralSystem: snap.settings.numeralSystem, lang: snap.language)
