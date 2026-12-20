@@ -84,7 +84,7 @@ final class WorshipTests: XCTestCase {
 
         let hajjJSON = """
         [
-          {"title": "التكبير إذا أتى على الركن الأسود", "azkar": [{"text": "اللَّهُ أَكْبَرُ", "count": 1}]},
+          {"title": "التكبيرة إذا أتي الركن الأسود", "azkar": [{"text": "اللَّهُ أَكْبَرُ", "count": 1}]},
           {"title": "ما يقول عند الإحرام بالحج أو العمرة", "azkar": [{"text": "لَبَّيْكَ اللَّهُمَّ عُمْرَةً", "count": 1}]}
         ]
         """.data(using: .utf8)!
